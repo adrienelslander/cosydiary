@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<!--suppress ALL -->
+<html lang="fr" xmlns="http://www.w3.org/1999/html" xmlns="http://www.w3.org/1999/html">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+    <meta name="title" content="Cosy Diary">
+    <meta name="description" content="Cosy Diary est un journal numérique pour les couples.">
+    <meta name="author" content="Adrien et Justine">
+    <title>Cosy Diary</title>
+
+    <link rel="stylesheet" href="./style.css">
+    <link rel="icon" type="image/x-icon" href="./favicon.png">
+
+    <meta name="apple-mobile-web-app-title" content="Cosy Diary">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <link rel="apple-touch-icon" href="./logo.jpg" sizes="180x180">
+
+    <script src="./activities.js" defer></script>
+    <script src="./stats.js" defer></script>
+
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+</head>
+
+<body>
+<header>
+    <h1>Cosy Diary</h1>
+    <p>Adrien ♡ Justine</p>
+</header>
+
+<main>
+    <div id="stats">
+        <h2>Statistiques</h2>
+        <div class="cardContainer">
+            <p class="card">Anniversaire :&nbsp;<span id="couple-anniversary">23 février 2024</span></p>
+            <p class="card">Jours ensemble :&nbsp;<span id="days-together">0</span></p>
+            <p class="card">Nombre d'activités :&nbsp;<span id="activity-count">0</span></p>
+            <div class="card" id="progress-card">
+                <p>Progression de la semaine :</p>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-bar"></div>
+                </div>
+                <p id="progress-text">0% - Lundi</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="addActivityForm">
+        <div id="toggleContainer">
+            <h2>Ajouter une activité</h2>
+            <button class="toggleButton" onclick="toggleForm()">
+                <svg id="plusIcon" xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round"
+                     class="feather feather-plus">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+            </button>
+        </div>
+        <form id="formAddActivity">
+            <input type="text" id="activite" placeholder="Activité" required>
+            <input type="text" id="lieu" placeholder="Lieu" required>
+            <textarea id="ressenti" placeholder="Ressenti" required></textarea>
+            <input type="text" id="date" placeholder="Date" required>
+            <input type="text" id="heure" placeholder="Heure" required>
+            <button class="submitButton" type="submit">Ajouter</button>
+        </form>
+    </div>
+
+    <div id="activitiesList">
+        <div id="toggleContainer">
+            <h2>Activités enregistrées</h2>
+            <button class="toggleButton" onclick="toggleSearch()">
+                <svg id="searchIcon" xmlns="http://www.w3.org/2000/svg" width="25" height="25" viewBox="0 0 24 24"
+                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                     stroke-linejoin="round"
+                     class="feather feather-search">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+            </button>
+        </div>
+        <div id="searchForm">
+            <input type="text" id="searchTitle" placeholder="Rechercher">
+            <button onclick="searchActivities()">Rechercher</button>
+        </div>
+        <ul id="activities"></ul>
+    </div>
+</main>
+
+<footer>
+    <div class="footer-content">
+        <p>&copy; 2024 Cosy Diary. Tous droits réservés.</p>
+        <p>Email : elslanderadrien@gmail.com</p>
+        <p>Téléphone : 07 67 35 35 00</p>
+    </div>
+</footer>
+
+<script>
+    flatpickr("#date", {
+        dateFormat: "d-m-Y",
+        locale: "en",
+    });
+
+    flatpickr("#heure", {
+        enableTime: true,
+        noCalendar: true,
+        dateFormat: "H:i",
+        minTime: "00:00",
+        maxTime: "23:59",
+        time_24hr: true,
+    });
+</script>
+
+</body>
+
+</html>
