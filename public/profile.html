@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mon Profil - Cosy Diary</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <style>
+        .profile-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        .profile-header {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .profile-avatar-large {
+            width: 120px;
+            height: 120px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 3rem;
+            font-weight: 600;
+            color: var(--color-primary);
+            margin: 0 auto 1.5rem;
+            border: 4px solid var(--border-color);
+        }
+
+        .profile-name {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+        }
+
+        .profile-email {
+            color: var(--color-text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .profile-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(212, 175, 55, 0.1);
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            padding: 0.5rem 1rem;
+            border-radius: 50px;
+            font-size: 0.875rem;
+            color: var(--color-accent);
+        }
+
+        .profile-section {
+            background: var(--color-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .profile-section-title {
+            font-family: var(--font-display);
+            font-size: 1.25rem;
+            font-weight: 500;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .profile-section-title svg {
+            color: var(--color-accent);
+        }
+
+        .profile-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .profile-stat {
+            text-align: center;
+            padding: 1.5rem;
+            background: var(--color-surface-light);
+            border-radius: var(--radius-md);
+        }
+
+        .profile-stat-value {
+            font-family: var(--font-display);
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--color-accent);
+            display: block;
+        }
+
+        .profile-stat-label {
+            font-size: 0.875rem;
+            color: var(--color-text-secondary);
+        }
+
+        .couple-info {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            background: var(--color-surface-light);
+            border-radius: var(--radius-md);
+        }
+
+        .couple-avatar {
+            width: 64px;
+            height: 64px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #E91E63, #C2185B);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: white;
+        }
+
+        .couple-details h4 {
+            font-size: 1.125rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .couple-details p {
+            color: var(--color-text-secondary);
+            font-size: 0.875rem;
+        }
+
+        .anniversary-card {
+            background: linear-gradient(135deg, rgba(212, 175, 55, 0.1), rgba(233, 30, 99, 0.1));
+            border: 1px solid rgba(212, 175, 55, 0.3);
+            border-radius: var(--radius-lg);
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .anniversary-card h3 {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .anniversary-card .date {
+            font-size: 1.125rem;
+            color: var(--color-accent);
+            margin-bottom: 1rem;
+        }
+
+        .anniversary-countdown {
+            font-size: 0.9375rem;
+            color: var(--color-text-secondary);
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        @media (max-width: 600px) {
+            .form-row {
+                grid-template-columns: 1fr;
+            }
+
+            .couple-info {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+
+        .back-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--color-text-secondary);
+            margin-bottom: 2rem;
+            font-size: 0.9375rem;
+            transition: color var(--transition-fast);
+        }
+
+        .back-btn:hover {
+            color: var(--color-accent);
+        }
+
+        .success-message, .error-message {
+            padding: 1rem;
+            border-radius: var(--radius-md);
+            margin-bottom: 1rem;
+            display: none;
+        }
+
+        .success-message {
+            background: rgba(76, 175, 80, 0.1);
+            border: 1px solid rgba(76, 175, 80, 0.3);
+            color: var(--color-success);
+        }
+
+        .error-message {
+            background: rgba(239, 83, 80, 0.1);
+            border: 1px solid rgba(239, 83, 80, 0.3);
+            color: var(--color-error);
+        }
+
+        .success-message.show, .error-message.show {
+            display: block;
+        }
+
+        .danger-zone {
+            border-color: rgba(239, 83, 80, 0.3);
+        }
+
+        .danger-zone .profile-section-title {
+            color: var(--color-error);
+        }
+
+        .special-dates-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .special-date-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem;
+            background: var(--color-surface-light);
+            border-radius: var(--radius-md);
+        }
+
+        .special-date-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .special-date-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.25rem;
+        }
+
+        .special-date-icon.birthday {
+            background: rgba(233, 30, 99, 0.1);
+        }
+
+        .special-date-icon.anniversary {
+            background: rgba(212, 175, 55, 0.1);
+        }
+
+        .add-date-form {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            background: var(--color-surface-light);
+            border-radius: var(--radius-md);
+        }
+
+        .add-date-form.show {
+            display: block;
+        }
+    </style>
+</head>
+<body>
+    <div class="profile-container">
+        <a href="/app" class="back-btn">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+            Retour au tableau de bord
+        </a>
+
+        <div class="profile-header" id="profileHeader">
+            <div class="profile-avatar-large" id="profileAvatar">?</div>
+            <h1 class="profile-name" id="profileName">Chargement...</h1>
+            <p class="profile-email" id="profileEmail"></p>
+            <div class="profile-badge">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+                <span id="coupleStatus">Membre depuis ...</span>
+            </div>
+        </div>
+
+        <!-- Statistiques -->
+        <div class="profile-section">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 20V10M18 20V4M6 20v-4"/>
+                </svg>
+                Statistiques
+            </h2>
+            <div class="profile-grid">
+                <div class="profile-stat">
+                    <span class="profile-stat-value" id="statActivities">0</span>
+                    <span class="profile-stat-label">Activités partagées</span>
+                </div>
+                <div class="profile-stat">
+                    <span class="profile-stat-value" id="statMessages">0</span>
+                    <span class="profile-stat-label">Messages échangés</span>
+                </div>
+                <div class="profile-stat">
+                    <span class="profile-stat-value" id="statDays">0</span>
+                    <span class="profile-stat-label">Jours ensemble</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Partenaire -->
+        <div class="profile-section" id="partnerSection" style="display: none;">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                </svg>
+                Mon partenaire
+            </h2>
+            <div class="couple-info">
+                <div class="couple-avatar" id="partnerAvatar">?</div>
+                <div class="couple-details">
+                    <h4 id="partnerName">Partenaire</h4>
+                    <p id="partnerEmail">email@example.com</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Anniversaire du couple -->
+        <div class="profile-section" id="anniversarySection">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                    <line x1="16" y1="2" x2="16" y2="6"/>
+                    <line x1="8" y1="2" x2="8" y2="6"/>
+                    <line x1="3" y1="10" x2="21" y2="10"/>
+                </svg>
+                Dates importantes
+            </h2>
+
+            <div class="anniversary-card" id="coupleAnniversary" style="display: none; margin-bottom: 1.5rem;">
+                <h3>💕 Anniversaire du couple</h3>
+                <p class="date" id="anniversaryDate">-</p>
+                <p class="anniversary-countdown" id="anniversaryCountdown">-</p>
+            </div>
+
+            <div class="special-dates-list" id="specialDatesList">
+                <!-- Dates spéciales chargées dynamiquement -->
+            </div>
+
+            <button class="btn btn-secondary" style="margin-top: 1rem;" onclick="toggleAddDateForm()">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                Ajouter une date
+            </button>
+
+            <div class="add-date-form" id="addDateForm">
+                <div class="form-group">
+                    <label class="form-label">Type</label>
+                    <select class="form-input" id="dateType">
+                        <option value="birthday">Anniversaire (naissance)</option>
+                        <option value="anniversary">Anniversaire de couple</option>
+                        <option value="custom">Autre événement</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Titre</label>
+                    <input type="text" class="form-input" id="dateTitle" placeholder="Ex: Mon anniversaire">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Date</label>
+                    <input type="date" class="form-input" id="dateValue">
+                </div>
+                <div style="display: flex; gap: 0.75rem;">
+                    <button class="btn btn-primary" onclick="saveSpecialDate()">Enregistrer</button>
+                    <button class="btn btn-secondary" onclick="toggleAddDateForm()">Annuler</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modifier le profil -->
+        <div class="profile-section">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+                Modifier mon profil
+            </h2>
+
+            <div class="success-message" id="successMessage"></div>
+            <div class="error-message" id="errorMessage"></div>
+
+            <form id="profileForm">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Prénom / Pseudo</label>
+                        <input type="text" class="form-input" id="inputUsername" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Email</label>
+                        <input type="email" class="form-input" id="inputEmail" required>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Date de naissance</label>
+                        <input type="date" class="form-input" id="inputBirthday">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Date anniversaire couple</label>
+                        <input type="date" class="form-input" id="inputCoupleDate">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Bio / À propos</label>
+                    <textarea class="form-textarea" id="inputBio" rows="3" placeholder="Quelques mots sur vous..."></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary">Enregistrer les modifications</button>
+            </form>
+        </div>
+
+        <!-- Changer le mot de passe -->
+        <div class="profile-section">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                Changer le mot de passe
+            </h2>
+
+            <form id="passwordForm">
+                <div class="form-group">
+                    <label class="form-label">Mot de passe actuel</label>
+                    <input type="password" class="form-input" id="currentPassword" required>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Nouveau mot de passe</label>
+                        <input type="password" class="form-input" id="newPassword" required minlength="8">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Confirmer</label>
+                        <input type="password" class="form-input" id="confirmPassword" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-secondary">Changer le mot de passe</button>
+            </form>
+        </div>
+
+        <!-- Zone de danger -->
+        <div class="profile-section danger-zone">
+            <h2 class="profile-section-title">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                    <line x1="12" y1="9" x2="12" y2="13"/>
+                    <line x1="12" y1="17" x2="12.01" y2="17"/>
+                </svg>
+                Zone de danger
+            </h2>
+            <p style="color: var(--color-text-secondary); margin-bottom: 1rem;">
+                Ces actions sont irréversibles. Soyez prudent.
+            </p>
+            <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                <button class="btn btn-danger" onclick="unlinkPartner()">
+                    Délier le partenaire
+                </button>
+                <button class="btn btn-secondary" onclick="logout()">
+                    Se déconnecter
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+        let specialDates = [];
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = '/welcome.html';
+                return;
+            }
+
+            await loadProfile();
+            await loadStats();
+            await loadSpecialDates();
+        });
+
+        async function loadProfile() {
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/auth/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!response.ok) throw new Error('Non autorisé');
+
+                const data = await response.json();
+                currentUser = data.user;
+
+                // Afficher le profil
+                document.getElementById('profileAvatar').textContent = currentUser.username?.charAt(0).toUpperCase() || '?';
+                document.getElementById('profileName').textContent = currentUser.username;
+                document.getElementById('profileEmail').textContent = currentUser.email;
+
+                // Date d'inscription
+                const createdAt = new Date(currentUser.createdAt);
+                document.getElementById('coupleStatus').textContent = `Membre depuis ${createdAt.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}`;
+
+                // Formulaire
+                document.getElementById('inputUsername').value = currentUser.username || '';
+                document.getElementById('inputEmail').value = currentUser.email || '';
+                document.getElementById('inputBirthday').value = currentUser.birthday || '';
+                document.getElementById('inputCoupleDate').value = currentUser.coupleStartDate || '';
+                document.getElementById('inputBio').value = currentUser.bio || '';
+
+                // Partenaire
+                if (currentUser.partner) {
+                    document.getElementById('partnerSection').style.display = 'block';
+                    document.getElementById('partnerAvatar').textContent = currentUser.partner.username?.charAt(0).toUpperCase() || '?';
+                    document.getElementById('partnerName').textContent = currentUser.partner.username;
+                    document.getElementById('partnerEmail').textContent = currentUser.partner.email;
+                }
+
+                // Anniversaire couple
+                if (currentUser.coupleStartDate) {
+                    displayCoupleAnniversary(currentUser.coupleStartDate);
+                }
+
+            } catch (error) {
+                console.error('Erreur:', error);
+                window.location.href = '/welcome.html';
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const token = localStorage.getItem('token');
+
+                // Activités
+                const activitiesRes = await fetch('/api/activities', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const activities = await activitiesRes.json();
+                document.getElementById('statActivities').textContent = activities.length;
+
+                // Messages
+                const messagesRes = await fetch('/api/chat/messages', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                const messagesData = await messagesRes.json();
+                document.getElementById('statMessages').textContent = messagesData.messages?.length || 0;
+
+                // Jours ensemble
+                if (currentUser?.coupleStartDate) {
+                    const start = new Date(currentUser.coupleStartDate);
+                    const today = new Date();
+                    const days = Math.floor((today - start) / (1000 * 60 * 60 * 24));
+                    document.getElementById('statDays').textContent = days;
+                }
+
+            } catch (error) {
+                console.error('Erreur stats:', error);
+            }
+        }
+
+        function displayCoupleAnniversary(dateStr) {
+            const section = document.getElementById('coupleAnniversary');
+            section.style.display = 'block';
+
+            const date = new Date(dateStr);
+            document.getElementById('anniversaryDate').textContent = date.toLocaleDateString('fr-FR', {
+                day: 'numeric',
+                month: 'long',
+                year: 'numeric'
+            });
+
+            // Calcul du prochain anniversaire
+            const today = new Date();
+            let nextAnniversary = new Date(today.getFullYear(), date.getMonth(), date.getDate());
+            if (nextAnniversary < today) {
+                nextAnniversary.setFullYear(today.getFullYear() + 1);
+            }
+
+            const daysUntil = Math.ceil((nextAnniversary - today) / (1000 * 60 * 60 * 24));
+
+            if (daysUntil === 0) {
+                document.getElementById('anniversaryCountdown').innerHTML = "🎉 <strong>C'est aujourd'hui !</strong> Joyeux anniversaire !";
+            } else if (daysUntil === 1) {
+                document.getElementById('anniversaryCountdown').textContent = "C'est demain !";
+            } else {
+                document.getElementById('anniversaryCountdown').textContent = `Dans ${daysUntil} jours`;
+            }
+        }
+
+        async function loadSpecialDates() {
+            // Pour l'instant on utilise les dates locales
+            // TODO: Charger depuis l'API
+            updateSpecialDatesList();
+        }
+
+        function updateSpecialDatesList() {
+            const container = document.getElementById('specialDatesList');
+
+            if (specialDates.length === 0) {
+                container.innerHTML = '<p style="color: var(--color-text-muted); text-align: center; padding: 1rem;">Aucune date spéciale enregistrée</p>';
+                return;
+            }
+
+            container.innerHTML = specialDates.map(date => `
+                <div class="special-date-item">
+                    <div class="special-date-info">
+                        <div class="special-date-icon ${date.type}">
+                            ${date.type === 'birthday' ? '🎂' : date.type === 'anniversary' ? '💕' : '📅'}
+                        </div>
+                        <div>
+                            <strong>${date.title}</strong>
+                            <p style="color: var(--color-text-secondary); font-size: 0.875rem;">
+                                ${new Date(date.date).toLocaleDateString('fr-FR')}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function toggleAddDateForm() {
+            document.getElementById('addDateForm').classList.toggle('show');
+        }
+
+        function saveSpecialDate() {
+            const type = document.getElementById('dateType').value;
+            const title = document.getElementById('dateTitle').value;
+            const date = document.getElementById('dateValue').value;
+
+            if (!title || !date) {
+                alert('Veuillez remplir tous les champs');
+                return;
+            }
+
+            specialDates.push({ type, title, date });
+            updateSpecialDatesList();
+            toggleAddDateForm();
+
+            // Reset form
+            document.getElementById('dateTitle').value = '';
+            document.getElementById('dateValue').value = '';
+        }
+
+        // Formulaire de profil
+        document.getElementById('profileForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const token = localStorage.getItem('token');
+            const data = {
+                username: document.getElementById('inputUsername').value,
+                email: document.getElementById('inputEmail').value,
+                birthday: document.getElementById('inputBirthday').value || null,
+                coupleStartDate: document.getElementById('inputCoupleDate').value || null,
+                bio: document.getElementById('inputBio').value || null
+            };
+
+            try {
+                const response = await fetch('/api/auth/profile', {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify(data)
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'Erreur');
+                }
+
+                showSuccess('Profil mis à jour avec succès !');
+
+                // Mettre à jour le localStorage
+                currentUser = { ...currentUser, ...data };
+                localStorage.setItem('user', JSON.stringify(currentUser));
+
+                // Recharger
+                await loadProfile();
+
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        // Formulaire mot de passe
+        document.getElementById('passwordForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const currentPassword = document.getElementById('currentPassword').value;
+            const newPassword = document.getElementById('newPassword').value;
+            const confirmPassword = document.getElementById('confirmPassword').value;
+
+            if (newPassword !== confirmPassword) {
+                showError('Les mots de passe ne correspondent pas');
+                return;
+            }
+
+            if (newPassword.length < 8) {
+                showError('Le mot de passe doit contenir au moins 8 caractères');
+                return;
+            }
+
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/auth/change-password', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ currentPassword, newPassword })
+                });
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(result.error || 'Erreur');
+                }
+
+                showSuccess('Mot de passe changé avec succès !');
+                document.getElementById('passwordForm').reset();
+
+            } catch (error) {
+                showError(error.message);
+            }
+        });
+
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = message;
+            el.classList.add('show');
+            document.getElementById('errorMessage').classList.remove('show');
+            setTimeout(() => el.classList.remove('show'), 5000);
+        }
+
+        function showError(message) {
+            const el = document.getElementById('errorMessage');
+            el.textContent = message;
+            el.classList.add('show');
+            document.getElementById('successMessage').classList.remove('show');
+        }
+
+        async function unlinkPartner() {
+            if (!confirm('Êtes-vous sûr de vouloir délier votre partenaire ? Cette action est irréversible.')) {
+                return;
+            }
+
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/auth/unlink-partner', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Erreur lors de la déconnexion du partenaire');
+                }
+
+                alert('Partenaire délié. Vous allez être redirigé.');
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/welcome.html';
+
+            } catch (error) {
+                showError(error.message);
+            }
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/welcome.html';
+        }
+    </script>
+</body>
+</html>
+

@@ -151,12 +151,93 @@ function updatePartnerSection() {
         if (partnerAvatarChat) partnerAvatarChat.textContent = initial;
         if (partnerNameChat) partnerNameChat.textContent = partner.username || 'Partenaire';
 
+        // Mettre à jour les stats sur la page partenaire
+        updatePartnerStats();
+
+        // Mettre à jour l'anniversaire si disponible
+        updateAnniversaryCard();
+
     } else {
         // Pas de partenaire
         noPartner?.classList.remove('hidden');
         linkedPartner?.classList.add('hidden');
         noPartnerChat?.classList.remove('hidden');
         chatInterface?.classList.add('hidden');
+    }
+}
+
+async function updatePartnerStats() {
+    // Jours ensemble
+    const daysTogether = calculateDaysTogether();
+    const partnerDaysEl = document.getElementById('partnerDaysTogether');
+    if (partnerDaysEl) partnerDaysEl.textContent = daysTogether;
+
+    // Messages
+    const partnerMessagesEl = document.getElementById('partnerMessages');
+    if (partnerMessagesEl && state.token) {
+        try {
+            const response = await fetch('/api/chat/messages', {
+                headers: { 'Authorization': `Bearer ${state.token}` }
+            });
+            const data = await response.json();
+            partnerMessagesEl.textContent = data.messages?.length || 0;
+        } catch (e) {
+            partnerMessagesEl.textContent = '0';
+        }
+    }
+
+    // Activités
+    const partnerActivitiesEl = document.getElementById('partnerActivities');
+    if (partnerActivitiesEl) {
+        partnerActivitiesEl.textContent = state.activities.length;
+    }
+}
+
+function updateAnniversaryCard() {
+    const card = document.getElementById('anniversaryCard');
+    const dateEl = document.getElementById('nextAnniversaryDate');
+    const countdownEl = document.getElementById('nextAnniversaryCountdown');
+
+    if (!state.user?.coupleStartDate || !card) return;
+
+    card.style.display = 'block';
+
+    const coupleDate = new Date(state.user.coupleStartDate);
+    const today = new Date();
+
+    // Calculer le prochain anniversaire
+    let nextAnniversary = new Date(today.getFullYear(), coupleDate.getMonth(), coupleDate.getDate());
+    if (nextAnniversary < today) {
+        nextAnniversary.setFullYear(today.getFullYear() + 1);
+    }
+
+    // Années ensemble
+    const yearsTogetherNext = nextAnniversary.getFullYear() - coupleDate.getFullYear();
+
+    if (dateEl) {
+        dateEl.textContent = `${nextAnniversary.toLocaleDateString('fr-FR', { 
+            day: 'numeric', 
+            month: 'long', 
+            year: 'numeric' 
+        })} (${yearsTogetherNext} an${yearsTogetherNext > 1 ? 's' : ''})`;
+    }
+
+    // Jours restants
+    const daysUntil = Math.ceil((nextAnniversary - today) / (1000 * 60 * 60 * 24));
+
+    if (countdownEl) {
+        if (daysUntil === 0) {
+            countdownEl.innerHTML = "🎉 <strong>C'est aujourd'hui !</strong> Joyeux anniversaire !";
+        } else if (daysUntil === 1) {
+            countdownEl.textContent = "C'est demain ! 🎊";
+        } else if (daysUntil <= 7) {
+            countdownEl.textContent = `Plus que ${daysUntil} jours ! 🎁`;
+        } else if (daysUntil <= 30) {
+            countdownEl.textContent = `Dans ${daysUntil} jours`;
+        } else {
+            const months = Math.floor(daysUntil / 30);
+            countdownEl.textContent = `Dans environ ${months} mois`;
+        }
     }
 }
 
@@ -181,7 +262,7 @@ function setupNavigation() {
 
     // Gérer le hash de l'URL
     const hash = window.location.hash.replace('#', '');
-    if (hash && ['dashboard', 'activities', 'chat', 'partner'].includes(hash)) {
+    if (hash && ['dashboard', 'activities', 'chat', 'partner', 'photos'].includes(hash)) {
         navigateTo(hash);
     }
 }
@@ -220,6 +301,8 @@ function navigateTo(page) {
     } else if (page === 'chat' && state.user?.partnerId) {
         loadMessages();
         markMessagesAsRead();
+    } else if (page === 'photos') {
+        loadPhotos();
     }
 
     // Scroll vers le haut
@@ -685,7 +768,7 @@ async function confirmDelete() {
 // Statistiques
 // =====================================
 
-function updateStats() {
+async function updateStats() {
     const totalActivities = state.activities.length;
     const daysTogether = calculateDaysTogether();
     const progressPercent = Math.min(Math.round((totalActivities / YEARLY_GOAL) * 100), 100);
@@ -694,11 +777,39 @@ function updateStats() {
     document.getElementById('daysTogetherDisplay').textContent = daysTogether;
     document.getElementById('progressPercent').textContent = `${progressPercent}%`;
     document.getElementById('progressBar').style.width = `${progressPercent}%`;
+
+    // Charger le nombre de messages depuis l'API
+    await loadMessageCount();
+}
+
+async function loadMessageCount() {
+    if (!state.token) return;
+
+    try {
+        const response = await fetch('/api/chat/messages', {
+            headers: { 'Authorization': `Bearer ${state.token}` }
+        });
+        const data = await response.json();
+        const count = data.messages?.length || 0;
+
+        const totalMessagesEl = document.getElementById('totalMessages');
+        if (totalMessagesEl) {
+            totalMessagesEl.textContent = count;
+        }
+    } catch (error) {
+        console.error('Erreur chargement messages:', error);
+    }
 }
 
 function calculateDaysTogether() {
+    // Utiliser la date de couple de l'utilisateur si disponible
+    let startDate = COUPLE_START_DATE;
+    if (state.user?.coupleStartDate) {
+        startDate = new Date(state.user.coupleStartDate);
+    }
+
     const now = new Date();
-    const diff = Math.floor((now - COUPLE_START_DATE) / (1000 * 60 * 60 * 24));
+    const diff = Math.floor((now - startDate) / (1000 * 60 * 60 * 24));
     return Math.max(0, diff);
 }
 
@@ -767,11 +878,23 @@ function initSocket() {
 }
 
 function updatePartnerStatus(isOnline) {
+    // Statut dans le chat
     const status = document.getElementById('partnerStatus');
     if (status) {
         status.textContent = isOnline ? 'En ligne' : 'Hors ligne';
         status.classList.toggle('offline', !isOnline);
+        status.classList.toggle('online', isOnline);
     }
+
+    // Statut sur la page partenaire
+    const partnerOnlineStatus = document.getElementById('partnerOnlineStatus');
+    if (partnerOnlineStatus) {
+        partnerOnlineStatus.textContent = isOnline ? 'En ligne' : 'Hors ligne';
+        partnerOnlineStatus.classList.toggle('offline', !isOnline);
+        partnerOnlineStatus.classList.toggle('online', isOnline);
+    }
+
+    state.isPartnerOnline = isOnline;
 }
 
 async function loadMessages() {
@@ -993,6 +1116,180 @@ function fallbackCopyText(text, onSuccess) {
 
     document.body.removeChild(textArea);
 }
+
+// =====================================
+// Photos / Album
+// =====================================
+
+function openPhotoUpload() {
+    document.getElementById('photoUploadCard').style.display = 'block';
+}
+
+function closePhotoUpload() {
+    document.getElementById('photoUploadCard').style.display = 'none';
+    document.getElementById('photoUploadForm').reset();
+}
+
+async function loadPhotos() {
+    if (!state.token) return;
+
+    try {
+        const response = await fetch('/api/photos', {
+            headers: { 'Authorization': `Bearer ${state.token}` }
+        });
+
+        const photos = await response.json();
+        displayPhotos(photos);
+
+    } catch (error) {
+        console.error('Erreur chargement photos:', error);
+    }
+}
+
+function displayPhotos(photos) {
+    const grid = document.getElementById('photosGrid');
+    const noPhotos = document.getElementById('noPhotos');
+
+    if (!grid) return;
+
+    if (photos.length === 0) {
+        grid.innerHTML = '';
+        if (noPhotos) {
+            noPhotos.style.display = 'block';
+            grid.appendChild(noPhotos);
+        }
+        return;
+    }
+
+    if (noPhotos) noPhotos.style.display = 'none';
+
+    grid.innerHTML = photos.map(photo => `
+        <div class="photo-card">
+            <img 
+                src="/uploads/${photo.filename}" 
+                alt="${escapeHtml(photo.caption || 'Photo')}"
+                class="photo-image"
+                onclick="openLightbox('/uploads/${photo.filename}', '${escapeHtml(photo.caption || '')}')"
+            >
+            <div class="photo-info">
+                ${photo.caption ? `<p class="photo-caption">${escapeHtml(photo.caption)}</p>` : ''}
+                <div class="photo-meta">
+                    <span class="photo-date">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                        ${formatDate(photo.created_at)}
+                    </span>
+                    <div class="photo-actions">
+                        <button class="photo-delete-btn" onclick="deletePhoto(${photo.id})">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="3,6 5,6 21,6"/>
+                                <path d="M19,6v14a2,2,0,0,1-2,2H7a2,2,0,0,1-2-2V6m3,0V4a2,2,0,0,1,2-2h4a2,2,0,0,1,2,2v2"/>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+function openLightbox(src, caption) {
+    // Créer la lightbox si elle n'existe pas
+    let lightbox = document.getElementById('photoLightbox');
+    if (!lightbox) {
+        lightbox = document.createElement('div');
+        lightbox.id = 'photoLightbox';
+        lightbox.className = 'lightbox';
+        lightbox.innerHTML = `
+            <div class="lightbox-content">
+                <button class="lightbox-close" onclick="closeLightbox()">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+                <img class="lightbox-image" id="lightboxImage" src="" alt="">
+                <p class="lightbox-caption" id="lightboxCaption"></p>
+            </div>
+        `;
+        document.body.appendChild(lightbox);
+
+        lightbox.addEventListener('click', (e) => {
+            if (e.target === lightbox) closeLightbox();
+        });
+    }
+
+    document.getElementById('lightboxImage').src = src;
+    document.getElementById('lightboxCaption').textContent = caption;
+    lightbox.classList.add('active');
+}
+
+function closeLightbox() {
+    const lightbox = document.getElementById('photoLightbox');
+    if (lightbox) lightbox.classList.remove('active');
+}
+
+async function deletePhoto(id) {
+    if (!confirm('Supprimer cette photo ?')) return;
+
+    try {
+        const response = await fetch(`/api/photos/${id}`, {
+            method: 'DELETE',
+            headers: { 'Authorization': `Bearer ${state.token}` }
+        });
+
+        if (!response.ok) throw new Error('Erreur');
+
+        showToast('Photo supprimée', 'success');
+        loadPhotos();
+
+    } catch (error) {
+        showToast('Erreur lors de la suppression', 'error');
+    }
+}
+
+// Initialiser le formulaire d'upload
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.getElementById('photoUploadForm');
+    if (form) {
+        form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const fileInput = document.getElementById('photoFile');
+            const captionInput = document.getElementById('photoCaption');
+
+            if (!fileInput.files[0]) {
+                showToast('Sélectionnez une photo', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('photo', fileInput.files[0]);
+            formData.append('caption', captionInput.value);
+
+            try {
+                const response = await fetch('/api/photos', {
+                    method: 'POST',
+                    headers: { 'Authorization': `Bearer ${state.token}` },
+                    body: formData
+                });
+
+                if (!response.ok) throw new Error('Erreur upload');
+
+                showToast('Photo ajoutée !', 'success');
+                closePhotoUpload();
+                loadPhotos();
+
+            } catch (error) {
+                showToast('Erreur lors de l\'upload', 'error');
+            }
+        });
+    }
+});
 
 // =====================================
 // Authentification

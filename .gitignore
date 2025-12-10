@@ -6,6 +6,10 @@ node_modules/
 .env.local
 .env.*.local
 
+# Uploads (garder le .gitkeep)
+public/uploads/*
+!public/uploads/.gitkeep
+
 # Logs
 logs/
 *.log

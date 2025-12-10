@@ -18,6 +18,7 @@ const { pool, promisePool } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const activitiesRoutes = require('./routes/activities');
 const chatRoutes = require('./routes/chat');
+const photosRoutes = require('./routes/photos');
 
 const app = express();
 const server = http.createServer(app);
@@ -81,6 +82,7 @@ app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'log
 app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', 'register.html')));
 app.get('/welcome', (req, res) => res.sendFile(path.join(__dirname, 'public', 'welcome.html')));
 app.get('/couple', (req, res) => res.sendFile(path.join(__dirname, 'public', 'couple.html')));
+app.get('/profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'profile.html')));
 app.get('/app', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
 // ===========================================
@@ -90,6 +92,7 @@ app.get('/app', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index
 app.use('/api/auth', authRoutes);
 app.use('/api/activities', activitiesRoutes);
 app.use('/api/chat', chatRoutes);
+app.use('/api/photos', photosRoutes);
 
 // ===========================================
 // Socket.IO - Chat en temps réel

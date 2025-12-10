@@ -168,7 +168,7 @@ router.get('/me', async (req, res) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise');
 
         const [users] = await promisePool.query(
-            'SELECT id, email, username, couple_code, partner_id, created_at FROM users WHERE id = ?',
+            'SELECT id, email, username, couple_code, partner_id, birthday, couple_start_date, bio, created_at FROM users WHERE id = ?',
             [decoded.id]
         );
 
@@ -198,6 +198,9 @@ router.get('/me', async (req, res) => {
                 coupleCode: user.couple_code,
                 partnerId: user.partner_id,
                 partner,
+                birthday: user.birthday,
+                coupleStartDate: user.couple_start_date,
+                bio: user.bio,
                 createdAt: user.created_at
             }
         });
@@ -298,6 +301,152 @@ router.post('/link-partner', async (req, res) => {
 
     } catch (error) {
         console.error('Erreur lors de la liaison du partenaire:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// Mettre à jour le profil
+router.put('/profile', async (req, res) => {
+    try {
+        const token = req.cookies?.token || req.headers.authorization?.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({ error: 'Non authentifié.' });
+        }
+
+        const jwt = require('jsonwebtoken');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise');
+
+        const { username, email, birthday, coupleStartDate, bio } = req.body;
+
+        if (!username || !email) {
+            return res.status(400).json({ error: 'Nom et email requis.' });
+        }
+
+        // Vérifier si l'email est déjà utilisé par quelqu'un d'autre
+        const [existingUsers] = await promisePool.query(
+            'SELECT id FROM users WHERE email = ? AND id != ?',
+            [email.toLowerCase(), decoded.id]
+        );
+
+        if (existingUsers.length > 0) {
+            return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
+        }
+
+        await promisePool.query(
+            `UPDATE users SET 
+                username = ?, 
+                email = ?, 
+                birthday = ?, 
+                couple_start_date = ?,
+                bio = ?
+            WHERE id = ?`,
+            [username, email.toLowerCase(), birthday || null, coupleStartDate || null, bio || null, decoded.id]
+        );
+
+        res.json({ message: 'Profil mis à jour avec succès.' });
+
+    } catch (error) {
+        console.error('Erreur lors de la mise à jour du profil:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// Changer le mot de passe
+router.post('/change-password', async (req, res) => {
+    try {
+        const token = req.cookies?.token || req.headers.authorization?.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({ error: 'Non authentifié.' });
+        }
+
+        const jwt = require('jsonwebtoken');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise');
+
+        const { currentPassword, newPassword } = req.body;
+
+        if (!currentPassword || !newPassword) {
+            return res.status(400).json({ error: 'Les deux mots de passe sont requis.' });
+        }
+
+        if (newPassword.length < 8) {
+            return res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
+        }
+
+        // Récupérer l'utilisateur
+        const [users] = await promisePool.query(
+            'SELECT password_hash FROM users WHERE id = ?',
+            [decoded.id]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({ error: 'Utilisateur non trouvé.' });
+        }
+
+        // Vérifier le mot de passe actuel
+        const isValid = await bcrypt.compare(currentPassword, users[0].password_hash);
+
+        if (!isValid) {
+            return res.status(401).json({ error: 'Mot de passe actuel incorrect.' });
+        }
+
+        // Hasher et mettre à jour le nouveau mot de passe
+        const newHash = await bcrypt.hash(newPassword, SALT_ROUNDS);
+        await promisePool.query(
+            'UPDATE users SET password_hash = ? WHERE id = ?',
+            [newHash, decoded.id]
+        );
+
+        res.json({ message: 'Mot de passe changé avec succès.' });
+
+    } catch (error) {
+        console.error('Erreur lors du changement de mot de passe:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// Délier le partenaire
+router.post('/unlink-partner', async (req, res) => {
+    try {
+        const token = req.cookies?.token || req.headers.authorization?.split(' ')[1];
+
+        if (!token) {
+            return res.status(401).json({ error: 'Non authentifié.' });
+        }
+
+        const jwt = require('jsonwebtoken');
+        const decoded = jwt.verify(token, process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise');
+
+        // Récupérer l'utilisateur et son partenaire
+        const [users] = await promisePool.query(
+            'SELECT partner_id FROM users WHERE id = ?',
+            [decoded.id]
+        );
+
+        if (users.length === 0) {
+            return res.status(404).json({ error: 'Utilisateur non trouvé.' });
+        }
+
+        const partnerId = users[0].partner_id;
+
+        // Délier les deux utilisateurs
+        await promisePool.query(
+            'UPDATE users SET partner_id = NULL WHERE id = ?',
+            [decoded.id]
+        );
+
+        if (partnerId) {
+            await promisePool.query(
+                'UPDATE users SET partner_id = NULL WHERE id = ?',
+                [partnerId]
+            );
+        }
+
+        res.json({ message: 'Partenaire délié avec succès.' });
+
+    } catch (error) {
+        console.error('Erreur lors du déliage du partenaire:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
