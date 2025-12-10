@@ -454,17 +454,48 @@
 
         function copyCode() {
             const code = document.getElementById('coupleCode').textContent;
-            navigator.clipboard.writeText(code).then(() => {
-                const btn = document.getElementById('copyBtn');
-                const text = document.getElementById('copyText');
+            const btn = document.getElementById('copyBtn');
+            const text = document.getElementById('copyText');
+
+            // Fonction pour afficher le succès
+            function showCopySuccess() {
                 btn.classList.add('copied');
                 text.textContent = 'Copié !';
-
                 setTimeout(() => {
                     btn.classList.remove('copied');
                     text.textContent = 'Copier le code';
                 }, 2000);
-            });
+            }
+
+            // Essayer l'API moderne clipboard (HTTPS uniquement)
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(code).then(showCopySuccess).catch(() => {
+                    fallbackCopy(code, showCopySuccess);
+                });
+            } else {
+                // Fallback pour HTTP
+                fallbackCopy(code, showCopySuccess);
+            }
+        }
+
+        function fallbackCopy(text, onSuccess) {
+            const textArea = document.createElement('textarea');
+            textArea.value = text;
+            textArea.style.position = 'fixed';
+            textArea.style.left = '-9999px';
+            textArea.style.top = '-9999px';
+            document.body.appendChild(textArea);
+            textArea.focus();
+            textArea.select();
+
+            try {
+                document.execCommand('copy');
+                onSuccess();
+            } catch (err) {
+                alert('Code à copier : ' + text);
+            }
+
+            document.body.removeChild(textArea);
         }
 
         // Formulaire de liaison
