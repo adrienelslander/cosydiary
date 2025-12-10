@@ -28,22 +28,30 @@ const JWT_SECRET = process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise';
 // Middleware de sécurité - Configuration adaptée pour HTTP/IP externe
 const isProduction = process.env.NODE_ENV === 'production';
 
-app.use(helmet({
-    contentSecurityPolicy: {
-        directives: {
-            defaultSrc: ["'self'"],
-            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdn.socket.io"],
-            imgSrc: ["'self'", "data:", "https:", "http:"],
-            connectSrc: ["'self'", "ws:", "wss:", "http:", "https:"]
+// En développement, on désactive les politiques de sécurité strictes
+if (isProduction) {
+    app.use(helmet({
+        contentSecurityPolicy: {
+            directives: {
+                defaultSrc: ["'self'"],
+                styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
+                fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
+                scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdn.socket.io"],
+                imgSrc: ["'self'", "data:", "https:", "http:"],
+                connectSrc: ["'self'", "ws:", "wss:", "http:", "https:"]
+            }
         }
-    },
-    // Désactiver les en-têtes problématiques en développement/HTTP
-    crossOriginOpenerPolicy: isProduction ? { policy: "same-origin" } : false,
-    crossOriginEmbedderPolicy: false,
-    originAgentCluster: false
-}));
+    }));
+} else {
+    // En développement : configuration minimale sans HTTPS forcé
+    app.use(helmet({
+        contentSecurityPolicy: false,
+        hsts: false,
+        crossOriginOpenerPolicy: false,
+        crossOriginEmbedderPolicy: false,
+        originAgentCluster: false
+    }));
+}
 
 app.use(cors());
 app.use(express.json());
