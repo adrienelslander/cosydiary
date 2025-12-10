@@ -181,6 +181,12 @@ function setupNavigation() {
 }
 
 function navigateTo(page) {
+    // Fermer la sidebar mobile
+    const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
+    if (sidebar) sidebar.classList.remove('open');
+    if (sidebarOverlay) sidebarOverlay.classList.remove('active');
+
     // Masquer toutes les pages
     document.querySelectorAll('.page').forEach(p => p.classList.add('hidden'));
 
@@ -209,6 +215,9 @@ function navigateTo(page) {
         loadMessages();
         markMessagesAsRead();
     }
+
+    // Scroll vers le haut
+    window.scrollTo(0, 0);
 }
 
 // =====================================
@@ -219,10 +228,22 @@ function setupEventListeners() {
     // Menu mobile
     const mobileMenuBtn = document.getElementById('mobileMenuBtn');
     const sidebar = document.getElementById('sidebar');
+    const sidebarOverlay = document.getElementById('sidebarOverlay');
 
-    if (mobileMenuBtn) {
+    if (mobileMenuBtn && sidebar) {
         mobileMenuBtn.addEventListener('click', () => {
             sidebar.classList.toggle('open');
+            if (sidebarOverlay) {
+                sidebarOverlay.classList.toggle('active');
+            }
+        });
+    }
+
+    // Fermer sidebar en cliquant sur l'overlay
+    if (sidebarOverlay) {
+        sidebarOverlay.addEventListener('click', () => {
+            sidebar.classList.remove('open');
+            sidebarOverlay.classList.remove('active');
         });
     }
 
