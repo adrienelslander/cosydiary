@@ -32,9 +32,8 @@ async function initApp() {
     const user = localStorage.getItem('user');
 
     if (!token || !user) {
-        // Mode non connecté - afficher quand même le dashboard
-        hideLoading();
-        loadActivitiesLegacy();
+        // Non connecté - rediriger vers la page de connexion
+        window.location.href = '/welcome.html';
         return;
     }
 
@@ -58,9 +57,11 @@ async function initApp() {
         localStorage.setItem('user', JSON.stringify(data.user));
 
     } catch (error) {
-        console.warn('Token invalide, mode legacy');
-        // localStorage.removeItem('token');
-        // localStorage.removeItem('user');
+        console.warn('Token invalide, redirection vers connexion');
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/welcome.html';
+        return;
     }
 
     // Initialiser l'interface

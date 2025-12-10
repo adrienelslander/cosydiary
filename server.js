@@ -57,9 +57,31 @@ app.use(cors());
 app.use(express.json());
 app.use(cookieParser());
 
+// Route racine - redirige vers la page d'accueil/bienvenue
+app.get('/', (req, res) => {
+    res.redirect('/welcome.html');
+});
+
 // Fichiers statiques
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.static(__dirname));
+
+// Routes des pages HTML (sans extension)
+app.get('/login', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'login.html'));
+});
+
+app.get('/register', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'register.html'));
+});
+
+app.get('/welcome', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'welcome.html'));
+});
+
+app.get('/app', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 // Routes API
 app.use('/api/auth', authRoutes);
