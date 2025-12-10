@@ -1,6 +1,6 @@
 /* Cosy Diary - Design Luxueux & Sobre */
-/* Google Fonts */
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+/* Google Fonts - chargement des polices */
+@import url('//fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
 
 :root {
     /* Palette de couleurs luxueuses */

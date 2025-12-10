@@ -25,18 +25,24 @@ const io = new Server(server, {
 const PORT = process.env.PORT || 45000;
 const JWT_SECRET = process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise';
 
-// Middleware de sécurité
+// Middleware de sécurité - Configuration adaptée pour HTTP/IP externe
+const isProduction = process.env.NODE_ENV === 'production';
+
 app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
             styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com", "data:"],
             scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdn.socket.io"],
-            imgSrc: ["'self'", "data:", "https:"],
-            connectSrc: ["'self'", "ws:", "wss:"]
+            imgSrc: ["'self'", "data:", "https:", "http:"],
+            connectSrc: ["'self'", "ws:", "wss:", "http:", "https:"]
         }
-    }
+    },
+    // Désactiver les en-têtes problématiques en développement/HTTP
+    crossOriginOpenerPolicy: isProduction ? { policy: "same-origin" } : false,
+    crossOriginEmbedderPolicy: false,
+    originAgentCluster: false
 }));
 
 app.use(cors());
