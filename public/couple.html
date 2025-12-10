@@ -533,7 +533,10 @@
                     throw new Error(data.error || 'Erreur lors de la liaison');
                 }
 
-                // Mettre à jour les données utilisateur
+                // Mettre à jour le token ET les données utilisateur
+                if (data.token) {
+                    localStorage.setItem('token', data.token);
+                }
                 currentUser = data.user;
                 localStorage.setItem('user', JSON.stringify(currentUser));
 

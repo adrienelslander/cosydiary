@@ -74,12 +74,14 @@ async function initApp() {
     await loadActivities();
     updateStats();
 
-    // Initialiser Socket.IO si connecté avec partenaire
-    if (state.user?.partnerId) {
-        initSocket();
+    // Toujours initialiser Socket.IO (le serveur vérifiera le partnerId)
+    initSocket();
+
+    // Charger les messages et l'interface partenaire si partenaire existe
+    if (state.user?.partnerId || state.user?.partner) {
         loadMessages();
-        updatePartnerInterface();
     }
+    updatePartnerInterface();
 
     hideLoading();
 }
@@ -124,26 +126,30 @@ function updatePartnerSection() {
     const noPartnerChat = document.getElementById('noPartnerChat');
     const chatInterface = document.getElementById('chatInterface');
 
-    if (state.user?.partner) {
+    // Vérifier si l'utilisateur a un partenaire (par partnerId ou partner object)
+    const hasPartner = state.user?.partnerId || state.user?.partner;
+
+    if (hasPartner) {
         // Partenaire lié
         noPartner?.classList.add('hidden');
         linkedPartner?.classList.remove('hidden');
         noPartnerChat?.classList.add('hidden');
         chatInterface?.classList.remove('hidden');
 
+        const partner = state.user.partner || {};
         const partnerName = document.getElementById('linkedPartnerName');
         const partnerEmail = document.getElementById('linkedPartnerEmail');
         const partnerAvatar = document.getElementById('partnerAvatarLarge');
         const partnerAvatarChat = document.getElementById('partnerAvatar');
         const partnerNameChat = document.getElementById('partnerName');
 
-        if (partnerName) partnerName.textContent = state.user.partner.username;
-        if (partnerEmail) partnerEmail.textContent = state.user.partner.email;
+        if (partnerName) partnerName.textContent = partner.username || 'Partenaire';
+        if (partnerEmail) partnerEmail.textContent = partner.email || '';
 
-        const initial = state.user.partner.username?.charAt(0).toUpperCase() || '?';
+        const initial = partner.username?.charAt(0).toUpperCase() || '♥';
         if (partnerAvatar) partnerAvatar.textContent = initial;
         if (partnerAvatarChat) partnerAvatarChat.textContent = initial;
-        if (partnerNameChat) partnerNameChat.textContent = state.user.partner.username;
+        if (partnerNameChat) partnerNameChat.textContent = partner.username || 'Partenaire';
 
     } else {
         // Pas de partenaire
@@ -715,6 +721,13 @@ function initSocket() {
     state.socket.on('authenticated', (data) => {
         if (data.success) {
             console.log('✅ Authentification Socket.IO réussie');
+
+            // Mettre à jour le partnerId si retourné par le serveur
+            if (data.partnerId && !state.user.partnerId) {
+                state.user.partnerId = data.partnerId;
+                localStorage.setItem('user', JSON.stringify(state.user));
+                updatePartnerSection();
+            }
         } else {
             console.error('❌ Échec authentification Socket.IO:', data.error);
         }
@@ -888,8 +901,10 @@ async function linkPartner() {
     const code = codeInput?.value.trim().toUpperCase();
 
     if (!code) {
-        errorEl.textContent = 'Veuillez entrer un code';
-        errorEl.classList.add('show');
+        if (errorEl) {
+            errorEl.textContent = 'Veuillez entrer un code';
+            errorEl.style.display = 'block';
+        }
         return;
     }
 
@@ -911,39 +926,72 @@ async function linkPartner() {
 
         showToast('🎉 Partenaire lié avec succès !', 'success');
 
-        // Recharger les infos utilisateur
-        const userResponse = await fetch('/api/auth/me', {
-            headers: {
-                'Authorization': `Bearer ${state.token}`
-            }
-        });
+        // Mettre à jour le token si retourné
+        if (data.token) {
+            state.token = data.token;
+            localStorage.setItem('token', data.token);
+        }
 
-        if (userResponse.ok) {
-            const userData = await userResponse.json();
-            state.user = userData.user;
-            localStorage.setItem('user', JSON.stringify(userData.user));
-            updatePartnerSection();
+        // Mettre à jour les données utilisateur
+        if (data.user) {
+            state.user = data.user;
+            localStorage.setItem('user', JSON.stringify(data.user));
+        }
 
-            // Initialiser le socket si pas déjà fait
-            if (!state.socket && state.user.partnerId) {
-                initSocket();
-            }
+        updatePartnerSection();
+
+        // Initialiser le socket si pas déjà fait
+        if (!state.socket && state.user?.partnerId) {
+            initSocket();
+            loadMessages();
         }
 
         codeInput.value = '';
+        if (errorEl) errorEl.style.display = 'none';
 
     } catch (error) {
-        errorEl.textContent = error.message;
-        errorEl.classList.add('show');
+        if (errorEl) {
+            errorEl.textContent = error.message;
+            errorEl.style.display = 'block';
+        }
     }
 }
 
 function copyCode() {
     const code = document.getElementById('coupleCodeDisplay')?.textContent;
-    if (code && code !== 'XXXXXXXX') {
-        navigator.clipboard.writeText(code);
-        showToast('Code copié !', 'success');
+    if (!code || code === 'XXXXXXXX') return;
+
+    // Fonction pour afficher le succès
+    const onSuccess = () => showToast('Code copié !', 'success');
+
+    // Essayer l'API moderne clipboard (HTTPS uniquement)
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(onSuccess).catch(() => {
+            fallbackCopyText(code, onSuccess);
+        });
+    } else {
+        fallbackCopyText(code, onSuccess);
     }
+}
+
+function fallbackCopyText(text, onSuccess) {
+    const textArea = document.createElement('textarea');
+    textArea.value = text;
+    textArea.style.position = 'fixed';
+    textArea.style.left = '-9999px';
+    textArea.style.top = '-9999px';
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+
+    try {
+        document.execCommand('copy');
+        if (onSuccess) onSuccess();
+    } catch (err) {
+        showToast('Impossible de copier', 'error');
+    }
+
+    document.body.removeChild(textArea);
 }
 
 // =====================================

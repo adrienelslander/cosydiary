@@ -271,8 +271,12 @@ router.post('/link-partner', async (req, res) => {
 
         const updatedUser = updatedUsers[0];
 
+        // Générer un nouveau token avec le partnerId mis à jour
+        const newToken = generateToken(updatedUser);
+
         res.json({
             message: 'Partenaire lié avec succès !',
+            token: newToken,
             user: {
                 id: updatedUser.id,
                 email: updatedUser.email,

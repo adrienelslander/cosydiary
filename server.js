@@ -105,22 +105,35 @@ io.on('connection', (socket) => {
         try {
             const decoded = jwt.verify(token, JWT_SECRET);
             socket.userId = decoded.id;
-            socket.partnerId = decoded.partnerId;
             socket.username = decoded.username;
 
+            // Récupérer le partnerId depuis la BDD (au cas où le token est ancien)
+            let partnerId = decoded.partnerId;
+            if (!partnerId) {
+                const [users] = await promisePool.query(
+                    'SELECT partner_id FROM users WHERE id = ?',
+                    [decoded.id]
+                );
+                if (users.length > 0 && users[0].partner_id) {
+                    partnerId = users[0].partner_id;
+                }
+            }
+            socket.partnerId = partnerId;
+
             connectedUsers.set(decoded.id, socket.id);
-            socket.emit('authenticated', { success: true, userId: decoded.id });
+            socket.emit('authenticated', { success: true, userId: decoded.id, partnerId });
 
             // Notifier le partenaire
-            if (decoded.partnerId && connectedUsers.has(decoded.partnerId)) {
-                io.to(connectedUsers.get(decoded.partnerId)).emit('partner-online', {
+            if (partnerId && connectedUsers.has(partnerId)) {
+                io.to(connectedUsers.get(partnerId)).emit('partner-online', {
                     partnerId: decoded.id,
                     partnerName: decoded.username
                 });
             }
 
-            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id})`);
+            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id}, Partner: ${partnerId || 'aucun'})`);
         } catch (error) {
+            console.error('❌ Erreur auth socket:', error.message);
             socket.emit('authenticated', { success: false, error: 'Token invalide' });
         }
     });
