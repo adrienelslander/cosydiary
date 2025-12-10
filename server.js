@@ -1,3 +1,8 @@
+/**
+ * Cosy Diary - Serveur principal
+ * Journal numérique luxueux pour les couples
+ */
+
 require('dotenv').config();
 const express = require('express');
 const http = require('http');
@@ -8,6 +13,7 @@ const cors = require('cors');
 const path = require('path');
 const jwt = require('jsonwebtoken');
 
+// Configuration
 const { pool, promisePool } = require('./config/db');
 const authRoutes = require('./routes/auth');
 const activitiesRoutes = require('./routes/activities');
@@ -24,11 +30,13 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 45000;
 const JWT_SECRET = process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise';
-
-// Middleware de sécurité - Configuration adaptée pour HTTP/IP externe
 const isProduction = process.env.NODE_ENV === 'production';
 
-// En développement, on désactive les politiques de sécurité strictes
+// ===========================================
+// Middleware
+// ===========================================
+
+// Sécurité avec Helmet
 if (isProduction) {
     app.use(helmet({
         contentSecurityPolicy: {
@@ -43,7 +51,6 @@ if (isProduction) {
         }
     }));
 } else {
-    // En développement : configuration minimale sans HTTPS forcé
     app.use(helmet({
         contentSecurityPolicy: false,
         hsts: false,
@@ -57,118 +64,42 @@ app.use(cors());
 app.use(express.json());
 app.use(cookieParser());
 
-// Route racine - redirige vers la page d'accueil/bienvenue
+// ===========================================
+// Routes statiques et pages
+// ===========================================
+
+// Fichiers statiques (public/)
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Route racine - page d'accueil
 app.get('/', (req, res) => {
     res.redirect('/welcome.html');
 });
 
-// Fichiers statiques
-app.use(express.static(path.join(__dirname, 'public')));
-app.use(express.static(__dirname));
+// Routes des pages (aliases sans .html)
+app.get('/login', (req, res) => res.sendFile(path.join(__dirname, 'public', 'login.html')));
+app.get('/register', (req, res) => res.sendFile(path.join(__dirname, 'public', 'register.html')));
+app.get('/welcome', (req, res) => res.sendFile(path.join(__dirname, 'public', 'welcome.html')));
+app.get('/app', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
 
-// Routes des pages HTML (sans extension)
-app.get('/login', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'login.html'));
-});
-
-app.get('/register', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'register.html'));
-});
-
-app.get('/welcome', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'welcome.html'));
-});
-
-app.get('/app', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
+// ===========================================
 // Routes API
+// ===========================================
+
 app.use('/api/auth', authRoutes);
 app.use('/api/activities', activitiesRoutes);
 app.use('/api/chat', chatRoutes);
 
-// Anciennes routes pour compatibilité (sans protection pour le moment)
-app.get("/activities", (req, res) => {
-    const { title } = req.query;
-    let query = 'SELECT * FROM activities';
-    const queryParams = [];
-    if (title) {
-        query += ' WHERE LOWER(activite) LIKE ?';
-        queryParams.push(`%${title.toLowerCase()}%`);
-    }
-    query += ' ORDER BY date DESC';
-    pool.query(query, queryParams, (err, results) => {
-        if (err) {
-            console.error('Error fetching activities:', err);
-            res.status(500).send('Error fetching activities');
-            return;
-        }
-        res.json(results);
-    });
-});
+// ===========================================
+// Socket.IO - Chat en temps réel
+// ===========================================
 
-app.get("/activities/count", (req, res) => {
-    const query = 'SELECT COUNT(*) AS count FROM activities';
-    pool.query(query, (err, results) => {
-        if (err) {
-            console.error('Error fetching activity count:', err);
-            res.status(500).send('Error fetching activity count');
-            return;
-        }
-        res.json(results[0]);
-    });
-});
-
-app.post("/activities", (req, res) => {
-    const newActivity = req.body;
-    const query = 'INSERT INTO activities (activite, ressenti, date, heure, lieu) VALUES (?, ?, ?, ?, ?)';
-    pool.query(query, [newActivity.activite, newActivity.ressenti, newActivity.date, newActivity.heure, newActivity.lieu], (err, result) => {
-        if (err) {
-            console.error('Error adding activity:', err);
-            res.status(500).send('Error adding activity');
-            return;
-        }
-        newActivity.id = result.insertId;
-        res.status(201).json(newActivity);
-    });
-});
-
-app.put("/activities/:id", (req, res) => {
-    const { id } = req.params;
-    const updatedActivity = req.body;
-    const query = 'UPDATE activities SET activite = ?, ressenti = ?, date = ?, heure = ?, lieu = ? WHERE id = ?';
-    pool.query(query, [updatedActivity.activite, updatedActivity.ressenti, updatedActivity.date, updatedActivity.heure, updatedActivity.lieu, id], (err) => {
-        if (err) {
-            console.error('Error updating activity:', err);
-            res.status(500).send('Error updating activity');
-            return;
-        }
-        res.json(updatedActivity);
-    });
-});
-
-app.delete("/activities/:id", (req, res) => {
-    const { id } = req.params;
-    const query = 'DELETE FROM activities WHERE id = ?';
-    pool.query(query, [id], (err) => {
-        if (err) {
-            console.error('Error deleting activity:', err);
-            res.status(500).send('Error deleting activity');
-            return;
-        }
-        res.status(204).send();
-    });
-});
-
-// Gestion des utilisateurs connectés pour Socket.IO
 const connectedUsers = new Map();
 
-// Socket.IO pour le chat en temps réel
 io.on('connection', (socket) => {
     console.log('🔌 Nouvelle connexion Socket.IO:', socket.id);
 
-    // Authentification du socket
+    // Authentification
     socket.on('authenticate', async (token) => {
         try {
             const decoded = jwt.verify(token, JWT_SECRET);
@@ -176,12 +107,10 @@ io.on('connection', (socket) => {
             socket.partnerId = decoded.partnerId;
             socket.username = decoded.username;
 
-            // Stocker l'utilisateur connecté
             connectedUsers.set(decoded.id, socket.id);
-
             socket.emit('authenticated', { success: true, userId: decoded.id });
 
-            // Notifier le partenaire si connecté
+            // Notifier le partenaire
             if (decoded.partnerId && connectedUsers.has(decoded.partnerId)) {
                 io.to(connectedUsers.get(decoded.partnerId)).emit('partner-online', {
                     partnerId: decoded.id,
@@ -190,13 +119,12 @@ io.on('connection', (socket) => {
             }
 
             console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id})`);
-
         } catch (error) {
             socket.emit('authenticated', { success: false, error: 'Token invalide' });
         }
     });
 
-    // Envoi d'un message
+    // Envoi de message
     socket.on('send-message', async (data) => {
         try {
             if (!socket.userId || !socket.partnerId) {
@@ -205,12 +133,8 @@ io.on('connection', (socket) => {
             }
 
             const { content } = data;
+            if (!content || content.trim() === '') return;
 
-            if (!content || content.trim() === '') {
-                return;
-            }
-
-            // Sauvegarder en base de données
             const [result] = await promisePool.query(
                 'INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)',
                 [socket.userId, socket.partnerId, content.trim()]
@@ -226,34 +150,28 @@ io.on('connection', (socket) => {
                 sender_name: socket.username
             };
 
-            // Envoyer au destinataire si connecté
+            // Envoyer au destinataire
             if (connectedUsers.has(socket.partnerId)) {
                 io.to(connectedUsers.get(socket.partnerId)).emit('new-message', message);
             }
 
-            // Confirmer l'envoi à l'expéditeur
             socket.emit('message-sent', message);
-
         } catch (error) {
-            console.error('Erreur lors de l\'envoi du message:', error);
-            socket.emit('message-error', { error: 'Erreur lors de l\'envoi du message' });
+            console.error('Erreur envoi message:', error);
+            socket.emit('message-error', { error: 'Erreur lors de l\'envoi' });
         }
     });
 
-    // Indicateur de frappe
+    // Indicateurs de frappe
     socket.on('typing', () => {
         if (socket.partnerId && connectedUsers.has(socket.partnerId)) {
-            io.to(connectedUsers.get(socket.partnerId)).emit('partner-typing', {
-                partnerId: socket.userId
-            });
+            io.to(connectedUsers.get(socket.partnerId)).emit('partner-typing', { partnerId: socket.userId });
         }
     });
 
     socket.on('stop-typing', () => {
         if (socket.partnerId && connectedUsers.has(socket.partnerId)) {
-            io.to(connectedUsers.get(socket.partnerId)).emit('partner-stop-typing', {
-                partnerId: socket.userId
-            });
+            io.to(connectedUsers.get(socket.partnerId)).emit('partner-stop-typing', { partnerId: socket.userId });
         }
     });
 
@@ -262,40 +180,23 @@ io.on('connection', (socket) => {
         if (socket.userId) {
             connectedUsers.delete(socket.userId);
 
-            // Notifier le partenaire
             if (socket.partnerId && connectedUsers.has(socket.partnerId)) {
-                io.to(connectedUsers.get(socket.partnerId)).emit('partner-offline', {
-                    partnerId: socket.userId
-                });
+                io.to(connectedUsers.get(socket.partnerId)).emit('partner-offline', { partnerId: socket.userId });
             }
 
-            console.log(`👋 Utilisateur déconnecté: ${socket.username || socket.userId}`);
+            console.log(`👋 Déconnecté: ${socket.username || socket.userId}`);
         }
     });
 });
 
-// Page d'accueil (landing page)
-app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'welcome.html'));
-});
-
-// Application principale (dashboard)
-app.get('/app', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
-});
-
-// Page de connexion
-app.get('/login', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'login.html'));
-});
-
-// Page d'inscription
-app.get('/register', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'register.html'));
-});
-
+// ===========================================
 // Démarrage du serveur
+// ===========================================
+
 server.listen(PORT, () => {
-    console.log(`\n🚀 Cosy Diary Server démarré sur http://localhost:${PORT}`);
-    console.log(`📱 Accès réseau: http://82.65.26.40:${PORT}\n`);
+    console.log(`\n🚀 Cosy Diary Server`);
+    console.log(`   Local:   http://localhost:${PORT}`);
+    console.log(`   Réseau:  http://82.64.252.221:${PORT}`);
+    console.log(`   Mode:    ${isProduction ? 'Production' : 'Développement'}\n`);
 });
+
