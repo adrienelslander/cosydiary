@@ -332,7 +332,12 @@ async function loadActivities() {
             headers['Authorization'] = `Bearer ${state.token}`;
         }
 
-        const response = await fetch('/activities', { headers });
+        const response = await fetch('/api/activities', { headers });
+
+        if (!response.ok) {
+            throw new Error('Erreur serveur');
+        }
+
         const activities = await response.json();
 
         state.activities = activities;
@@ -347,7 +352,12 @@ async function loadActivities() {
 
 async function loadActivitiesLegacy() {
     try {
-        const response = await fetch('/activities');
+        const response = await fetch('/api/activities');
+
+        if (!response.ok) {
+            throw new Error('Erreur serveur');
+        }
+
         const activities = await response.json();
 
         state.activities = activities;
@@ -366,7 +376,12 @@ async function loadAllActivities() {
             headers['Authorization'] = `Bearer ${state.token}`;
         }
 
-        const response = await fetch('/activities', { headers });
+        const response = await fetch('/api/activities', { headers });
+
+        if (!response.ok) {
+            throw new Error('Erreur serveur');
+        }
+
         const activities = await response.json();
 
         state.activities = activities;
@@ -563,14 +578,14 @@ async function saveActivity() {
         let response;
         if (id) {
             // Modification
-            response = await fetch(`/activities/${id}`, {
+            response = await fetch(`/api/activities/${id}`, {
                 method: 'PUT',
                 headers,
                 body: JSON.stringify(activityData)
             });
         } else {
             // Création
-            response = await fetch('/activities', {
+            response = await fetch('/api/activities', {
                 method: 'POST',
                 headers,
                 body: JSON.stringify(activityData)
@@ -616,7 +631,7 @@ async function confirmDelete() {
             headers['Authorization'] = `Bearer ${state.token}`;
         }
 
-        const response = await fetch(`/activities/${state.deleteActivityId}`, {
+        const response = await fetch(`/api/activities/${state.deleteActivityId}`, {
             method: 'DELETE',
             headers
         });
