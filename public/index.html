@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cosy Diary - Journal de Couple</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
+</head>
+<body>
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="spinner"></div>
+    </div>
+
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h1 class="sidebar-logo">Cosy Diary</h1>
+                <p class="sidebar-subtitle">
+                    Notre journal <span class="heart">♥</span>
+                </p>
+            </div>
+
+            <nav class="sidebar-nav">
+                <div class="nav-section">
+                    <span class="nav-section-title">Menu</span>
+                    <a class="nav-item active" data-page="dashboard" href="#dashboard">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
+                            <polyline points="9,22 9,12 15,12 15,22"/>
+                        </svg>
+                        <span>Tableau de bord</span>
+                    </a>
+                    <a class="nav-item" data-page="activities" href="#activities">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                        <span>Activités</span>
+                    </a>
+                    <a class="nav-item" data-page="chat" href="#chat">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                        </svg>
+                        <span>Messages</span>
+                        <span class="nav-badge hidden" id="unreadBadge">0</span>
+                    </a>
+                    <a class="nav-item" data-page="partner" href="#partner">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                        </svg>
+                        <span>Mon partenaire</span>
+                    </a>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile" id="userProfile">
+                    <div class="user-avatar" id="userAvatar">?</div>
+                    <div class="user-info">
+                        <span class="user-name" id="userName">Chargement...</span>
+                        <span class="user-status">En ligne</span>
+                    </div>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="6 9 12 15 18 9"/>
+                    </svg>
+                </div>
+
+                <!-- Menu utilisateur déroulant -->
+                <div class="user-dropdown hidden" id="userDropdown">
+                    <a href="#" class="dropdown-item" id="logoutBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                        <span>Déconnexion</span>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Mobile Header -->
+        <header class="mobile-header" style="display: none;">
+            <button class="mobile-menu-btn" id="mobileMenuBtn">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="3" y1="12" x2="21" y2="12"/>
+                    <line x1="3" y1="6" x2="21" y2="6"/>
+                    <line x1="3" y1="18" x2="21" y2="18"/>
+                </svg>
+            </button>
+            <span class="sidebar-logo" style="font-size: 1.25rem;">Cosy Diary</span>
+            <div style="width: 44px;"></div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Dashboard Page -->
+            <div class="page" id="dashboardPage">
+                <div class="page-header">
+                    <h1 class="page-title">Tableau de bord</h1>
+                    <p class="page-subtitle">Bienvenue dans votre espace de couple</p>
+                </div>
+
+                <!-- Stats -->
+                <div class="stats-grid">
+                    <div class="stat-card slide-up">
+                        <div class="stat-icon gold">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                                <line x1="16" y1="2" x2="16" y2="6"/>
+                                <line x1="8" y1="2" x2="8" y2="6"/>
+                                <line x1="3" y1="10" x2="21" y2="10"/>
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="totalActivities">0</span>
+                            <span class="stat-label">Activités partagées</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card slide-up" style="animation-delay: 0.1s;">
+                        <div class="stat-icon rose">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="daysTogetherDisplay">0</span>
+                            <span class="stat-label">Jours ensemble</span>
+                        </div>
+                    </div>
+
+                    <div class="stat-card slide-up" style="animation-delay: 0.2s;">
+                        <div class="stat-icon emerald">
+                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                            </svg>
+                        </div>
+                        <div class="stat-content">
+                            <span class="stat-value" id="totalMessages">0</span>
+                            <span class="stat-label">Messages échangés</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Objectif de l'année -->
+                <div class="progress-section slide-up" style="animation-delay: 0.3s;">
+                    <div class="progress-header">
+                        <span class="progress-title">🎯 Objectif annuel : 150 activités</span>
+                        <span class="progress-value" id="progressPercent">0%</span>
+                    </div>
+                    <div class="progress-track">
+                        <div class="progress-fill" id="progressBar" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <!-- Dernières activités -->
+                <div class="activities-section slide-up" style="animation-delay: 0.4s;">
+                    <div class="section-header">
+                        <h2 class="section-title">Dernières activités</h2>
+                        <button class="btn btn-secondary btn-sm" onclick="navigateTo('activities')">
+                            Voir tout
+                        </button>
+                    </div>
+                    <div class="activities-grid" id="recentActivities">
+                        <!-- Chargé dynamiquement -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Activities Page -->
+            <div class="page hidden" id="activitiesPage">
+                <div class="page-header">
+                    <h1 class="page-title">Nos activités</h1>
+                    <p class="page-subtitle">Tous les moments partagés ensemble</p>
+                </div>
+
+                <div class="section-header" style="margin-bottom: 1.5rem;">
+                    <div class="search-container">
+                        <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="11" cy="11" r="8"/>
+                            <path d="M21 21l-4.35-4.35"/>
+                        </svg>
+                        <input type="text" class="search-input" id="searchActivities" placeholder="Rechercher une activité...">
+                    </div>
+                    <button class="btn btn-primary" id="addActivityBtn">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <line x1="12" y1="5" x2="12" y2="19"/>
+                            <line x1="5" y1="12" x2="19" y2="12"/>
+                        </svg>
+                        Nouvelle activité
+                    </button>
+                </div>
+
+                <div class="activities-grid" id="allActivities">
+                    <!-- Chargé dynamiquement -->
+                </div>
+
+                <div class="empty-state hidden" id="emptyActivities">
+                    <div class="empty-state-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+                            <line x1="16" y1="2" x2="16" y2="6"/>
+                            <line x1="8" y1="2" x2="8" y2="6"/>
+                            <line x1="3" y1="10" x2="21" y2="10"/>
+                        </svg>
+                    </div>
+                    <h3 class="empty-state-title">Aucune activité</h3>
+                    <p class="empty-state-description">Commencez à créer des souvenirs ensemble !</p>
+                    <button class="btn btn-primary" onclick="openActivityModal()">
+                        Ajouter une activité
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chat Page -->
+            <div class="page hidden" id="chatPage">
+                <div class="page-header">
+                    <h1 class="page-title">Messages</h1>
+                    <p class="page-subtitle">Discutez avec votre partenaire</p>
+                </div>
+
+                <div class="chat-container" id="chatContainer">
+                    <!-- Afficher si pas de partenaire -->
+                    <div class="empty-state" id="noPartnerChat" style="padding: 4rem 2rem;">
+                        <div class="empty-state-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                            </svg>
+                        </div>
+                        <h3 class="empty-state-title">Liez-vous à votre partenaire</h3>
+                        <p class="empty-state-description">Connectez-vous avec votre moitié pour commencer à discuter</p>
+                        <button class="btn btn-primary" onclick="navigateTo('partner')">
+                            Lier mon partenaire
+                        </button>
+                    </div>
+
+                    <!-- Chat interface -->
+                    <div class="chat-interface hidden" id="chatInterface">
+                        <div class="chat-header">
+                            <div class="chat-partner">
+                                <div class="chat-partner-avatar" id="partnerAvatar">?</div>
+                                <div class="chat-partner-info">
+                                    <h3 id="partnerName">Partenaire</h3>
+                                    <span class="chat-partner-status" id="partnerStatus">
+                                        Hors ligne
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chat-messages" id="chatMessages">
+                            <!-- Messages chargés dynamiquement -->
+                        </div>
+
+                        <div class="typing-indicator hidden" id="typingIndicator">
+                            <span></span>
+                            <span></span>
+                            <span></span>
+                        </div>
+
+                        <div class="chat-input-container">
+                            <input type="text" class="chat-input" id="messageInput" placeholder="Écrivez votre message...">
+                            <button class="chat-send-btn" id="sendMessageBtn">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="22" y1="2" x2="11" y2="13"/>
+                                    <polygon points="22,2 15,22 11,13 2,9"/>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Partner Page -->
+            <div class="page hidden" id="partnerPage">
+                <div class="page-header">
+                    <h1 class="page-title">Mon partenaire</h1>
+                    <p class="page-subtitle">Gérez votre connexion de couple</p>
+                </div>
+
+                <!-- Si partenaire lié -->
+                <div class="card hidden" id="linkedPartner">
+                    <div class="card-header">
+                        <h3 class="card-title">💕 Vous êtes en couple !</h3>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 1.5rem; padding: 1rem 0;">
+                        <div class="chat-partner-avatar" id="partnerAvatarLarge" style="width: 72px; height: 72px; font-size: 1.5rem;">?</div>
+                        <div>
+                            <h3 style="font-size: 1.25rem; margin-bottom: 0.25rem;" id="linkedPartnerName">Partenaire</h3>
+                            <p style="color: var(--color-text-secondary);" id="linkedPartnerEmail">email@example.com</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Si pas de partenaire -->
+                <div class="partner-section" id="noPartner">
+                    <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Votre code de couple</h3>
+                    <p style="color: var(--color-text-secondary); margin-bottom: 1rem;">
+                        Partagez ce code avec votre partenaire pour vous lier
+                    </p>
+                    <div class="partner-code" id="coupleCodeDisplay">XXXXXXXX</div>
+                    <button class="btn btn-secondary btn-sm" onclick="copyCode()" style="margin-top: 0.5rem;">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        Copier
+                    </button>
+
+                    <div class="partner-divider">ou</div>
+
+                    <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Entrer le code de votre partenaire</h3>
+                    <p style="color: var(--color-text-secondary); margin-bottom: 1rem;">
+                        Si vous avez reçu un code, entrez-le ci-dessous
+                    </p>
+                    <form id="linkPartnerForm" style="display: flex; gap: 0.75rem; max-width: 360px; margin: 0 auto;">
+                        <input type="text" class="form-input" id="partnerCodeInput" placeholder="XXXXXXXX" style="text-transform: uppercase; letter-spacing: 2px; text-align: center;">
+                        <button type="submit" class="btn btn-primary">Lier</button>
+                    </form>
+                    <p class="auth-error" id="linkError" style="margin-top: 1rem;"></p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Modal Nouvelle Activité -->
+    <div class="modal-overlay" id="activityModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="modalTitle">Nouvelle activité</h2>
+                <button class="modal-close" onclick="closeActivityModal()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="activityForm">
+                    <input type="hidden" id="activityId">
+                    <div class="form-group">
+                        <label class="form-label" for="activite">Activité *</label>
+                        <input type="text" class="form-input" id="activite" name="activite" placeholder="Ex: Dîner romantique" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="ressenti">Ressenti / Description</label>
+                        <textarea class="form-textarea" id="ressenti" name="ressenti" placeholder="Comment c'était ?"></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="date">Date *</label>
+                        <input type="text" class="form-input" id="date" name="date" placeholder="JJ/MM/AAAA" required>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="heure">Heure</label>
+                        <input type="text" class="form-input" id="heure" name="heure" placeholder="HH:MM">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label" for="lieu">Lieu</label>
+                        <input type="text" class="form-input" id="lieu" name="lieu" placeholder="Où était-ce ?">
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeActivityModal()">Annuler</button>
+                <button class="btn btn-primary" onclick="saveActivity()" id="saveActivityBtn">Enregistrer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de confirmation suppression -->
+    <div class="modal-overlay" id="deleteModal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">Supprimer l'activité</h2>
+                <button class="modal-close" onclick="closeDeleteModal()">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p style="color: var(--color-text-secondary);">Êtes-vous sûr de vouloir supprimer cette activité ? Cette action est irréversible.</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeDeleteModal()">Annuler</button>
+                <button class="btn btn-danger" onclick="confirmDelete()" id="confirmDeleteBtn">Supprimer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <!-- Scripts -->
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/fr.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="/js/app.js"></script>
+</body>
+</html>
+
