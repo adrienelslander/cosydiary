@@ -421,10 +421,11 @@
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data.user));
 
-showSuccess('Compte créé avec succès ! Redirection...');
+                showSuccess('Compte créé avec succès ! Redirection...');
 
                 setTimeout(() => {
-                    window.location.href = '/app';
+                    // Rediriger vers la page de liaison de couple
+                    window.location.href = '/couple.html';
                 }, 1500);
 
             } catch (error) {
@@ -443,7 +444,12 @@ showSuccess('Compte créé avec succès ! Redirection...');
                 }
             }).then(res => {
                 if (res.ok) {
-                    window.location.href = '/app';
+                    return res.json();
+                }
+            }).then(data => {
+                if (data && data.user) {
+                    // Si partenaire lié, aller au dashboard, sinon page couple
+                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
                 }
             });
         }

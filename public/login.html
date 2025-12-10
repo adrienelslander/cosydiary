@@ -310,10 +310,11 @@
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data.user));
 
-showSuccess('Connexion réussie ! Redirection...');
+                showSuccess('Connexion réussie ! Redirection...');
 
                 setTimeout(() => {
-                    window.location.href = '/app';
+                    // Si partenaire lié, aller au dashboard, sinon page couple
+                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
                 }, 1000);
 
             } catch (error) {
@@ -333,7 +334,12 @@ showSuccess('Connexion réussie ! Redirection...');
                 }
             }).then(res => {
                 if (res.ok) {
-                    window.location.href = '/app';
+                    return res.json();
+                }
+            }).then(data => {
+                if (data && data.user) {
+                    // Si partenaire lié, aller au dashboard, sinon page couple
+                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
                 }
             });
         }

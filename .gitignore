@@ -2,7 +2,9 @@
 node_modules/
 
 # Environment variables
-.env.example
+.env
+.env.local
+.env.*.local
 
 # Logs
 logs/

@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lier votre partenaire - Cosy Diary</title>
+    <link rel="stylesheet" href="/css/main.css">
+    <link rel="icon" href="/favicon.png" type="image/png">
+    <style>
+        .couple-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .couple-card {
+            background: var(--color-surface);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-xl);
+            padding: 3rem;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: var(--shadow-lg);
+            text-align: center;
+        }
+
+        .couple-header {
+            margin-bottom: 2.5rem;
+        }
+
+        .couple-logo {
+            font-family: var(--font-display);
+            font-size: 2.25rem;
+            font-weight: 600;
+            color: var(--color-accent);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .couple-logo .heart {
+            color: #E91E63;
+            animation: heartbeat 1.5s ease-in-out infinite;
+        }
+
+        @keyframes heartbeat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+
+        .couple-subtitle {
+            color: var(--color-text-secondary);
+            font-size: 1rem;
+            line-height: 1.6;
+        }
+
+        .welcome-message {
+            background: rgba(212, 175, 55, 0.1);
+            border: 1px solid rgba(212, 175, 55, 0.2);
+            border-radius: var(--radius-md);
+            padding: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .welcome-message h3 {
+            color: var(--color-accent);
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .welcome-message p {
+            color: var(--color-text-secondary);
+            font-size: 0.9rem;
+        }
+
+        .section-title {
+            font-family: var(--font-display);
+            font-size: 1.25rem;
+            font-weight: 500;
+            margin-bottom: 0.75rem;
+            color: var(--color-text);
+        }
+
+        .section-description {
+            color: var(--color-text-secondary);
+            font-size: 0.9375rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .couple-code {
+            font-family: 'Courier New', monospace;
+            font-size: 2rem;
+            font-weight: bold;
+            letter-spacing: 4px;
+            color: var(--color-accent);
+            background: rgba(212, 175, 55, 0.1);
+            border: 2px dashed var(--color-accent);
+            padding: 1rem 1.5rem;
+            border-radius: var(--radius-md);
+            display: inline-block;
+            margin-bottom: 1rem;
+            user-select: all;
+        }
+
+        .copy-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--color-text-secondary);
+            padding: 0.5rem 1rem;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all var(--transition-fast);
+        }
+
+        .copy-btn:hover {
+            border-color: var(--color-accent);
+            color: var(--color-accent);
+        }
+
+        .copy-btn.copied {
+            border-color: var(--color-success);
+            color: var(--color-success);
+        }
+
+        .divider {
+            display: flex;
+            align-items: center;
+            margin: 2rem 0;
+            color: var(--color-text-muted);
+            font-size: 0.875rem;
+        }
+
+        .divider::before,
+        .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: var(--border-color);
+        }
+
+        .divider span {
+            padding: 0 1rem;
+        }
+
+        .link-form {
+            display: flex;
+            gap: 0.75rem;
+            max-width: 320px;
+            margin: 0 auto;
+        }
+
+        .link-form .form-input {
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+        }
+
+        .error-message {
+            background: rgba(239, 83, 80, 0.1);
+            border: 1px solid rgba(239, 83, 80, 0.3);
+            color: var(--color-error);
+            padding: 0.875rem 1rem;
+            border-radius: var(--radius-md);
+            font-size: 0.9375rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .error-message.show {
+            display: block;
+            animation: shake 0.4s ease;
+        }
+
+        .success-message {
+            background: rgba(76, 175, 80, 0.1);
+            border: 1px solid rgba(76, 175, 80, 0.3);
+            color: var(--color-success);
+            padding: 0.875rem 1rem;
+            border-radius: var(--radius-md);
+            font-size: 0.9375rem;
+            margin-top: 1rem;
+            display: none;
+        }
+
+        .success-message.show {
+            display: block;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-8px); }
+            75% { transform: translateX(8px); }
+        }
+
+        .skip-section {
+            margin-top: 2.5rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .skip-link {
+            color: var(--color-text-muted);
+            font-size: 0.875rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: color var(--transition-fast);
+        }
+
+        .skip-link:hover {
+            color: var(--color-text-secondary);
+        }
+
+        .logout-btn {
+            position: absolute;
+            top: 2rem;
+            right: 2rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            color: var(--color-text-secondary);
+            font-size: 0.9375rem;
+            background: none;
+            border: none;
+            cursor: pointer;
+            transition: color var(--transition-fast);
+        }
+
+        .logout-btn:hover {
+            color: var(--color-error);
+        }
+
+        .loading-btn {
+            position: relative;
+            color: transparent !important;
+            pointer-events: none;
+        }
+
+        .loading-btn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            border: 2px solid transparent;
+            border-top-color: currentColor;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: translate(-50%, -50%) rotate(360deg); }
+        }
+
+        .partner-linked {
+            display: none;
+        }
+
+        .partner-linked.show {
+            display: block;
+        }
+
+        .partner-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, var(--color-accent), var(--color-accent-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2rem;
+            font-weight: 600;
+            color: var(--color-primary);
+            margin: 0 auto 1rem;
+        }
+
+        .partner-name {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .partner-email {
+            color: var(--color-text-secondary);
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <button class="logout-btn" onclick="logout()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+        </svg>
+        Déconnexion
+    </button>
+
+    <div class="couple-container">
+        <div class="couple-card fade-in">
+            <div class="couple-header">
+                <h1 class="couple-logo">
+                    Cosy Diary
+                    <span class="heart">♥</span>
+                </h1>
+                <p class="couple-subtitle">Liez-vous à votre partenaire pour commencer votre aventure ensemble</p>
+            </div>
+
+            <!-- Message de bienvenue -->
+            <div class="welcome-message">
+                <h3>Bienvenue <span id="userName">!</span> 🎉</h3>
+                <p>Pour profiter de toutes les fonctionnalités, liez votre compte à celui de votre partenaire.</p>
+            </div>
+
+            <!-- Section si partenaire déjà lié -->
+            <div class="partner-linked" id="partnerLinked">
+                <div class="partner-avatar" id="partnerAvatar">?</div>
+                <h2 class="partner-name" id="partnerName">Partenaire</h2>
+                <p class="partner-email" id="partnerEmail">email@example.com</p>
+                <p style="color: var(--color-success); margin-bottom: 1.5rem;">
+                    ✓ Vous êtes en couple !
+                </p>
+                <a href="/app" class="btn btn-primary btn-lg">
+                    Accéder au tableau de bord
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M5 12h14M12 5l7 7-7 7"/>
+                    </svg>
+                </a>
+            </div>
+
+            <!-- Section pour lier le partenaire -->
+            <div id="linkSection">
+                <!-- Mon code -->
+                <div class="my-code-section">
+                    <h3 class="section-title">Votre code unique</h3>
+                    <p class="section-description">
+                        Partagez ce code avec votre partenaire pour qu'il/elle puisse se lier à vous
+                    </p>
+                    <div class="couple-code" id="coupleCode">--------</div>
+                    <br>
+                    <button class="copy-btn" id="copyBtn" onclick="copyCode()">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                        </svg>
+                        <span id="copyText">Copier le code</span>
+                    </button>
+                </div>
+
+                <div class="divider">
+                    <span>ou</span>
+                </div>
+
+                <!-- Entrer le code du partenaire -->
+                <div class="partner-code-section">
+                    <h3 class="section-title">Entrer le code de votre partenaire</h3>
+                    <p class="section-description">
+                        Si vous avez reçu un code de votre partenaire, entrez-le ci-dessous
+                    </p>
+                    <form class="link-form" id="linkForm">
+                        <input
+                            type="text"
+                            class="form-input"
+                            id="partnerCode"
+                            placeholder="XXXXXXXX"
+                            maxlength="8"
+                            autocomplete="off"
+                            required
+                        >
+                        <button type="submit" class="btn btn-primary" id="linkBtn">Lier</button>
+                    </form>
+                    <div class="error-message" id="errorMessage"></div>
+                    <div class="success-message" id="successMessage"></div>
+                </div>
+
+                <!-- Continuer sans partenaire -->
+                <div class="skip-section">
+                    <a href="/app" class="skip-link">
+                        Continuer sans partenaire pour l'instant
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentUser = null;
+
+        // Vérifier l'authentification au chargement
+        document.addEventListener('DOMContentLoaded', async () => {
+            const token = localStorage.getItem('token');
+            const user = localStorage.getItem('user');
+
+            if (!token || !user) {
+                window.location.href = '/welcome.html';
+                return;
+            }
+
+            currentUser = JSON.parse(user);
+
+            // Vérifier le token et récupérer les infos à jour
+            try {
+                const response = await fetch('/api/auth/me', {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (!response.ok) throw new Error('Token invalide');
+
+                const data = await response.json();
+                currentUser = data.user;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+
+                updateUI();
+            } catch (error) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = '/welcome.html';
+            }
+        });
+
+        function updateUI() {
+            // Afficher le nom
+            document.getElementById('userName').textContent = currentUser.username;
+
+            // Afficher le code couple
+            document.getElementById('coupleCode').textContent = currentUser.coupleCode || '--------';
+
+            // Si partenaire déjà lié
+            if (currentUser.partnerId && currentUser.partner) {
+                document.getElementById('linkSection').style.display = 'none';
+                document.getElementById('partnerLinked').classList.add('show');
+
+                const partner = currentUser.partner;
+                document.getElementById('partnerAvatar').textContent = partner.username.charAt(0).toUpperCase();
+                document.getElementById('partnerName').textContent = partner.username;
+                document.getElementById('partnerEmail').textContent = partner.email;
+            }
+        }
+
+        function copyCode() {
+            const code = document.getElementById('coupleCode').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                const btn = document.getElementById('copyBtn');
+                const text = document.getElementById('copyText');
+                btn.classList.add('copied');
+                text.textContent = 'Copié !';
+
+                setTimeout(() => {
+                    btn.classList.remove('copied');
+                    text.textContent = 'Copier le code';
+                }, 2000);
+            });
+        }
+
+        // Formulaire de liaison
+        document.getElementById('linkForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const code = document.getElementById('partnerCode').value.trim().toUpperCase();
+            const btn = document.getElementById('linkBtn');
+            const errorEl = document.getElementById('errorMessage');
+            const successEl = document.getElementById('successMessage');
+
+            if (code.length < 8) {
+                showError('Le code doit contenir 8 caractères');
+                return;
+            }
+
+            btn.classList.add('loading-btn');
+            errorEl.classList.remove('show');
+            successEl.classList.remove('show');
+
+            try {
+                const token = localStorage.getItem('token');
+                const response = await fetch('/api/auth/link-partner', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ coupleCode: code })
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Erreur lors de la liaison');
+                }
+
+                // Mettre à jour les données utilisateur
+                currentUser = data.user;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+
+                showSuccess(`Vous êtes maintenant en couple avec ${data.partner.username} ! Redirection...`);
+
+                setTimeout(() => {
+                    window.location.href = '/app';
+                }, 2000);
+
+            } catch (error) {
+                showError(error.message);
+            } finally {
+                btn.classList.remove('loading-btn');
+            }
+        });
+
+        function showError(message) {
+            const el = document.getElementById('errorMessage');
+            el.textContent = message;
+            el.classList.add('show');
+        }
+
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = message;
+            el.classList.add('show');
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            window.location.href = '/welcome.html';
+        }
+    </script>
+</body>
+</html>
+

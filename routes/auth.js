@@ -263,8 +263,28 @@ router.post('/link-partner', async (req, res) => {
             [decoded.id, partner.id]
         );
 
+        // Récupérer les infos mises à jour de l'utilisateur
+        const [updatedUsers] = await promisePool.query(
+            'SELECT id, email, username, couple_code, partner_id FROM users WHERE id = ?',
+            [decoded.id]
+        );
+
+        const updatedUser = updatedUsers[0];
+
         res.json({
             message: 'Partenaire lié avec succès !',
+            user: {
+                id: updatedUser.id,
+                email: updatedUser.email,
+                username: updatedUser.username,
+                coupleCode: updatedUser.couple_code,
+                partnerId: updatedUser.partner_id,
+                partner: {
+                    id: partner.id,
+                    username: partner.username,
+                    email: partner.email
+                }
+            },
             partner: {
                 id: partner.id,
                 username: partner.username,
