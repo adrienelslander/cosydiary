@@ -6,6 +6,8 @@
     <title>Mon Profil - Cosy Diary</title>
     <link rel="stylesheet" href="/css/main.css">
     <link rel="icon" href="/favicon.png" type="image/png">
+    <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <link rel="stylesheet" href="//cdn.jsdelivr.net/npm/flatpickr/dist/themes/dark.css">
     <style>
         .profile-container {
             max-width: 800px;
@@ -487,9 +489,38 @@
         </div>
     </div>
 
+    <script src="//cdn.jsdelivr.net/npm/flatpickr"></script>
+    <script src="//cdn.jsdelivr.net/npm/flatpickr/dist/l10n/fr.js"></script>
     <script>
         let currentUser = null;
         let specialDates = [];
+        let birthdayPicker = null;
+        let coupleDatePicker = null;
+        let dateValuePicker = null;
+
+        // Fonction pour convertir une date ISO (YYYY-MM-DD) en format français (DD/MM/YYYY)
+        function formatDateToFrench(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) return '';
+            const day = String(date.getDate()).padStart(2, '0');
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const year = date.getFullYear();
+            return `${day}/${month}/${year}`;
+        }
+
+        // Fonction pour convertir une date française (DD/MM/YYYY) en ISO (YYYY-MM-DD)
+        function formatDateToISO(dateStr) {
+            if (!dateStr) return null;
+            // Si déjà en format ISO
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+            // Si en format français DD/MM/YYYY
+            const parts = dateStr.split('/');
+            if (parts.length === 3) {
+                return `${parts[2]}-${parts[1]}-${parts[0]}`;
+            }
+            return null;
+        }
 
         document.addEventListener('DOMContentLoaded', async () => {
             const token = localStorage.getItem('token');
@@ -498,7 +529,41 @@
                 return;
             }
 
+            // Initialiser Flatpickr pour tous les champs de date
+            initDatePickers();
+
             await loadProfile();
+            await loadStats();
+            await loadSpecialDates();
+        });
+
+        function initDatePickers() {
+            birthdayPicker = flatpickr('#inputBirthday', {
+                dateFormat: 'd/m/Y',
+                altInput: true,
+                altFormat: 'd/m/Y',
+                locale: 'fr',
+                allowInput: true
+            });
+
+            coupleDatePicker = flatpickr('#inputCoupleDate', {
+                dateFormat: 'd/m/Y',
+                altInput: true,
+                altFormat: 'd/m/Y',
+                locale: 'fr',
+                allowInput: true
+            });
+
+            dateValuePicker = flatpickr('#dateValue', {
+                dateFormat: 'd/m/Y',
+                altInput: true,
+                altFormat: 'd/m/Y',
+                locale: 'fr',
+                allowInput: true
+            });
+        }
+
+        async function loadProfile() {
             await loadStats();
             await loadSpecialDates();
         });
@@ -527,9 +592,15 @@
                 // Formulaire
                 document.getElementById('inputUsername').value = currentUser.username || '';
                 document.getElementById('inputEmail').value = currentUser.email || '';
-                document.getElementById('inputBirthday').value = currentUser.birthday || '';
-                document.getElementById('inputCoupleDate').value = currentUser.coupleStartDate || '';
                 document.getElementById('inputBio').value = currentUser.bio || '';
+
+                // Définir les dates avec Flatpickr
+                if (currentUser.birthday && birthdayPicker) {
+                    birthdayPicker.setDate(currentUser.birthday, true);
+                }
+                if (currentUser.coupleStartDate && coupleDatePicker) {
+                    coupleDatePicker.setDate(currentUser.coupleStartDate, true);
+                }
 
                 // Partenaire
                 if (currentUser.partner) {
@@ -648,12 +719,17 @@
         function saveSpecialDate() {
             const type = document.getElementById('dateType').value;
             const title = document.getElementById('dateTitle').value;
-            const date = document.getElementById('dateValue').value;
 
-            if (!title || !date) {
+            // Récupérer la date depuis Flatpickr
+            const selectedDate = dateValuePicker.selectedDates[0];
+
+            if (!title || !selectedDate) {
                 alert('Veuillez remplir tous les champs');
                 return;
             }
+
+            // Convertir en format ISO pour stockage
+            const date = selectedDate.toISOString().split('T')[0];
 
             specialDates.push({ type, title, date });
             updateSpecialDatesList();
@@ -661,7 +737,9 @@
 
             // Reset form
             document.getElementById('dateTitle').value = '';
-            document.getElementById('dateValue').value = '';
+            if (dateValuePicker) {
+                dateValuePicker.clear();
+            }
         }
 
         // Formulaire de profil
@@ -669,11 +747,16 @@
             e.preventDefault();
 
             const token = localStorage.getItem('token');
+
+            // Récupérer les dates au format ISO depuis Flatpickr
+            const birthdayDate = birthdayPicker.selectedDates[0];
+            const coupleDate = coupleDatePicker.selectedDates[0];
+
             const data = {
                 username: document.getElementById('inputUsername').value,
                 email: document.getElementById('inputEmail').value,
-                birthday: document.getElementById('inputBirthday').value || null,
-                coupleStartDate: document.getElementById('inputCoupleDate').value || null,
+                birthday: birthdayDate ? birthdayDate.toISOString().split('T')[0] : null,
+                coupleStartDate: coupleDate ? coupleDate.toISOString().split('T')[0] : null,
                 bio: document.getElementById('inputBio').value || null
             };
 
@@ -699,7 +782,7 @@
                 currentUser = { ...currentUser, ...data };
                 localStorage.setItem('user', JSON.stringify(currentUser));
 
-                // Recharger
+                // Recharger pour rafraîchir l'affichage
                 await loadProfile();
 
             } catch (error) {

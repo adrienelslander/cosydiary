@@ -342,7 +342,8 @@ function setupEventListeners() {
 
     if (userProfile) {
         userProfile.addEventListener('click', () => {
-            userDropdown.classList.toggle('hidden');
+            // Naviguer directement vers la page profil
+            window.location.href = '/profile.html';
         });
     }
 
@@ -627,6 +628,9 @@ function searchActivities(query) {
 // Modal Activité
 // =====================================
 
+// Variable globale pour l'instance Flatpickr de la date d'activité
+let activityDatePicker = null;
+
 function openActivityModal(activityId = null) {
     const modal = document.getElementById('activityModal');
     const title = document.getElementById('modalTitle');
@@ -635,6 +639,11 @@ function openActivityModal(activityId = null) {
     form.reset();
     document.getElementById('activityId').value = '';
 
+    // Réinitialiser Flatpickr si existant
+    if (activityDatePicker) {
+        activityDatePicker.clear();
+    }
+
     if (activityId) {
         title.textContent = 'Modifier l\'activité';
         const activity = state.activities.find(a => a.id === activityId);
@@ -642,7 +651,14 @@ function openActivityModal(activityId = null) {
             document.getElementById('activityId').value = activity.id;
             document.getElementById('activite').value = activity.activite;
             document.getElementById('ressenti').value = activity.ressenti || '';
-            document.getElementById('date').value = activity.date;
+
+            // Définir la date via Flatpickr
+            if (activityDatePicker && activity.date) {
+                activityDatePicker.setDate(activity.date, true);
+            } else {
+                document.getElementById('date').value = activity.date;
+            }
+
             document.getElementById('heure').value = activity.heure || '';
             document.getElementById('lieu').value = activity.lieu || '';
         }
@@ -662,18 +678,34 @@ function editActivity(id) {
     openActivityModal(id);
 }
 
+// Fonction pour convertir une date française (DD/MM/YYYY) en ISO (YYYY-MM-DD)
+function convertDateToISO(dateStr) {
+    if (!dateStr) return null;
+    // Si déjà en format ISO
+    if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
+    // Si en format français DD/MM/YYYY
+    const parts = dateStr.split('/');
+    if (parts.length === 3) {
+        return `${parts[2]}-${parts[1]}-${parts[0]}`;
+    }
+    return dateStr;
+}
+
 async function saveActivity() {
     const id = document.getElementById('activityId').value;
     const activite = document.getElementById('activite').value;
     const ressenti = document.getElementById('ressenti').value;
-    const date = document.getElementById('date').value;
+    const dateInput = document.getElementById('date').value;
     const heure = document.getElementById('heure').value;
     const lieu = document.getElementById('lieu').value;
 
-    if (!activite || !date) {
+    if (!activite || !dateInput) {
         showToast('Veuillez remplir les champs obligatoires', 'error');
         return;
     }
+
+    // Convertir la date au format ISO pour l'API
+    const date = convertDateToISO(dateInput);
 
     const activityData = { activite, ressenti, date, heure, lieu };
 
@@ -1317,8 +1349,10 @@ async function logout() {
 // =====================================
 
 function initFlatpickr() {
-    flatpickr('#date', {
-        dateFormat: 'Y-m-d',
+    activityDatePicker = flatpickr('#date', {
+        dateFormat: 'd/m/Y',
+        altInput: true,
+        altFormat: 'd/m/Y',
         locale: 'fr',
         allowInput: true
     });
@@ -1328,8 +1362,48 @@ function initFlatpickr() {
         noCalendar: true,
         dateFormat: 'H:i',
         time_24hr: true,
-        locale: 'fr'
+        locale: 'fr',
+        allowInput: true
     });
+
+    // Initialiser les champs de date sur la page profil si présents
+    initProfileDatePickers();
+}
+
+function initProfileDatePickers() {
+    const birthdayInput = document.getElementById('inputBirthday');
+    const coupleDateInput = document.getElementById('inputCoupleDate');
+    const dateValueInput = document.getElementById('dateValue');
+
+    if (birthdayInput) {
+        flatpickr(birthdayInput, {
+            dateFormat: 'd/m/Y',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            locale: 'fr',
+            allowInput: true
+        });
+    }
+
+    if (coupleDateInput) {
+        flatpickr(coupleDateInput, {
+            dateFormat: 'd/m/Y',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            locale: 'fr',
+            allowInput: true
+        });
+    }
+
+    if (dateValueInput) {
+        flatpickr(dateValueInput, {
+            dateFormat: 'd/m/Y',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            locale: 'fr',
+            allowInput: true
+        });
+    }
 }
 
 function formatDate(dateString) {
