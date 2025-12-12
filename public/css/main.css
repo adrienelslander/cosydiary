@@ -739,6 +739,25 @@ a:hover {
     color: var(--color-success);
 }
 
+/* Style pour le dot de statut */
+.status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    margin-right: 0.25rem;
+}
+
+.offline .status-dot,
+.chat-partner-status.offline .status-dot {
+    background-color: var(--color-error);
+}
+
+.online .status-dot,
+.chat-partner-status.online .status-dot {
+    background-color: var(--color-success);
+}
+
 .chat-partner-status::before {
     content: '';
     width: 8px;
