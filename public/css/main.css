@@ -540,9 +540,10 @@ a.user-profile:hover {
 }
 
 .btn-primary:hover {
-    background: linear-gradient(135deg, var(--color-accent-light), var(--color-accent));
+    background: linear-gradient(135deg, var(--color-accent-dark), #9A7B2A);
     transform: translateY(-1px);
     box-shadow: var(--shadow-gold);
+    color: var(--color-primary);
 }
 
 .btn-secondary {
