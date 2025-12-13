@@ -540,29 +540,18 @@
         });
 
         function initDatePickers() {
-            birthdayPicker = flatpickr('#inputBirthday', {
-                dateFormat: 'd/m/Y',
-                altInput: true,
-                altFormat: 'd/m/Y',
+            const flatpickrConfig = {
+                dateFormat: 'Y-m-d',      // Format interne pour la soumission
+                altInput: true,            // Afficher un champ alternatif pour l'utilisateur
+                altFormat: 'd/m/Y',        // Format français visible par l'utilisateur
                 locale: 'fr',
-                allowInput: true
-            });
+                allowInput: false,         // Empêcher la saisie manuelle pour éviter les erreurs
+                disableMobile: false
+            };
 
-            coupleDatePicker = flatpickr('#inputCoupleDate', {
-                dateFormat: 'd/m/Y',
-                altInput: true,
-                altFormat: 'd/m/Y',
-                locale: 'fr',
-                allowInput: true
-            });
-
-            dateValuePicker = flatpickr('#dateValue', {
-                dateFormat: 'd/m/Y',
-                altInput: true,
-                altFormat: 'd/m/Y',
-                locale: 'fr',
-                allowInput: true
-            });
+            birthdayPicker = flatpickr('#inputBirthday', flatpickrConfig);
+            coupleDatePicker = flatpickr('#inputCoupleDate', flatpickrConfig);
+            dateValuePicker = flatpickr('#dateValue', flatpickrConfig);
         }
 
 

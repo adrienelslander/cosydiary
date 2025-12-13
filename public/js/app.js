@@ -340,12 +340,7 @@ function setupEventListeners() {
     const userProfile = document.getElementById('userProfile');
     const userDropdown = document.getElementById('userDropdown');
 
-    if (userProfile) {
-        userProfile.addEventListener('click', () => {
-            // Naviguer directement vers la page profil
-            window.location.href = '/profile.html';
-        });
-    }
+    // Le profil utilisateur est maintenant un lien direct, pas besoin d'event listener
 
     // Déconnexion
     const logoutBtn = document.getElementById('logoutBtn');
@@ -852,13 +847,29 @@ function calculateDaysTogether() {
 function initSocket() {
     if (!state.token || state.socket) return;
 
+    // Configuration Socket.IO avec fallback et gestion d'erreurs améliorée
     state.socket = io({
-        transports: ['websocket', 'polling']
+        transports: ['polling', 'websocket'],  // Commencer par polling pour plus de fiabilité
+        upgrade: true,
+        reconnection: true,
+        reconnectionAttempts: 5,
+        reconnectionDelay: 1000,
+        timeout: 20000
     });
 
     state.socket.on('connect', () => {
         console.log('🔌 Connecté au serveur Socket.IO');
         state.socket.emit('authenticate', state.token);
+    });
+
+    state.socket.on('connect_error', (error) => {
+        console.warn('⚠️ Erreur de connexion Socket.IO:', error.message);
+    });
+
+    state.socket.on('disconnect', (reason) => {
+        console.log('🔌 Déconnecté du serveur Socket.IO:', reason);
+        state.isPartnerOnline = false;
+        updatePartnerStatus(false);
     });
 
     state.socket.on('authenticated', (data) => {
@@ -1350,11 +1361,11 @@ async function logout() {
 
 function initFlatpickr() {
     activityDatePicker = flatpickr('#date', {
-        dateFormat: 'd/m/Y',
-        altInput: true,
-        altFormat: 'd/m/Y',
+        dateFormat: 'Y-m-d',      // Format interne
+        altInput: true,            // Afficher un champ alternatif
+        altFormat: 'd/m/Y',        // Format français visible
         locale: 'fr',
-        allowInput: true
+        allowInput: false
     });
 
     flatpickr('#heure', {
@@ -1363,7 +1374,7 @@ function initFlatpickr() {
         dateFormat: 'H:i',
         time_24hr: true,
         locale: 'fr',
-        allowInput: true
+        allowInput: false
     });
 
     // Initialiser les champs de date sur la page profil si présents
@@ -1375,34 +1386,24 @@ function initProfileDatePickers() {
     const coupleDateInput = document.getElementById('inputCoupleDate');
     const dateValueInput = document.getElementById('dateValue');
 
+    const dateConfig = {
+        dateFormat: 'Y-m-d',      // Format interne
+        altInput: true,            // Afficher un champ alternatif
+        altFormat: 'd/m/Y',        // Format français visible
+        locale: 'fr',
+        allowInput: false
+    };
+
     if (birthdayInput) {
-        flatpickr(birthdayInput, {
-            dateFormat: 'd/m/Y',
-            altInput: true,
-            altFormat: 'd/m/Y',
-            locale: 'fr',
-            allowInput: true
-        });
+        flatpickr(birthdayInput, dateConfig);
     }
 
     if (coupleDateInput) {
-        flatpickr(coupleDateInput, {
-            dateFormat: 'd/m/Y',
-            altInput: true,
-            altFormat: 'd/m/Y',
-            locale: 'fr',
-            allowInput: true
-        });
+        flatpickr(coupleDateInput, dateConfig);
     }
 
     if (dateValueInput) {
-        flatpickr(dateValueInput, {
-            dateFormat: 'd/m/Y',
-            altInput: true,
-            altFormat: 'd/m/Y',
-            locale: 'fr',
-            allowInput: true
-        });
+        flatpickr(dateValueInput, dateConfig);
     }
 }
 

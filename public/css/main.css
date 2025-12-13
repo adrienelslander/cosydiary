@@ -206,6 +206,16 @@ a:hover {
     border-radius: var(--radius-md);
     transition: background var(--transition-fast);
     cursor: pointer;
+    text-decoration: none;
+    color: inherit;
+}
+
+a.user-profile {
+    text-decoration: none;
+}
+
+a.user-profile:hover {
+    color: inherit;
 }
 
 .user-profile:hover {
@@ -728,11 +738,18 @@ a:hover {
     color: var(--color-error) !important;
 }
 
-/* Style global pour tout élément "hors ligne" */
+/* Style global pour tout élément "hors ligne" - plus robuste */
 .offline,
 .status-offline,
-[class*="offline"] {
+[class*="offline"],
+.chat-partner-status.offline,
+.user-status.offline {
     color: var(--color-error) !important;
+}
+
+/* Style spécifique pour le texte "Hors ligne" dans le statut */
+.chat-partner-status.offline::before {
+    background: var(--color-error) !important;
 }
 
 .chat-partner-status.online {
