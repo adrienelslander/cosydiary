@@ -89,7 +89,7 @@
 
         <!-- Mobile Header -->
         <header class="mobile-header">
-            <button class="mobile-menu-btn" id="mobileMenuBtn">
+            <button class="mobile-menu-btn" id="mobileMenuBtn" aria-label="Ouvrir le menu">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <line x1="3" y1="12" x2="21" y2="12"/>
                     <line x1="3" y1="6" x2="21" y2="6"/>
@@ -97,7 +97,9 @@
                 </svg>
             </button>
             <span class="sidebar-logo" style="font-size: 1.25rem;">Cosy Diary</span>
-            <div style="width: 44px;"></div>
+            <a href="/profile.html" class="mobile-profile-btn" aria-label="Mon profil">
+                <div class="user-avatar" id="mobileUserAvatar" style="width: 36px; height: 36px; font-size: 0.875rem;">?</div>
+            </a>
         </header>
 
         <!-- Main Content -->

@@ -195,6 +195,15 @@
                 padding: 1rem 1.5rem;
             }
 
+            .landing-nav-buttons {
+                gap: 0.75rem;
+            }
+
+            .landing-nav-buttons .btn {
+                padding: 0.625rem 1rem;
+                font-size: 0.875rem;
+            }
+
             .landing-title {
                 font-size: 2.5rem;
             }
@@ -205,6 +214,113 @@
 
             .landing-hero {
                 padding: 6rem 1.5rem 3rem;
+            }
+
+            .landing-cta {
+                flex-direction: column;
+                width: 100%;
+                max-width: 320px;
+                margin: 0 auto;
+            }
+
+            .landing-cta .btn {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .features-grid {
+                grid-template-columns: 1fr;
+                gap: 1.25rem;
+                padding: 0 0.5rem;
+            }
+
+            .feature-card {
+                padding: 1.5rem;
+            }
+
+            .landing-features {
+                padding: 4rem 1.5rem;
+            }
+
+            .landing-badge {
+                font-size: 0.8125rem;
+                padding: 0.375rem 0.875rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .landing-nav {
+                padding: 0.875rem 1rem;
+            }
+
+            .landing-logo {
+                font-size: 1.25rem;
+            }
+
+            .landing-nav-buttons .btn-secondary {
+                display: none;
+            }
+
+            .landing-hero {
+                padding: 5rem 1rem 2.5rem;
+            }
+
+            .landing-hero::before {
+                width: 400px;
+                height: 400px;
+            }
+
+            .landing-title {
+                font-size: 2rem;
+                line-height: 1.2;
+            }
+
+            .landing-subtitle {
+                font-size: 0.9375rem;
+                margin-bottom: 2rem;
+            }
+
+            .landing-badge {
+                margin-bottom: 1.5rem;
+            }
+
+            .landing-features {
+                padding: 3rem 1rem;
+            }
+
+            .feature-icon {
+                width: 48px;
+                height: 48px;
+                margin-bottom: 1rem;
+            }
+
+            .feature-icon svg {
+                width: 24px;
+                height: 24px;
+            }
+
+            .feature-title {
+                font-size: 1.125rem;
+            }
+
+            .feature-description {
+                font-size: 0.875rem;
+            }
+
+            .landing-footer {
+                padding: 1.5rem 1rem;
+            }
+
+            .landing-footer p {
+                font-size: 0.8125rem;
+            }
+        }
+
+        /* Touch device */
+        @media (hover: none) {
+            .feature-card:hover {
+                transform: none;
+                border-color: var(--border-color);
             }
         }
     </style>

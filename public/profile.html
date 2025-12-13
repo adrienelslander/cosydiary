@@ -172,6 +172,61 @@
             gap: 1rem;
         }
 
+        /* Responsive */
+        @media (max-width: 768px) {
+            .profile-container {
+                padding: 1.5rem;
+            }
+
+            .profile-header {
+                margin-bottom: 2rem;
+            }
+
+            .profile-avatar-large {
+                width: 100px;
+                height: 100px;
+                font-size: 2.5rem;
+            }
+
+            .profile-name {
+                font-size: 1.5rem;
+            }
+
+            .profile-section {
+                padding: 1.25rem;
+                margin-bottom: 1.25rem;
+            }
+
+            .profile-section-title {
+                font-size: 1.125rem;
+            }
+
+            .profile-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 1rem;
+            }
+
+            .profile-stat {
+                padding: 1rem;
+            }
+
+            .profile-stat-value {
+                font-size: 1.5rem;
+            }
+
+            .profile-stat-label {
+                font-size: 0.75rem;
+            }
+
+            .anniversary-card {
+                padding: 1.5rem;
+            }
+
+            .anniversary-card h3 {
+                font-size: 1.25rem;
+            }
+        }
+
         @media (max-width: 600px) {
             .form-row {
                 grid-template-columns: 1fr;
@@ -180,6 +235,110 @@
             .couple-info {
                 flex-direction: column;
                 text-align: center;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .profile-container {
+                padding: 1rem;
+            }
+
+            .back-btn {
+                margin-bottom: 1.5rem;
+            }
+
+            .profile-header {
+                margin-bottom: 1.5rem;
+            }
+
+            .profile-avatar-large {
+                width: 80px;
+                height: 80px;
+                font-size: 2rem;
+                border-width: 3px;
+            }
+
+            .profile-name {
+                font-size: 1.25rem;
+            }
+
+            .profile-email {
+                font-size: 0.875rem;
+            }
+
+            .profile-badge {
+                font-size: 0.8125rem;
+                padding: 0.375rem 0.75rem;
+            }
+
+            .profile-section {
+                padding: 1rem;
+                margin-bottom: 1rem;
+                border-radius: var(--radius-md);
+            }
+
+            .profile-section-title {
+                font-size: 1rem;
+                margin-bottom: 1rem;
+            }
+
+            .profile-grid {
+                grid-template-columns: 1fr;
+                gap: 0.75rem;
+            }
+
+            .profile-stat {
+                padding: 0.875rem;
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                justify-content: space-between;
+                text-align: left;
+            }
+
+            .profile-stat-value {
+                font-size: 1.25rem;
+                order: 2;
+            }
+
+            .profile-stat-label {
+                order: 1;
+            }
+
+            .anniversary-card {
+                padding: 1rem;
+            }
+
+            .anniversary-card h3 {
+                font-size: 1.125rem;
+            }
+
+            .anniversary-card .date {
+                font-size: 1rem;
+            }
+
+            .special-date-info {
+                gap: 0.75rem;
+            }
+
+            .special-date-icon {
+                width: 36px;
+                height: 36px;
+                font-size: 1rem;
+            }
+
+            .form-input,
+            .form-textarea,
+            .form-select {
+                font-size: 1rem; /* Évite le zoom sur iOS */
+            }
+
+            .danger-zone div {
+                flex-direction: column;
+            }
+
+            .danger-zone .btn {
+                width: 100%;
             }
         }
 
@@ -500,6 +659,15 @@
         let coupleDatePicker = null;
         let dateValuePicker = null;
 
+        // Fonction pour formater une date en YYYY-MM-DD sans problème de fuseau horaire
+        function formatDateToISO(date) {
+            if (!date) return null;
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
         // Fonction pour convertir une date ISO (YYYY-MM-DD) en format français (DD/MM/YYYY)
         function formatDateToFrench(dateStr) {
             if (!dateStr) return '';
@@ -512,7 +680,7 @@
         }
 
         // Fonction pour convertir une date française (DD/MM/YYYY) en ISO (YYYY-MM-DD)
-        function formatDateToISO(dateStr) {
+        function parseFrenchDateToISO(dateStr) {
             if (!dateStr) return null;
             // Si déjà en format ISO
             if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr;
@@ -715,8 +883,8 @@
                 return;
             }
 
-            // Convertir en format ISO pour stockage
-            const date = selectedDate.toISOString().split('T')[0];
+            // Convertir en format ISO pour stockage (sans problème de timezone)
+            const date = formatDateToISO(selectedDate);
 
             specialDates.push({ type, title, date });
             updateSpecialDatesList();
@@ -742,8 +910,8 @@
             const data = {
                 username: document.getElementById('inputUsername').value,
                 email: document.getElementById('inputEmail').value,
-                birthday: birthdayDate ? birthdayDate.toISOString().split('T')[0] : null,
-                coupleStartDate: coupleDate ? coupleDate.toISOString().split('T')[0] : null,
+                birthday: formatDateToISO(birthdayDate),
+                coupleStartDate: formatDateToISO(coupleDate),
                 bio: document.getElementById('inputBio').value || null
             };
 

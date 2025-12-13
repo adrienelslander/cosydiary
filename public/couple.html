@@ -298,6 +298,116 @@
             color: var(--color-text-secondary);
             margin-bottom: 1.5rem;
         }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .couple-container {
+                padding: 1.5rem;
+            }
+
+            .couple-card {
+                padding: 2rem;
+            }
+
+            .couple-logo {
+                font-size: 1.75rem;
+            }
+
+            .couple-code {
+                font-size: 1.5rem;
+                letter-spacing: 3px;
+                padding: 0.875rem 1.25rem;
+            }
+
+            .logout-btn {
+                top: 1.5rem;
+                right: 1.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .couple-container {
+                padding: 1rem;
+                padding-top: 4rem;
+            }
+
+            .couple-card {
+                padding: 1.5rem;
+                border-radius: var(--radius-lg);
+            }
+
+            .couple-header {
+                margin-bottom: 1.5rem;
+            }
+
+            .couple-logo {
+                font-size: 1.5rem;
+            }
+
+            .couple-subtitle {
+                font-size: 0.9375rem;
+            }
+
+            .welcome-message {
+                padding: 0.875rem;
+                margin-bottom: 1.5rem;
+            }
+
+            .welcome-message h3 {
+                font-size: 1rem;
+            }
+
+            .welcome-message p {
+                font-size: 0.8125rem;
+            }
+
+            .section-title {
+                font-size: 1.125rem;
+            }
+
+            .section-description {
+                font-size: 0.875rem;
+            }
+
+            .couple-code {
+                font-size: 1.25rem;
+                letter-spacing: 2px;
+                padding: 0.75rem 1rem;
+            }
+
+            .link-form {
+                flex-direction: column;
+                max-width: none;
+            }
+
+            .link-form .btn {
+                width: 100%;
+            }
+
+            .logout-btn {
+                top: 1rem;
+                right: 1rem;
+                font-size: 0.875rem;
+            }
+
+            .partner-avatar {
+                width: 64px;
+                height: 64px;
+                font-size: 1.5rem;
+            }
+
+            .partner-name {
+                font-size: 1.25rem;
+            }
+
+            .skip-section {
+                margin-top: 2rem;
+            }
+
+            .form-input {
+                font-size: 1rem; /* Évite le zoom sur iOS */
+            }
+        }
     </style>
 </head>
 <body>

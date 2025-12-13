@@ -212,9 +212,41 @@
             gap: 1rem;
         }
 
+        /* Responsive */
         @media (max-width: 480px) {
+            .auth-container {
+                padding: 1rem;
+                padding-top: 4rem;
+            }
+
+            .auth-card {
+                padding: 1.5rem;
+                border-radius: var(--radius-lg);
+            }
+
+            .auth-logo {
+                font-size: 1.75rem;
+            }
+
+            .auth-header {
+                margin-bottom: 2rem;
+            }
+
+            .auth-subtitle {
+                font-size: 0.9375rem;
+            }
+
+            .back-link {
+                top: 1rem;
+                left: 1rem;
+            }
+
             .form-row {
                 grid-template-columns: 1fr;
+            }
+
+            .form-input {
+                font-size: 1rem; /* Empêche le zoom sur iOS */
             }
         }
     </style>

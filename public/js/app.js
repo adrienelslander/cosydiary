@@ -102,12 +102,14 @@ function hideLoading() {
 
 function updateUserInterface() {
     const userAvatar = document.getElementById('userAvatar');
+    const mobileUserAvatar = document.getElementById('mobileUserAvatar');
     const userName = document.getElementById('userName');
 
     if (state.user) {
         const initial = state.user.username?.charAt(0).toUpperCase() || '?';
-        userAvatar.textContent = initial;
-        userName.textContent = state.user.username || 'Utilisateur';
+        if (userAvatar) userAvatar.textContent = initial;
+        if (mobileUserAvatar) mobileUserAvatar.textContent = initial;
+        if (userName) userName.textContent = state.user.username || 'Utilisateur';
 
         // Afficher le code de couple
         const coupleCodeDisplay = document.getElementById('coupleCodeDisplay');
