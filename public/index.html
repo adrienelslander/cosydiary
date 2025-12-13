@@ -292,31 +292,31 @@
                 <!-- Si partenaire lié -->
                 <div class="hidden" id="linkedPartner">
                     <!-- Carte partenaire -->
-                    <div class="card" style="margin-bottom: 1.5rem;">
+                    <div class="card partner-card">
                         <div class="card-header">
                             <h3 class="card-title">💕 Vous êtes en couple !</h3>
                         </div>
-                        <div style="display: flex; align-items: center; gap: 1.5rem; padding: 1rem 0;">
-                            <div class="chat-partner-avatar" id="partnerAvatarLarge" style="width: 80px; height: 80px; font-size: 2rem;">?</div>
-                            <div style="flex: 1;">
-                                <h3 style="font-size: 1.5rem; margin-bottom: 0.25rem; font-family: var(--font-display);" id="linkedPartnerName">Partenaire</h3>
-                                <p style="color: var(--color-text-secondary); margin-bottom: 0.5rem;" id="linkedPartnerEmail">email@example.com</p>
+                        <div class="partner-info-row">
+                            <div class="chat-partner-avatar partner-avatar-large" id="partnerAvatarLarge">?</div>
+                            <div class="partner-details">
+                                <h3 class="partner-name" id="linkedPartnerName">Partenaire</h3>
+                                <p class="partner-email" id="linkedPartnerEmail">email@example.com</p>
                                 <span class="chat-partner-status offline" id="partnerOnlineStatus">
                                     <span class="status-dot"></span>
                                     Hors ligne
                                 </span>
                             </div>
-                            <a href="#chat" onclick="navigateTo('chat')" class="btn btn-primary">
+                            <a href="#chat" onclick="navigateTo('chat')" class="btn btn-primary partner-message-btn">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                                 </svg>
-                                Envoyer un message
+                                <span class="btn-text">Envoyer un message</span>
                             </a>
                         </div>
                     </div>
 
                     <!-- Statistiques couple -->
-                    <div class="stats-grid" style="margin-bottom: 1.5rem;">
+                    <div class="stats-grid partner-stats">
                         <div class="stat-card">
                             <div class="stat-icon rose">
                                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -356,13 +356,13 @@
                     </div>
 
                     <!-- Anniversaire de couple -->
-                    <div class="card" id="anniversaryCard" style="display: none; margin-bottom: 1.5rem;">
+                    <div class="card anniversary-card-partner" id="anniversaryCard" style="display: none;">
                         <div class="card-header">
                             <h3 class="card-title">📅 Prochain anniversaire</h3>
                         </div>
-                        <div style="text-align: center; padding: 1rem;">
-                            <p style="font-size: 1.25rem; color: var(--color-accent); font-family: var(--font-display);" id="nextAnniversaryDate">-</p>
-                            <p style="color: var(--color-text-secondary);" id="nextAnniversaryCountdown">-</p>
+                        <div class="anniversary-content">
+                            <p class="anniversary-date" id="nextAnniversaryDate">-</p>
+                            <p class="anniversary-countdown-text" id="nextAnniversaryCountdown">-</p>
                         </div>
                     </div>
 
@@ -371,7 +371,7 @@
                         <div class="card-header">
                             <h3 class="card-title">⚙️ Paramètres du couple</h3>
                         </div>
-                        <div style="display: flex; flex-wrap: wrap; gap: 1rem; padding-top: 0.5rem;">
+                        <div class="partner-actions">
                             <a href="/profile.html" class="btn btn-secondary">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <circle cx="12" cy="12" r="3"/>
@@ -385,12 +385,12 @@
 
                 <!-- Si pas de partenaire -->
                 <div class="partner-section" id="noPartner">
-                    <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Votre code de couple</h3>
-                    <p style="color: var(--color-text-secondary); margin-bottom: 1rem;">
+                    <h3 class="partner-section-title">Votre code de couple</h3>
+                    <p class="partner-section-desc">
                         Partagez ce code avec votre partenaire pour vous lier
                     </p>
                     <div class="partner-code" id="coupleCodeDisplay">XXXXXXXX</div>
-                    <button class="btn btn-secondary btn-sm" onclick="copyCode()" style="margin-top: 0.5rem;">
+                    <button class="btn btn-secondary btn-sm" onclick="copyCode()">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
                             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
@@ -398,17 +398,17 @@
                         Copier
                     </button>
 
-                    <div class="partner-divider">ou</div>
+                    <div class="partner-divider"><span>ou</span></div>
 
-                    <h3 style="font-size: 1.25rem; margin-bottom: 0.5rem;">Entrer le code de votre partenaire</h3>
-                    <p style="color: var(--color-text-secondary); margin-bottom: 1rem;">
+                    <h3 class="partner-section-title">Entrer le code de votre partenaire</h3>
+                    <p class="partner-section-desc">
                         Si vous avez reçu un code, entrez-le ci-dessous
                     </p>
-                    <form id="linkPartnerForm" style="display: flex; gap: 0.75rem; max-width: 360px; margin: 0 auto;">
-                        <input type="text" class="form-input" id="partnerCodeInput" placeholder="XXXXXXXX" style="text-transform: uppercase; letter-spacing: 2px; text-align: center;">
+                    <form id="linkPartnerForm" class="link-partner-form">
+                        <input type="text" class="form-input partner-code-input" id="partnerCodeInput" placeholder="XXXXXXXX">
                         <button type="submit" class="btn btn-primary">Lier</button>
                     </form>
-                    <p class="auth-error" id="linkError" style="margin-top: 1rem;"></p>
+                    <p class="auth-error" id="linkError"></p>
                 </div>
             </div>
 

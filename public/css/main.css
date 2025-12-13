@@ -1886,6 +1886,18 @@ a.user-profile:hover {
     text-align: center;
 }
 
+.partner-section-title {
+    font-size: 1.25rem;
+    font-family: var(--font-display);
+    margin-bottom: 0.5rem;
+}
+
+.partner-section-desc {
+    color: var(--color-text-secondary);
+    margin-bottom: 1rem;
+    font-size: 0.9375rem;
+}
+
 .partner-code {
     font-family: monospace;
     font-size: 1.5rem;
@@ -1897,6 +1909,25 @@ a.user-profile:hover {
     letter-spacing: 2px;
     display: inline-block;
     margin: 1rem 0;
+}
+
+.partner-code-input {
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    text-align: center;
+    font-family: monospace;
+    font-weight: 600;
+}
+
+.link-partner-form {
+    display: flex;
+    gap: 0.75rem;
+    max-width: 360px;
+    margin: 0 auto;
+}
+
+.link-partner-form .auth-error {
+    margin-top: 1rem;
 }
 
 .partner-divider {
@@ -1914,6 +1945,182 @@ a.user-profile:hover {
     flex: 1;
     height: 1px;
     background: var(--border-color);
+}
+
+/* Partner Card (linked partner) */
+.partner-card {
+    margin-bottom: 1.5rem;
+}
+
+.partner-info-row {
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    padding: 1rem 0;
+}
+
+.partner-avatar-large {
+    width: 80px;
+    height: 80px;
+    font-size: 2rem;
+    flex-shrink: 0;
+}
+
+.partner-details {
+    flex: 1;
+    min-width: 0;
+}
+
+.partner-name {
+    font-size: 1.5rem;
+    margin-bottom: 0.25rem;
+    font-family: var(--font-display);
+}
+
+.partner-email {
+    color: var(--color-text-secondary);
+    margin-bottom: 0.5rem;
+    font-size: 0.9375rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.partner-message-btn {
+    flex-shrink: 0;
+}
+
+.partner-stats {
+    margin-bottom: 1.5rem;
+}
+
+.anniversary-card-partner {
+    margin-bottom: 1.5rem;
+}
+
+.anniversary-content {
+    text-align: center;
+    padding: 1rem;
+}
+
+.anniversary-date {
+    font-size: 1.25rem;
+    color: var(--color-accent);
+    font-family: var(--font-display);
+    margin-bottom: 0.5rem;
+}
+
+.anniversary-countdown-text {
+    color: var(--color-text-secondary);
+}
+
+.partner-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding-top: 0.5rem;
+}
+
+/* Partner Page Responsive */
+@media (max-width: 768px) {
+    .partner-section {
+        padding: 1.5rem;
+    }
+
+    .partner-info-row {
+        flex-direction: column;
+        text-align: center;
+        gap: 1rem;
+    }
+
+    .partner-avatar-large {
+        width: 72px;
+        height: 72px;
+        font-size: 1.75rem;
+    }
+
+    .partner-details {
+        width: 100%;
+    }
+
+    .partner-name {
+        font-size: 1.25rem;
+    }
+
+    .partner-email {
+        font-size: 0.875rem;
+    }
+
+    .partner-message-btn {
+        width: 100%;
+        justify-content: center;
+    }
+
+    .link-partner-form {
+        flex-direction: column;
+        max-width: 100%;
+    }
+
+    .link-partner-form .btn {
+        width: 100%;
+    }
+
+    .partner-actions {
+        flex-direction: column;
+    }
+
+    .partner-actions .btn {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (max-width: 480px) {
+    .partner-section {
+        padding: 1.25rem;
+        border-radius: var(--radius-md);
+    }
+
+    .partner-section-title {
+        font-size: 1.125rem;
+    }
+
+    .partner-section-desc {
+        font-size: 0.875rem;
+    }
+
+    .partner-code {
+        font-size: 1.25rem;
+        padding: 0.625rem 1rem;
+        letter-spacing: 1.5px;
+    }
+
+    .partner-avatar-large {
+        width: 64px;
+        height: 64px;
+        font-size: 1.5rem;
+    }
+
+    .partner-name {
+        font-size: 1.125rem;
+    }
+
+    .anniversary-date {
+        font-size: 1.125rem;
+    }
+
+    .partner-message-btn .btn-text {
+        display: none;
+    }
+
+    .partner-message-btn {
+        width: auto;
+        padding: 0.75rem;
+    }
+
+    .partner-message-btn svg {
+        margin: 0;
+    }
 }
 
 /* User Dropdown */
