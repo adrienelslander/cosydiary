@@ -608,6 +608,8 @@
             </h2>
 
             <form id="passwordForm">
+                <!-- Champ username caché pour l'accessibilité et les gestionnaires de mots de passe -->
+                <input type="text" name="username" id="hiddenUsername" autocomplete="username" style="display: none;" aria-hidden="true">
                 <div class="form-group">
                     <label class="form-label">Mot de passe actuel</label>
                     <input type="password" class="form-input" id="currentPassword" required autocomplete="current-password">
@@ -748,6 +750,9 @@
                 document.getElementById('inputUsername').value = currentUser.username || '';
                 document.getElementById('inputEmail').value = currentUser.email || '';
                 document.getElementById('inputBio').value = currentUser.bio || '';
+
+                // Remplir le champ username caché pour le formulaire de mot de passe
+                document.getElementById('hiddenUsername').value = currentUser.email || '';
 
                 // Définir les dates avec Flatpickr
                 if (currentUser.birthday && birthdayPicker) {

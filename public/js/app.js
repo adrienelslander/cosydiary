@@ -849,13 +849,14 @@ function calculateDaysTogether() {
 function initSocket() {
     if (!state.token || state.socket) return;
 
-    // Configuration Socket.IO avec fallback et gestion d'erreurs améliorée
+    // Configuration Socket.IO avec WebSocket + fallback polling
     state.socket = io({
-        transports: ['polling', 'websocket'],  // Commencer par polling pour plus de fiabilité
+        transports: ['websocket', 'polling'],  // WebSocket en priorité, polling en fallback
         upgrade: true,
         reconnection: true,
-        reconnectionAttempts: 5,
+        reconnectionAttempts: 10,
         reconnectionDelay: 1000,
+        reconnectionDelayMax: 5000,
         timeout: 20000
     });
 
@@ -869,7 +870,7 @@ function initSocket() {
     });
 
     state.socket.on('disconnect', (reason) => {
-        console.log('🔌 Déconnecté du serveur Socket.IO:', reason);
+        console.log('🔌 Déconnecté:', reason);
         state.isPartnerOnline = false;
         updatePartnerStatus(false);
     });
