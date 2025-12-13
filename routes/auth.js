@@ -182,11 +182,16 @@ router.get('/me', async (req, res) => {
         let partner = null;
         if (user.partner_id) {
             const [partners] = await promisePool.query(
-                'SELECT id, username, email FROM users WHERE id = ?',
+                'SELECT id, username, email, birthday FROM users WHERE id = ?',
                 [user.partner_id]
             );
             if (partners.length > 0) {
-                partner = partners[0];
+                partner = {
+                    id: partners[0].id,
+                    username: partners[0].username,
+                    email: partners[0].email,
+                    birthday: partners[0].birthday
+                };
             }
         }
 
@@ -333,6 +338,7 @@ router.put('/profile', async (req, res) => {
             return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
         }
 
+        // Mettre à jour le profil de l'utilisateur
         await promisePool.query(
             `UPDATE users SET 
                 username = ?, 
@@ -343,6 +349,21 @@ router.put('/profile', async (req, res) => {
             WHERE id = ?`,
             [username, email.toLowerCase(), birthday || null, coupleStartDate || null, bio || null, decoded.id]
         );
+
+        // Si une date d'anniversaire de couple est définie, la synchroniser avec le partenaire
+        if (coupleStartDate) {
+            const [currentUser] = await promisePool.query(
+                'SELECT partner_id FROM users WHERE id = ?',
+                [decoded.id]
+            );
+
+            if (currentUser[0]?.partner_id) {
+                await promisePool.query(
+                    'UPDATE users SET couple_start_date = ? WHERE id = ?',
+                    [coupleStartDate, currentUser[0].partner_id]
+                );
+            }
+        }
 
         res.json({ message: 'Profil mis à jour avec succès.' });
 

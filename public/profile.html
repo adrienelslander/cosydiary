@@ -327,6 +327,21 @@
                 font-size: 1rem;
             }
 
+            .special-date-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 0.5rem;
+            }
+
+            .birthday-countdown {
+                font-size: 0.75rem;
+                margin-left: calc(36px + 0.75rem);
+            }
+
+            .birthdays-section {
+                padding: 0.875rem;
+            }
+
             .form-input,
             .form-textarea,
             .form-select {
@@ -426,6 +441,20 @@
             background: rgba(212, 175, 55, 0.1);
         }
 
+        .birthday-countdown {
+            font-size: 0.8125rem;
+            color: var(--color-accent);
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .birthdays-section {
+            margin-bottom: 1.5rem;
+            padding: 1rem;
+            background: var(--color-surface-light);
+            border-radius: var(--radius-md);
+        }
+
         .add-date-form {
             display: none;
             margin-top: 1rem;
@@ -501,7 +530,7 @@
             </div>
         </div>
 
-        <!-- Anniversaire du couple -->
+        <!-- Anniversaires et dates importantes -->
         <div class="profile-section" id="anniversarySection">
             <h2 class="profile-section-title">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -513,13 +542,47 @@
                 Dates importantes
             </h2>
 
+            <!-- Anniversaire du couple -->
             <div class="anniversary-card" id="coupleAnniversary" style="display: none; margin-bottom: 1.5rem;">
                 <h3>💕 Anniversaire du couple</h3>
                 <p class="date" id="anniversaryDate">-</p>
                 <p class="anniversary-countdown" id="anniversaryCountdown">-</p>
             </div>
 
-            <div class="special-dates-list" id="specialDatesList">
+            <!-- Anniversaires des membres du couple -->
+            <div class="birthdays-section" id="birthdaysSection">
+                <h3 style="font-size: 1rem; color: var(--color-text-secondary); margin-bottom: 1rem;">🎂 Anniversaires de naissance</h3>
+                <div class="special-dates-list" id="birthdaysList">
+                    <!-- Mon anniversaire -->
+                    <div class="special-date-item" id="myBirthdayItem" style="display: none;">
+                        <div class="special-date-info">
+                            <div class="special-date-icon birthday">🎂</div>
+                            <div>
+                                <strong id="myBirthdayLabel">Mon anniversaire</strong>
+                                <p style="color: var(--color-text-secondary); font-size: 0.875rem;" id="myBirthdayDate">-</p>
+                            </div>
+                        </div>
+                        <span class="birthday-countdown" id="myBirthdayCountdown"></span>
+                    </div>
+                    <!-- Anniversaire du partenaire -->
+                    <div class="special-date-item" id="partnerBirthdayItem" style="display: none;">
+                        <div class="special-date-info">
+                            <div class="special-date-icon birthday">🎂</div>
+                            <div>
+                                <strong id="partnerBirthdayLabel">Anniversaire de mon/ma partenaire</strong>
+                                <p style="color: var(--color-text-secondary); font-size: 0.875rem;" id="partnerBirthdayDate">-</p>
+                            </div>
+                        </div>
+                        <span class="birthday-countdown" id="partnerBirthdayCountdown"></span>
+                    </div>
+                    <!-- Message si pas d'anniversaires -->
+                    <p id="noBirthdaysMessage" style="color: var(--color-text-muted); text-align: center; padding: 1rem;">
+                        Renseignez vos dates de naissance dans le formulaire ci-dessous
+                    </p>
+                </div>
+            </div>
+
+            <div class="special-dates-list" id="specialDatesList" style="margin-top: 1.5rem;">
                 <!-- Dates spéciales chargées dynamiquement -->
             </div>
 
@@ -775,9 +838,88 @@
                     displayCoupleAnniversary(currentUser.coupleStartDate);
                 }
 
+                // Afficher les anniversaires de naissance
+                displayBirthdays();
+
             } catch (error) {
                 console.error('Erreur:', error);
                 window.location.href = '/welcome.html';
+            }
+        }
+
+        function displayBirthdays() {
+            const myBirthdayItem = document.getElementById('myBirthdayItem');
+            const partnerBirthdayItem = document.getElementById('partnerBirthdayItem');
+            const noBirthdaysMessage = document.getElementById('noBirthdaysMessage');
+
+            let hasBirthdays = false;
+
+            // Mon anniversaire
+            if (currentUser.birthday) {
+                hasBirthdays = true;
+                myBirthdayItem.style.display = 'flex';
+                document.getElementById('myBirthdayLabel').textContent = `Mon anniversaire (${currentUser.username})`;
+
+                const birthdayDate = new Date(currentUser.birthday);
+                document.getElementById('myBirthdayDate').textContent = birthdayDate.toLocaleDateString('fr-FR', {
+                    day: 'numeric',
+                    month: 'long'
+                });
+
+                // Calculer le countdown
+                const countdown = calculateBirthdayCountdown(currentUser.birthday);
+                document.getElementById('myBirthdayCountdown').textContent = countdown;
+            } else {
+                myBirthdayItem.style.display = 'none';
+            }
+
+            // Anniversaire du partenaire
+            if (currentUser.partner?.birthday) {
+                hasBirthdays = true;
+                partnerBirthdayItem.style.display = 'flex';
+                document.getElementById('partnerBirthdayLabel').textContent = `Anniversaire de ${currentUser.partner.username}`;
+
+                const partnerBirthdayDate = new Date(currentUser.partner.birthday);
+                document.getElementById('partnerBirthdayDate').textContent = partnerBirthdayDate.toLocaleDateString('fr-FR', {
+                    day: 'numeric',
+                    month: 'long'
+                });
+
+                // Calculer le countdown
+                const countdown = calculateBirthdayCountdown(currentUser.partner.birthday);
+                document.getElementById('partnerBirthdayCountdown').textContent = countdown;
+            } else {
+                partnerBirthdayItem.style.display = 'none';
+            }
+
+            // Afficher ou cacher le message "pas d'anniversaires"
+            noBirthdaysMessage.style.display = hasBirthdays ? 'none' : 'block';
+        }
+
+        function calculateBirthdayCountdown(birthdayStr) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            const birthday = new Date(birthdayStr);
+            let nextBirthday = new Date(today.getFullYear(), birthday.getMonth(), birthday.getDate());
+
+            if (nextBirthday < today) {
+                nextBirthday.setFullYear(today.getFullYear() + 1);
+            }
+
+            const daysUntil = Math.ceil((nextBirthday - today) / (1000 * 60 * 60 * 24));
+
+            if (daysUntil === 0) {
+                return "🎉 C'est aujourd'hui !";
+            } else if (daysUntil === 1) {
+                return "🎁 C'est demain !";
+            } else if (daysUntil <= 7) {
+                return `Dans ${daysUntil} jours`;
+            } else if (daysUntil <= 30) {
+                return `Dans ${daysUntil} jours`;
+            } else {
+                const months = Math.floor(daysUntil / 30);
+                return `Dans ~${months} mois`;
             }
         }
 
