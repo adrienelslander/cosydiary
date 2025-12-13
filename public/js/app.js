@@ -885,6 +885,12 @@ function initSocket() {
                 localStorage.setItem('user', JSON.stringify(state.user));
                 updatePartnerSection();
             }
+
+            // Mettre à jour le statut du partenaire si déjà en ligne
+            if (data.isPartnerOnline) {
+                state.isPartnerOnline = true;
+                updatePartnerStatus(true);
+            }
         } else {
             console.error('❌ Échec authentification Socket.IO:', data.error);
         }

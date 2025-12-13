@@ -124,9 +124,33 @@ io.on('connection', (socket) => {
             socket.partnerId = partnerId;
 
             connectedUsers.set(decoded.id, socket.id);
-            socket.emit('authenticated', { success: true, userId: decoded.id, partnerId });
 
-            // Notifier le partenaire
+            // Vérifier si le partenaire est déjà en ligne
+            const isPartnerOnline = partnerId && connectedUsers.has(partnerId);
+
+            socket.emit('authenticated', {
+                success: true,
+                userId: decoded.id,
+                partnerId,
+                isPartnerOnline  // Informer l'utilisateur si son partenaire est déjà connecté
+            });
+
+            // Si le partenaire est déjà en ligne, notifier l'utilisateur actuel
+            if (isPartnerOnline) {
+                // Récupérer le nom du partenaire
+                const [partnerData] = await promisePool.query(
+                    'SELECT username FROM users WHERE id = ?',
+                    [partnerId]
+                );
+                const partnerName = partnerData.length > 0 ? partnerData[0].username : 'Partenaire';
+
+                socket.emit('partner-online', {
+                    partnerId: partnerId,
+                    partnerName: partnerName
+                });
+            }
+
+            // Notifier le partenaire que cet utilisateur est maintenant en ligne
             if (partnerId && connectedUsers.has(partnerId)) {
                 io.to(connectedUsers.get(partnerId)).emit('partner-online', {
                     partnerId: decoded.id,
@@ -134,7 +158,7 @@ io.on('connection', (socket) => {
                 });
             }
 
-            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id}, Partner: ${partnerId || 'aucun'})`);
+            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id}, Partner: ${partnerId || 'aucun'}, Partner online: ${isPartnerOnline})`);
         } catch (error) {
             console.error('❌ Erreur auth socket:', error.message);
             socket.emit('authenticated', { success: false, error: 'Token invalide' });
