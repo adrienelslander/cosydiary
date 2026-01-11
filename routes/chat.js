@@ -11,8 +11,9 @@ router.get('/messages', async (req, res) => {
     try {
         const userId = req.user.id;
         const partnerId = req.user.partnerId;
+        const coupleId = req.user.coupleId;
 
-        if (!partnerId) {
+        if (!partnerId || !coupleId) {
             return res.json({ messages: [], hasPartner: false });
         }
 
@@ -20,18 +21,17 @@ router.get('/messages', async (req, res) => {
             SELECT m.*, u.username as sender_name 
             FROM messages m 
             JOIN users u ON m.sender_id = u.id
-            WHERE (m.sender_id = ? AND m.receiver_id = ?) 
-               OR (m.sender_id = ? AND m.receiver_id = ?)
+            WHERE m.couple_id = ?
             ORDER BY m.created_at ASC
             LIMIT 100
         `;
 
-        const [messages] = await promisePool.query(query, [userId, partnerId, partnerId, userId]);
+        const [messages] = await promisePool.query(query, [coupleId]);
 
         // Marquer les messages reçus comme lus
         await promisePool.query(
-            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND sender_id = ?',
-            [userId, partnerId]
+            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ?',
+            [userId, coupleId]
         );
 
         res.json({ messages, hasPartner: true });
@@ -48,8 +48,9 @@ router.post('/messages', async (req, res) => {
         const { content } = req.body;
         const userId = req.user.id;
         const partnerId = req.user.partnerId;
+        const coupleId = req.user.coupleId;
 
-        if (!partnerId) {
+        if (!partnerId || !coupleId) {
             return res.status(400).json({ error: 'Vous devez être lié à un partenaire pour envoyer des messages.' });
         }
 
@@ -57,13 +58,14 @@ router.post('/messages', async (req, res) => {
             return res.status(400).json({ error: 'Le message ne peut pas être vide.' });
         }
 
-        const query = 'INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)';
-        const [result] = await promisePool.query(query, [userId, partnerId, content.trim()]);
+        const query = 'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)';
+        const [result] = await promisePool.query(query, [userId, partnerId, content.trim(), coupleId]);
 
         const message = {
             id: result.insertId,
             sender_id: userId,
             receiver_id: partnerId,
+            couple_id: coupleId,
             content: content.trim(),
             is_read: false,
             created_at: new Date(),
@@ -100,15 +102,15 @@ router.get('/unread', async (req, res) => {
 router.post('/mark-read', async (req, res) => {
     try {
         const userId = req.user.id;
-        const partnerId = req.user.partnerId;
+        const coupleId = req.user.coupleId;
 
-        if (!partnerId) {
+        if (!coupleId) {
             return res.json({ success: true });
         }
 
         await promisePool.query(
-            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND sender_id = ?',
-            [userId, partnerId]
+            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ?',
+            [userId, coupleId]
         );
 
         res.json({ success: true });

@@ -41,7 +41,8 @@ const generateToken = (user) => {
             id: user.id, 
             email: user.email, 
             username: user.username,
-            partnerId: user.partner_id 
+            partnerId: user.partner_id,
+            coupleId: user.couple_id
         },
         JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }

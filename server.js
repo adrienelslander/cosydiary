@@ -110,18 +110,23 @@ io.on('connection', (socket) => {
             socket.userId = decoded.id;
             socket.username = decoded.username;
 
-            // Récupérer le partnerId depuis la BDD (au cas où le token est ancien)
+            // Récupérer le partnerId et coupleId depuis la BDD (au cas où le token est ancien)
             let partnerId = decoded.partnerId;
-            if (!partnerId) {
+            let coupleId = decoded.coupleId;
+
+            if (!partnerId || !coupleId) {
                 const [users] = await promisePool.query(
-                    'SELECT partner_id FROM users WHERE id = ?',
+                    'SELECT partner_id, couple_id FROM users WHERE id = ?',
                     [decoded.id]
                 );
-                if (users.length > 0 && users[0].partner_id) {
-                    partnerId = users[0].partner_id;
+                if (users.length > 0) {
+                    partnerId = users[0].partner_id || partnerId;
+                    coupleId = users[0].couple_id || coupleId;
                 }
             }
+
             socket.partnerId = partnerId;
+            socket.coupleId = coupleId;
 
             connectedUsers.set(decoded.id, socket.id);
 
@@ -132,6 +137,7 @@ io.on('connection', (socket) => {
                 success: true,
                 userId: decoded.id,
                 partnerId,
+                coupleId,
                 isPartnerOnline  // Informer l'utilisateur si son partenaire est déjà connecté
             });
 
@@ -158,7 +164,7 @@ io.on('connection', (socket) => {
                 });
             }
 
-            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id}, Partner: ${partnerId || 'aucun'}, Partner online: ${isPartnerOnline})`);
+            console.log(`✅ Utilisateur authentifié: ${decoded.username} (ID: ${decoded.id}, Couple: ${coupleId || 'aucun'}, Partner: ${partnerId || 'aucun'}, Partner online: ${isPartnerOnline})`);
         } catch (error) {
             console.error('❌ Erreur auth socket:', error.message);
             socket.emit('authenticated', { success: false, error: 'Token invalide' });
@@ -168,7 +174,7 @@ io.on('connection', (socket) => {
     // Envoi de message
     socket.on('send-message', async (data) => {
         try {
-            if (!socket.userId || !socket.partnerId) {
+            if (!socket.userId || !socket.partnerId || !socket.coupleId) {
                 socket.emit('message-error', { error: 'Non authentifié ou pas de partenaire' });
                 return;
             }
@@ -177,14 +183,15 @@ io.on('connection', (socket) => {
             if (!content || content.trim() === '') return;
 
             const [result] = await promisePool.query(
-                'INSERT INTO messages (sender_id, receiver_id, content) VALUES (?, ?, ?)',
-                [socket.userId, socket.partnerId, content.trim()]
+                'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)',
+                [socket.userId, socket.partnerId, content.trim(), socket.coupleId]
             );
 
             const message = {
                 id: result.insertId,
                 sender_id: socket.userId,
                 receiver_id: socket.partnerId,
+                couple_id: socket.coupleId,
                 content: content.trim(),
                 is_read: false,
                 created_at: new Date(),
