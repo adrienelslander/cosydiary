@@ -44,17 +44,34 @@ router.use(authenticateToken);
 // Obtenir toutes les photos du couple
 router.get('/', async (req, res) => {
     try {
+        const userId = req.user.id;
+        const partnerId = req.user.partnerId;
         const coupleId = req.user.coupleId;
 
-        if (!coupleId) {
-            return res.json([]);
+        // Vérifier si la colonne couple_id existe dans la table
+        const [columns] = await promisePool.query(
+            "SHOW COLUMNS FROM photos LIKE 'couple_id'"
+        );
+        const hasCoupleIdColumn = columns.length > 0;
+
+        let query, queryParams;
+
+        if (hasCoupleIdColumn && coupleId) {
+            // Version v4 avec couple_id
+            query = 'SELECT * FROM photos WHERE couple_id = ? ORDER BY created_at DESC';
+            queryParams = [coupleId];
+        } else {
+            // Version v3 sans couple_id - filtrer par user_id et partner_id
+            if (partnerId) {
+                query = 'SELECT * FROM photos WHERE user_id IN (?, ?) ORDER BY created_at DESC';
+                queryParams = [userId, partnerId];
+            } else {
+                query = 'SELECT * FROM photos WHERE user_id = ? ORDER BY created_at DESC';
+                queryParams = [userId];
+            }
         }
 
-        const [photos] = await promisePool.query(
-            'SELECT * FROM photos WHERE couple_id = ? ORDER BY created_at DESC',
-            [coupleId]
-        );
-
+        const [photos] = await promisePool.query(query, queryParams);
         res.json(photos);
 
     } catch (error) {
@@ -74,24 +91,50 @@ router.post('/', upload.single('photo'), async (req, res) => {
         const userId = req.user.id;
         const coupleId = req.user.coupleId;
 
-        if (!coupleId) {
-            return res.status(400).json({ error: 'Vous devez être lié à un couple pour ajouter des photos.' });
+        console.log('📸 Upload photo - userId:', userId, 'coupleId:', coupleId);
+
+        // Vérifier si la colonne couple_id existe dans la table
+        const [columns] = await promisePool.query(
+            "SHOW COLUMNS FROM photos LIKE 'couple_id'"
+        );
+        const hasCoupleIdColumn = columns.length > 0;
+
+        let query, queryParams;
+
+        if (hasCoupleIdColumn && coupleId) {
+            // Version v4 avec couple_id
+            query = `
+                INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+            `;
+            queryParams = [
+                userId,
+                coupleId,
+                req.file.filename,
+                req.file.originalname,
+                req.file.mimetype,
+                req.file.size,
+                caption || null
+            ];
+        } else {
+            // Version v3 sans couple_id (ou couple_id absent)
+            query = `
+                INSERT INTO photos (user_id, filename, original_name, mime_type, size, caption)
+                VALUES (?, ?, ?, ?, ?, ?)
+            `;
+            queryParams = [
+                userId,
+                req.file.filename,
+                req.file.originalname,
+                req.file.mimetype,
+                req.file.size,
+                caption || null
+            ];
         }
 
-        const query = `
-            INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        `;
+        const [result] = await promisePool.query(query, queryParams);
 
-        const [result] = await promisePool.query(query, [
-            userId,
-            coupleId,
-            req.file.filename,
-            req.file.originalname,
-            req.file.mimetype,
-            req.file.size,
-            caption || null
-        ]);
+        console.log('✅ Photo uploadée avec succès, ID:', result.insertId);
 
         res.status(201).json({
             id: result.insertId,
@@ -103,8 +146,9 @@ router.post('/', upload.single('photo'), async (req, res) => {
         });
 
     } catch (error) {
-        console.error('Erreur lors de l\'upload de la photo:', error);
-        res.status(500).json({ error: 'Erreur serveur.' });
+        console.error('❌ Erreur lors de l\'upload de la photo:', error);
+        console.error('Stack:', error.stack);
+        res.status(500).json({ error: 'Erreur serveur: ' + error.message });
     }
 });
 
@@ -112,13 +156,11 @@ router.post('/', upload.single('photo'), async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         const { id } = req.params;
+        const userId = req.user.id;
+        const partnerId = req.user.partnerId;
         const coupleId = req.user.coupleId;
 
-        if (!coupleId) {
-            return res.status(403).json({ error: 'Non autorisé.' });
-        }
-
-        // Vérifier que la photo appartient au couple
+        // Récupérer la photo
         const [photos] = await promisePool.query(
             'SELECT * FROM photos WHERE id = ?',
             [id]
@@ -130,7 +172,24 @@ router.delete('/:id', async (req, res) => {
 
         const photo = photos[0];
 
-        if (photo.couple_id !== coupleId) {
+        // Vérifier si la colonne couple_id existe
+        const [columns] = await promisePool.query(
+            "SHOW COLUMNS FROM photos LIKE 'couple_id'"
+        );
+        const hasCoupleIdColumn = columns.length > 0;
+
+        // Vérifier les permissions
+        let isAuthorized = false;
+
+        if (hasCoupleIdColumn && photo.couple_id) {
+            // Version v4 : vérifier que la photo appartient au couple
+            isAuthorized = (coupleId && photo.couple_id === coupleId);
+        } else {
+            // Version v3 : vérifier que la photo appartient à l'utilisateur ou au partenaire
+            isAuthorized = (photo.user_id === userId || photo.user_id === partnerId);
+        }
+
+        if (!isAuthorized) {
             return res.status(403).json({ error: 'Non autorisé.' });
         }
 
