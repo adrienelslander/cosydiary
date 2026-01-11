@@ -20,10 +20,9 @@ SELECT 'Couples existants :' AS info;
 SELECT * FROM couples;
 
 -- 2. Créer les couples manquants pour chaque utilisateur qui a un couple_code
-INSERT INTO couples (couple_code, couple_start_date)
+INSERT INTO couples (couple_code)
 SELECT DISTINCT
-    u.couple_code,
-    u.couple_start_date
+    u.couple_code
 FROM users u
 WHERE u.couple_code IS NOT NULL
 AND NOT EXISTS (

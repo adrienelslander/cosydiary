@@ -147,7 +147,19 @@ router.post('/', upload.single('photo'), async (req, res) => {
 
     } catch (error) {
         console.error('❌ Erreur lors de l\'upload de la photo:', error);
-        console.error('Stack:', error.stack);
+
+        // Erreur spécifique : couple_id n'existe pas dans la table couples
+        if (error.code === 'ER_NO_REFERENCED_ROW_2' && error.sqlMessage.includes('couple_id')) {
+            console.error('🚨 PROBLÈME: Le couple_id référencé n\'existe pas dans la table couples');
+            console.error('💡 Solution: Exécutez le script fix-couples.sql pour corriger la base de données');
+
+            return res.status(500).json({
+                error: 'Erreur de configuration de la base de données. Votre compte couple n\'est pas correctement configuré. Contactez l\'administrateur ou exécutez le script de correction.',
+                details: 'Couple ID manquant dans la table couples',
+                fix: 'Exécutez: mysql -u cosyuser -p CosyDiary < fix-couples.sql'
+            });
+        }
+
         res.status(500).json({ error: 'Erreur serveur: ' + error.message });
     }
 });
