@@ -327,6 +327,7 @@
             errorMessage.classList.remove('show');
 
             try {
+                console.log('🔐 Tentative de connexion...');
                 const response = await fetch('/api/auth/login', {
                     method: 'POST',
                     headers: {
@@ -341,18 +342,30 @@
                     throw new Error(data.error || 'Erreur de connexion');
                 }
 
-                // Stocker le token
+                console.log('✅ Connexion réussie:', data.user.username);
+                console.log('👥 Partenaire lié:', !!data.user.partnerId);
+
+                // Stocker le token et les données utilisateur
                 localStorage.setItem('token', data.token);
                 localStorage.setItem('user', JSON.stringify(data.user));
 
+                // Vérifier que les données sont bien enregistrées
+                console.log('💾 Token stocké:', !!localStorage.getItem('token'));
+                console.log('💾 User stocké:', !!localStorage.getItem('user'));
+
                 showSuccess('Connexion réussie ! Redirection...');
 
+                // Redirection basée sur le statut du partenaire
+                const redirectUrl = data.user.partnerId ? '/index.html' : '/couple.html';
+                console.log('🔄 Redirection vers:', redirectUrl);
+
+                // Petite pause pour s'assurer que le localStorage est bien enregistré
                 setTimeout(() => {
-                    // Si partenaire lié, aller au dashboard, sinon page couple
-                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
-                }, 1000);
+                    window.location.href = redirectUrl;
+                }, 800);
 
             } catch (error) {
+                console.error('❌ Erreur de connexion:', error);
                 showError(error.message);
             } finally {
                 setLoading(false);
@@ -374,7 +387,11 @@
             }).then(data => {
                 if (data && data.user) {
                     // Si partenaire lié, aller au dashboard, sinon page couple
-                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
+                    if (data.user.partnerId) {
+                        window.location.href = '/index.html';
+                    } else {
+                        window.location.href = '/couple.html';
+                    }
                 }
             });
         }

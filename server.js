@@ -84,6 +84,7 @@ app.get('/welcome', (req, res) => res.sendFile(path.join(__dirname, 'public', 'w
 app.get('/couple', (req, res) => res.sendFile(path.join(__dirname, 'public', 'couple.html')));
 app.get('/profile', (req, res) => res.sendFile(path.join(__dirname, 'public', 'profile.html')));
 app.get('/app', (req, res) => res.sendFile(path.join(__dirname, 'public', 'index.html')));
+app.get('/debug', (req, res) => res.sendFile(path.join(__dirname, 'public', 'debug.html')));
 
 // ===========================================
 // Routes API

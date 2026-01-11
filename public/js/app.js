@@ -27,21 +27,29 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function initApp() {
+    console.log('🚀 Initialisation de l\'application...');
+
     // Vérifier l'authentification
     const token = localStorage.getItem('token');
     const user = localStorage.getItem('user');
 
+    console.log('Token présent:', !!token);
+    console.log('User présent:', !!user);
+
     if (!token || !user) {
         // Non connecté - rediriger vers la page de connexion
+        console.log('❌ Non authentifié, redirection vers welcome.html');
         window.location.href = '/welcome.html';
         return;
     }
 
     state.token = token;
     state.user = JSON.parse(user);
+    console.log('👤 Utilisateur chargé:', state.user.username);
 
     // Vérifier si le token est valide
     try {
+        console.log('🔍 Vérification du token...');
         const response = await fetch('/api/auth/me', {
             headers: {
                 'Authorization': `Bearer ${token}`
@@ -55,14 +63,17 @@ async function initApp() {
         const data = await response.json();
         state.user = data.user;
         localStorage.setItem('user', JSON.stringify(data.user));
+        console.log('✅ Token valide, utilisateur mis à jour');
 
     } catch (error) {
-        console.warn('Token invalide, redirection vers connexion');
+        console.warn('❌ Token invalide, redirection vers connexion');
         localStorage.removeItem('token');
         localStorage.removeItem('user');
         window.location.href = '/welcome.html';
         return;
     }
+
+    console.log('🎨 Initialisation de l\'interface...');
 
     // Initialiser l'interface
     updateUserInterface();
@@ -71,18 +82,22 @@ async function initApp() {
     initFlatpickr();
 
     // Charger les données
+    console.log('📊 Chargement des données...');
     await loadActivities();
     updateStats();
 
     // Toujours initialiser Socket.IO (le serveur vérifiera le partnerId)
+    console.log('🔌 Connexion Socket.IO...');
     initSocket();
 
     // Charger les messages et l'interface partenaire si partenaire existe
     if (state.user?.partnerId || state.user?.partner) {
+        console.log('💑 Partenaire trouvé, chargement des messages...');
         loadMessages();
     }
     updatePartnerInterface();
 
+    console.log('✨ Application prête!');
     hideLoading();
 }
 

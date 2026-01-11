@@ -482,7 +482,11 @@
             }).then(data => {
                 if (data && data.user) {
                     // Si partenaire lié, aller au dashboard, sinon page couple
-                    window.location.href = data.user.partnerId ? '/app' : '/couple.html';
+                    if (data.user.partnerId) {
+                        window.location.href = '/index.html';
+                    } else {
+                        window.location.href = '/couple.html';
+                    }
                 }
             });
         }
