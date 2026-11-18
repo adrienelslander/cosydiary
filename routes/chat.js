@@ -3,118 +3,122 @@ const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 
-// Toutes les routes sont protégées
 router.use(authenticateToken);
 
-// Obtenir l'historique des messages avec le partenaire
+const PAGE_SIZE = 50;
+
+// Historique : les messages les plus RÉCENTS (auparavant on renvoyait les 100 plus anciens),
+// pagination avec ?before=<id> pour remonter dans le temps.
 router.get('/messages', async (req, res) => {
     try {
-        const userId = req.user.id;
-        const partnerId = req.user.partnerId;
-        const coupleId = req.user.coupleId;
-
+        const { id: userId, partnerId, coupleId } = req.user;
         if (!partnerId || !coupleId) {
-            return res.json({ messages: [], hasPartner: false });
+            return res.json({ messages: [], hasPartner: false, hasMore: false });
         }
 
-        const query = `
-            SELECT m.*, u.username as sender_name 
-            FROM messages m 
-            JOIN users u ON m.sender_id = u.id
-            WHERE m.couple_id = ?
-            ORDER BY m.created_at ASC
-            LIMIT 100
-        `;
+        const limit = Math.min(200, parseInt(req.query.limit, 10) || PAGE_SIZE);
+        const before = parseInt(req.query.before, 10);
+        const params = [coupleId];
+        let where = 'm.couple_id = ?';
+        if (before) {
+            where += ' AND m.id < ?';
+            params.push(before);
+        }
+        params.push(limit + 1);
 
-        const [messages] = await promisePool.query(query, [coupleId]);
-
-        // Marquer les messages reçus comme lus
-        await promisePool.query(
-            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ?',
-            [userId, coupleId]
+        const [rows] = await promisePool.query(
+            `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at,
+                    u.username AS sender_name
+             FROM messages m
+             JOIN users u ON m.sender_id = u.id
+             WHERE ${where}
+             ORDER BY m.id DESC
+             LIMIT ?`,
+            params
         );
 
-        res.json({ messages, hasPartner: true });
+        const hasMore = rows.length > limit;
+        const messages = rows.slice(0, limit).reverse();
 
+        if (!before) {
+            await promisePool.query(
+                'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ? AND is_read = FALSE',
+                [userId, coupleId]
+            );
+            req.app.get('io')?.to(`user:${partnerId}`).emit('messages-read', {});
+        }
+
+        res.json({ messages, hasPartner: true, hasMore });
     } catch (error) {
         console.error('Erreur lors de la récupération des messages:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Envoyer un message
+// Envoi (secours si le WebSocket n'est pas disponible)
 router.post('/messages', async (req, res) => {
     try {
-        const { content } = req.body;
-        const userId = req.user.id;
-        const partnerId = req.user.partnerId;
-        const coupleId = req.user.coupleId;
+        const { id: userId, partnerId, coupleId, username } = req.user;
+        const content = String(req.body.content || '').trim().substring(0, 5000);
 
         if (!partnerId || !coupleId) {
             return res.status(400).json({ error: 'Vous devez être lié à un partenaire pour envoyer des messages.' });
         }
-
-        if (!content || content.trim() === '') {
+        if (!content) {
             return res.status(400).json({ error: 'Le message ne peut pas être vide.' });
         }
 
-        const query = 'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)';
-        const [result] = await promisePool.query(query, [userId, partnerId, content.trim(), coupleId]);
+        const [result] = await promisePool.query(
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)',
+            [userId, partnerId, content, coupleId]
+        );
 
         const message = {
             id: result.insertId,
             sender_id: userId,
             receiver_id: partnerId,
             couple_id: coupleId,
-            content: content.trim(),
+            content,
             is_read: false,
             created_at: new Date(),
-            sender_name: req.user.username
+            sender_name: username
         };
 
-        res.status(201).json(message);
+        const io = req.app.get('io');
+        io?.to(`user:${partnerId}`).emit('new-message', message);
+        io?.to(`user:${userId}`).emit('message-sent', message);
 
+        res.status(201).json(message);
     } catch (error) {
         console.error('Erreur lors de l\'envoi du message:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Obtenir le nombre de messages non lus
 router.get('/unread', async (req, res) => {
     try {
-        const userId = req.user.id;
-
         const [results] = await promisePool.query(
-            'SELECT COUNT(*) as count FROM messages WHERE receiver_id = ? AND is_read = FALSE',
-            [userId]
+            'SELECT COUNT(*) AS count FROM messages WHERE receiver_id = ? AND is_read = FALSE',
+            [req.user.id]
         );
-
-        res.json({ unreadCount: results[0].count });
-
+        res.json({ unreadCount: Number(results[0].count) });
     } catch (error) {
         console.error('Erreur lors du comptage des messages non lus:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Marquer tous les messages comme lus
 router.post('/mark-read', async (req, res) => {
     try {
-        const userId = req.user.id;
-        const coupleId = req.user.coupleId;
-
-        if (!coupleId) {
-            return res.json({ success: true });
+        const { id: userId, coupleId, partnerId } = req.user;
+        if (coupleId) {
+            await promisePool.query(
+                'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ? AND is_read = FALSE',
+                [userId, coupleId]
+            );
+            if (partnerId) req.app.get('io')?.to(`user:${partnerId}`).emit('messages-read', {});
         }
-
-        await promisePool.query(
-            'UPDATE messages SET is_read = TRUE WHERE receiver_id = ? AND couple_id = ?',
-            [userId, coupleId]
-        );
-
         res.json({ success: true });
-
     } catch (error) {
         console.error('Erreur lors du marquage des messages:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -122,4 +126,3 @@ router.post('/mark-read', async (req, res) => {
 });
 
 module.exports = router;
-

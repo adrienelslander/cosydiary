@@ -3,154 +3,128 @@ const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 
-// Toutes les routes sont protégées
 router.use(authenticateToken);
 
-// Obtenir toutes les activités du couple
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}(:\d{2})?$/;
+const CATEGORIES = ['sortie', 'restaurant', 'voyage', 'maison', 'culture', 'sport', 'nature', 'fete', 'autre'];
+
+function normalize(body) {
+    const activite = String(body.activite || '').trim().substring(0, 255);
+    const ressenti = body.ressenti ? String(body.ressenti).substring(0, 5000) : null;
+    const date = DATE_RE.test(body.date || '') ? body.date : null;
+    const heure = TIME_RE.test(body.heure || '') ? body.heure : null;
+    const lieu = body.lieu ? String(body.lieu).trim().substring(0, 255) || null : null;
+    let mood = parseInt(body.mood, 10);
+    mood = mood >= 1 && mood <= 5 ? mood : null;
+    const category = CATEGORIES.includes(body.category) ? body.category : null;
+    return { activite, ressenti, date, heure, lieu, mood, category };
+}
+
+function requireCouple(req, res) {
+    if (!req.user.coupleId) {
+        res.status(400).json({ error: 'Votre compte n\'est rattaché à aucun couple.' });
+        return false;
+    }
+    return true;
+}
+
+// Liste des activités du couple (avec le prénom de l'auteur)
 router.get('/', async (req, res) => {
     try {
-        const { title } = req.query;
-        const coupleId = req.user.coupleId;
+        if (!req.user.coupleId) return res.json([]);
 
-        // Vérifier que l'utilisateur appartient à un couple
-        if (!coupleId) {
-            return res.json([]);
+        let query = `SELECT a.*, u.username AS author_name
+                     FROM activities a LEFT JOIN users u ON u.id = a.user_id
+                     WHERE a.couple_id = ?`;
+        const params = [req.user.coupleId];
+
+        if (req.query.title) {
+            query += ' AND LOWER(a.activite) LIKE ?';
+            params.push(`%${String(req.query.title).toLowerCase()}%`);
         }
 
-        let query = 'SELECT * FROM activities WHERE couple_id = ?';
-        const queryParams = [coupleId];
-
-        if (title) {
-            query += ' AND LOWER(activite) LIKE ?';
-            queryParams.push(`%${title.toLowerCase()}%`);
-        }
-
-        query += ' ORDER BY date DESC, heure DESC';
-
-        const [results] = await promisePool.query(query, queryParams);
+        query += ' ORDER BY a.date DESC, a.heure DESC, a.id DESC';
+        const [results] = await promisePool.query(query, params);
         res.json(results);
-
     } catch (error) {
         console.error('Erreur lors de la récupération des activités:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Compter les activités
 router.get('/count', async (req, res) => {
     try {
-        const coupleId = req.user.coupleId;
-
-        if (!coupleId) {
-            return res.json({ count: 0 });
-        }
-
+        if (!req.user.coupleId) return res.json({ count: 0 });
         const [results] = await promisePool.query(
             'SELECT COUNT(*) AS count FROM activities WHERE couple_id = ?',
-            [coupleId]
+            [req.user.coupleId]
         );
         res.json(results[0]);
-
     } catch (error) {
         console.error('Erreur lors du comptage des activités:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Ajouter une activité
 router.post('/', async (req, res) => {
     try {
-        const { activite, ressenti, date, heure, lieu } = req.body;
-        const userId = req.user.id;
-        const coupleId = req.user.coupleId;
-
-        if (!coupleId) {
-            return res.status(400).json({ error: 'Vous devez être lié à un couple pour ajouter une activité.' });
+        if (!requireCouple(req, res)) return;
+        const a = normalize(req.body);
+        if (!a.activite || !a.date) {
+            return res.status(400).json({ error: 'Le titre et la date sont obligatoires.' });
         }
 
-        const query = 'INSERT INTO activities (activite, ressenti, date, heure, lieu, user_id, couple_id) VALUES (?, ?, ?, ?, ?, ?, ?)';
-        const [result] = await promisePool.query(query, [activite, ressenti, date, heure, lieu, userId, coupleId]);
+        const [result] = await promisePool.query(
+            `INSERT INTO activities (activite, ressenti, date, heure, lieu, mood, category, user_id, couple_id)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.user.id, req.user.coupleId]
+        );
 
-        res.status(201).json({
-            id: result.insertId,
-            activite,
-            ressenti,
-            date,
-            heure,
-            lieu,
-            user_id: userId,
-            couple_id: coupleId
-        });
-
+        res.status(201).json({ id: result.insertId, ...a, user_id: req.user.id, couple_id: req.user.coupleId, author_name: req.user.username });
     } catch (error) {
         console.error('Erreur lors de l\'ajout de l\'activité:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Modifier une activité
+async function findOwned(req, res) {
+    const [rows] = await promisePool.query('SELECT couple_id FROM activities WHERE id = ?', [req.params.id]);
+    if (rows.length === 0) {
+        res.status(404).json({ error: 'Activité non trouvée.' });
+        return false;
+    }
+    if (!req.user.coupleId || rows[0].couple_id !== req.user.coupleId) {
+        res.status(403).json({ error: 'Non autorisé.' });
+        return false;
+    }
+    return true;
+}
+
 router.put('/:id', async (req, res) => {
     try {
-        const { id } = req.params;
-        const { activite, ressenti, date, heure, lieu } = req.body;
-        const coupleId = req.user.coupleId;
-
-        if (!coupleId) {
-            return res.status(403).json({ error: 'Non autorisé.' });
+        if (!(await findOwned(req, res))) return;
+        const a = normalize(req.body);
+        if (!a.activite || !a.date) {
+            return res.status(400).json({ error: 'Le titre et la date sont obligatoires.' });
         }
 
-        // Vérifier que l'activité appartient au couple
-        const [activities] = await promisePool.query(
-            'SELECT couple_id FROM activities WHERE id = ?',
-            [id]
+        await promisePool.query(
+            'UPDATE activities SET activite = ?, ressenti = ?, date = ?, heure = ?, lieu = ?, mood = ?, category = ? WHERE id = ?',
+            [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.params.id]
         );
-
-        if (activities.length === 0) {
-            return res.status(404).json({ error: 'Activité non trouvée.' });
-        }
-
-        if (activities[0].couple_id !== coupleId) {
-            return res.status(403).json({ error: 'Non autorisé à modifier cette activité.' });
-        }
-
-        const query = 'UPDATE activities SET activite = ?, ressenti = ?, date = ?, heure = ?, lieu = ? WHERE id = ?';
-        await promisePool.query(query, [activite, ressenti, date, heure, lieu, id]);
-
-        res.json({ id, activite, ressenti, date, heure, lieu });
-
+        res.json({ id: Number(req.params.id), ...a });
     } catch (error) {
         console.error('Erreur lors de la modification de l\'activité:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Supprimer une activité
 router.delete('/:id', async (req, res) => {
     try {
-        const { id } = req.params;
-        const coupleId = req.user.coupleId;
-
-        if (!coupleId) {
-            return res.status(403).json({ error: 'Non autorisé.' });
-        }
-
-        // Vérifier que l'activité appartient au couple
-        const [activities] = await promisePool.query(
-            'SELECT couple_id FROM activities WHERE id = ?',
-            [id]
-        );
-
-        if (activities.length === 0) {
-            return res.status(404).json({ error: 'Activité non trouvée.' });
-        }
-
-        if (activities[0].couple_id !== coupleId) {
-            return res.status(403).json({ error: 'Non autorisé à supprimer cette activité.' });
-        }
-
-        await promisePool.query('DELETE FROM activities WHERE id = ?', [id]);
+        if (!(await findOwned(req, res))) return;
+        await promisePool.query('DELETE FROM activities WHERE id = ?', [req.params.id]);
         res.status(204).send();
-
     } catch (error) {
         console.error('Erreur lors de la suppression de l\'activité:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -158,4 +132,3 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
-

@@ -1,167 +1,83 @@
-# Cosy Diary 💕
+# Cosy Diary 💛
 
-Journal numérique luxueux pour les couples - Partagez vos moments, chattez en temps réel et créez des souvenirs ensemble.
+Le journal intime des couples : souvenirs, album photo chronologique, messages en temps réel et dates importantes, dans un espace privé à deux.
 
 ## ✨ Fonctionnalités
 
-### 🔐 Authentification sécurisée
-- Inscription et connexion avec email/mot de passe
-- Mots de passe hashés avec bcrypt (12 rounds)
-- Tokens JWT avec expiration configurable
-- Sessions sécurisées avec cookies httpOnly
-
-### 💬 Chat en temps réel
-- Messagerie instantanée entre partenaires via Socket.IO
-- Indicateur de frappe en temps réel
-- Statut en ligne/hors ligne
-- Historique des conversations
-- Notifications de nouveaux messages
-
-### 📅 Journal d'activités
-- Ajout, modification et suppression d'activités
-- Recherche et filtrage
-- Statistiques et progression annuelle
-- Partage entre partenaires liés
-
-### 💑 Système de couple
-- Code unique pour lier deux partenaires
-- Partage automatique des activités
-- Statistiques de couple
-
-### 🎨 Design luxueux
-- Interface sobre et professionnelle
-- Palette sombre avec accents dorés
-- Typographie raffinée (Playfair Display + Inter)
-- Animations subtiles
-- Responsive design
+- **Accueil** : jours ensemble, statistiques, objectif annuel, prochaines dates, souvenirs « ce jour-là », dernières photos.
+- **Journal** : souvenirs avec date, heure, lieu, catégorie, coup de cœur (1 à 5 ❤️) et ressenti ; recherche, filtres par année et catégorie, frise par mois.
+- **Album photo** :
+  - envoi de plusieurs photos à la fois (30 max), glisser-déposer ;
+  - **date facultative** par photo : les photos se classent toutes seules dans l'ordre chronologique (sans date, elles sont classées à leur date d'ajout) ;
+  - date de prise de vue lue automatiquement dans la photo (EXIF) quand elle existe ;
+  - regroupement par année et par mois, tri plus récentes / plus anciennes, filtre par année ;
+  - visionneuse plein écran (flèches, clavier, glisser au doigt), modification de la légende et de la date, téléchargement, suppression ;
+  - réduction automatique des très grosses photos avant l'envoi (2560 px).
+- **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour.
+- **Nous deux** : liaison des comptes par code, durée du couple, dates importantes (anniversaires automatiques + dates personnalisées).
+- **Profil** : informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto.
+- **Installable** sur l'écran d'accueil du téléphone (manifest PWA).
 
 ## 🚀 Installation
 
-### Prérequis
-- Node.js 18+
-- MariaDB/MySQL 10.5+
-
-### 1. Cloner et installer
+Prérequis : Node.js 18+, MariaDB 10.5+ (ou MySQL 8), PM2.
 
 ```bash
-git clone <repository>
-cd cosydiary
-npm install
+git clone <repository> cosydiary && cd cosydiary
+npm install --omit=dev
+cp .env.example .env   # puis compléter
+pm2 start server.js --name cosydiary && pm2 save
 ```
 
-### 2. Configurer l'environnement
+La base est créée / mise à jour **automatiquement au démarrage** (`db/migrate.js`, idempotent, uniquement des ajouts). Pour la lancer à la main : `npm run migrate`.
 
-Copier `.env.example` vers `.env` et configurer :
+### Configuration (`.env`)
 
 ```env
-# Base de données
 DB_HOST=localhost
+DB_PORT=3306
 DB_USER=cosyuser
-DB_PASSWORD=your_password
+DB_PASSWORD=mot_de_passe
 DB_NAME=CosyDiary
-
-# JWT
-JWT_SECRET=your_very_secure_secret_key
-JWT_EXPIRES_IN=7d
-
-# Serveur
+JWT_SECRET=une_longue_valeur_secrete
+JWT_EXPIRES_IN=30d
 PORT=45000
-NODE_ENV=development
+NODE_ENV=production
+# COOKIE_SECURE=true   # si le site est servi uniquement en HTTPS
 ```
 
-### 3. Créer la base de données
+## 📦 Déploiement
 
-```sql
-CREATE DATABASE CosyDiary CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'cosyuser'@'localhost' IDENTIFIED BY 'your_password';
-GRANT ALL PRIVILEGES ON CosyDiary.* TO 'cosyuser'@'localhost';
-FLUSH PRIVILEGES;
-```
-
-Puis exécuter le schéma :
+Sur le serveur, dans le dossier de l'application :
 
 ```bash
-mysql -u cosyuser -p CosyDiary < schema.sql
+./deploy.sh            # ou ./deploy.sh <branche>
 ```
 
-### 4. Démarrer le serveur
+Le script : sauvegarde la base (mysqldump) et les photos dans `~/cosydiary-backups/<date>`, met à jour le code sans écraser de modification locale, installe les dépendances, migre la base, redémarre PM2 et vérifie `/api/health`. En cas d'échec, il revient automatiquement à la version précédente.
 
-```bash
-# Développement
-npm run dev
+Restaurer une sauvegarde : `scripts/restore-backup.sh ~/cosydiary-backups/<date>`.
 
-# Production
-npm start
-```
+## 🔌 API
 
-Le serveur démarre sur `http://localhost:45000`
+| Domaine | Routes |
+|---|---|
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/profile`, `POST /api/auth/change-password`, `POST /api/auth/link-partner`, `POST /api/auth/unlink-partner` |
+| Souvenirs | `GET/POST /api/activities`, `PUT/DELETE /api/activities/:id`, `GET /api/activities/count` |
+| Photos | `GET /api/photos?order=asc\|desc`, `POST /api/photos` (champ `photos` multiple + `meta` JSON `[{caption, takenAt}]`, ou `photo` + `caption` + `takenAt`), `PUT/DELETE /api/photos/:id` |
+| Dates | `GET/POST /api/dates`, `PUT/DELETE /api/dates/:id` |
+| Chat | `GET /api/chat/messages?before=<id>`, `POST /api/chat/messages`, `GET /api/chat/unread`, `POST /api/chat/mark-read` |
+| Divers | `GET /api/stats`, `GET /api/health` |
 
-## 📁 Structure du projet
-
-```
-cosydiary/
-├── config/
-│   └── db.js              # Configuration MariaDB
-├── middleware/
-│   └── auth.js            # Middleware JWT
-├── public/
-│   ├── css/
-│   │   └── main.css       # Styles principaux
-│   ├── js/
-│   │   └── app.js         # Application frontend
-│   ├── index.html         # Dashboard principal
-│   ├── login.html         # Page de connexion
-│   ├── register.html      # Page d'inscription
-│   └── welcome.html       # Page d'accueil
-├── routes/
-│   ├── activities.js      # API activités
-│   ├── auth.js            # API authentification
-│   └── chat.js            # API chat
-├── .env                   # Configuration (non versionné)
-├── .env.example           # Exemple de configuration
-├── package.json
-├── schema.sql             # Schéma de base de données
-├── server.js              # Point d'entrée
-└── README.md
-```
-
-## 🔌 API Endpoints
-
-### Authentification
-- `POST /api/auth/register` - Inscription
-- `POST /api/auth/login` - Connexion
-- `GET /api/auth/me` - Profil utilisateur
-- `POST /api/auth/link-partner` - Lier un partenaire
-- `POST /api/auth/logout` - Déconnexion
-
-### Activités
-- `GET /api/activities` - Liste des activités
-- `GET /api/activities/count` - Nombre d'activités
-- `POST /api/activities` - Créer une activité
-- `PUT /api/activities/:id` - Modifier une activité
-- `DELETE /api/activities/:id` - Supprimer une activité
-
-### Chat
-- `GET /api/chat/messages` - Historique des messages
-- `POST /api/chat/messages` - Envoyer un message
-- `GET /api/chat/unread` - Messages non lus
-
-### Socket.IO Events
-- `authenticate` - Authentifier la connexion
-- `send-message` - Envoyer un message
-- `typing` / `stop-typing` - Indicateurs de frappe
-- `new-message` - Réception de message
-- `partner-online` / `partner-offline` - Statut partenaire
+Socket.IO : `authenticate`, `send-message`, `typing` / `stop-typing` → `new-message`, `message-sent`, `messages-read`, `partner-online` / `partner-offline`, `partner-linked`, `photos-added`.
 
 ## 🛡️ Sécurité
 
-- Mots de passe hashés avec bcrypt
-- Tokens JWT signés et expirables
-- Protection CSRF via cookies SameSite
-- Headers de sécurité avec Helmet
-- Validation des entrées utilisateur
+- Mots de passe bcrypt, JWT, limitation des tentatives de connexion.
+- Le couple et le partenaire sont toujours relus en base (jamais pris d'un token potentiellement périmé).
+- Photos : type vérifié par signature binaire, extension imposée côté serveur.
+- Helmet (CSP en production), validation des entrées.
 
-## 📝 License
+## 📝 Licence
 
-ISC © Adrien et Justine
-
+ISC © Adrien et Hannah

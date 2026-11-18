@@ -2,400 +2,54 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Connectez-vous à Cosy Diary, votre journal de couple privé.">
-    <meta name="theme-color" content="#1A1A2E">
-    <title>Connexion - Cosy Diary</title>
-    <link rel="stylesheet" href="/css/main.css">
-    <link rel="icon" href="/favicon.png" type="image/png">
-    <style>
-        .auth-container {
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 2rem;
-        }
-
-        .auth-card {
-            background: var(--color-surface);
-            border: 1px solid var(--border-color);
-            border-radius: var(--radius-xl);
-            padding: 3rem;
-            width: 100%;
-            max-width: 440px;
-            box-shadow: var(--shadow-lg);
-        }
-
-        .auth-header {
-            text-align: center;
-            margin-bottom: 2.5rem;
-        }
-
-        .auth-logo {
-            font-family: var(--font-display);
-            font-size: 2.25rem;
-            font-weight: 600;
-            color: var(--color-accent);
-            margin-bottom: 0.5rem;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 0.5rem;
-        }
-
-        .auth-logo .heart {
-            color: #E91E63;
-            animation: heartbeat 1.5s ease-in-out infinite;
-        }
-
-        .auth-subtitle {
-            color: var(--color-text-secondary);
-            font-size: 1rem;
-        }
-
-        .auth-form .form-group {
-            margin-bottom: 1.5rem;
-        }
-
-        .auth-form .form-label {
-            font-size: 0.875rem;
-            font-weight: 500;
-            margin-bottom: 0.625rem;
-        }
-
-        .password-toggle {
-            position: relative;
-        }
-
-        .password-toggle .toggle-btn {
-            position: absolute;
-            right: 1rem;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            color: var(--color-text-muted);
-            cursor: pointer;
-            padding: 0.25rem;
-        }
-
-        .password-toggle .toggle-btn:hover {
-            color: var(--color-text);
-        }
-
-        .auth-submit {
-            width: 100%;
-            margin-top: 0.5rem;
-        }
-
-        .auth-footer {
-            text-align: center;
-            margin-top: 2rem;
-            padding-top: 1.5rem;
-            border-top: 1px solid var(--border-color);
-        }
-
-        .auth-footer p {
-            color: var(--color-text-secondary);
-            font-size: 0.9375rem;
-        }
-
-        .auth-footer a {
-            color: var(--color-accent);
-            font-weight: 500;
-        }
-
-        .auth-error {
-            background: rgba(239, 83, 80, 0.1);
-            border: 1px solid rgba(239, 83, 80, 0.3);
-            color: var(--color-error);
-            padding: 0.875rem 1rem;
-            border-radius: var(--radius-md);
-            font-size: 0.9375rem;
-            margin-bottom: 1.5rem;
-            display: none;
-        }
-
-        .auth-error.show {
-            display: block;
-            animation: shake 0.4s ease;
-        }
-
-        @keyframes shake {
-            0%, 100% { transform: translateX(0); }
-            25% { transform: translateX(-8px); }
-            75% { transform: translateX(8px); }
-        }
-
-        .auth-success {
-            background: rgba(76, 175, 80, 0.1);
-            border: 1px solid rgba(76, 175, 80, 0.3);
-            color: var(--color-success);
-            padding: 0.875rem 1rem;
-            border-radius: var(--radius-md);
-            font-size: 0.9375rem;
-            margin-bottom: 1.5rem;
-            display: none;
-        }
-
-        .auth-success.show {
-            display: block;
-        }
-
-        .loading-btn {
-            position: relative;
-            color: transparent !important;
-        }
-
-        .loading-btn::after {
-            content: '';
-            position: absolute;
-            width: 20px;
-            height: 20px;
-            border: 2px solid transparent;
-            border-top-color: var(--color-primary);
-            border-radius: 50%;
-            animation: spin 0.8s linear infinite;
-        }
-
-        .back-link {
-            position: absolute;
-            top: 2rem;
-            left: 2rem;
-            display: flex;
-            align-items: center;
-            gap: 0.5rem;
-            color: var(--color-text-secondary);
-            font-size: 0.9375rem;
-            transition: color var(--transition-fast);
-        }
-
-        .back-link:hover {
-            color: var(--color-accent);
-        }
-
-        /* Responsive */
-        @media (max-width: 480px) {
-            .auth-container {
-                padding: 1rem;
-                padding-top: 4rem;
-            }
-
-            .auth-card {
-                padding: 1.5rem;
-                border-radius: var(--radius-lg);
-            }
-
-            .auth-logo {
-                font-size: 1.75rem;
-            }
-
-            .auth-header {
-                margin-bottom: 2rem;
-            }
-
-            .auth-subtitle {
-                font-size: 0.9375rem;
-            }
-
-            .back-link {
-                top: 1rem;
-                left: 1rem;
-            }
-
-            .form-input {
-                font-size: 1rem; /* Empêche le zoom sur iOS */
-            }
-        }
-    </style>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Connectez-vous à votre journal de couple Cosy Diary.">
+    <meta name="theme-color" content="#FAF5EE">
+    <title>Connexion · Cosy Diary</title>
+    <script src="/js/theme.js?v=4.0.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400,100&display=swap">
+    <link rel="stylesheet" href="/css/main.css?v=4.0.0">
+    <link rel="icon" href="/icons/favicon-64.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body>
-    <a href="/welcome.html" class="back-link">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M19 12H5M12 19l-7-7 7-7"/>
-        </svg>
-        Retour
-    </a>
-
-    <div class="auth-container">
-        <div class="auth-card fade-in">
-            <div class="auth-header">
-                <h1 class="auth-logo">
-                    Cosy Diary
-                </h1>
-                <p class="auth-subtitle">Connectez-vous à votre espace privé</p>
+    <div class="auth-page">
+        <aside class="auth-art">
+            <a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a>
+            <div>
+                <blockquote>Bon retour <em>parmi vos souvenirs</em>.</blockquote>
+                <p>Votre journal, votre album et vos messages vous attendent.</p>
             </div>
-
-            <div class="auth-error" id="errorMessage"></div>
-            <div class="auth-success" id="successMessage"></div>
-
-            <form class="auth-form" id="loginForm">
-                <div class="form-group">
-                    <label class="form-label" for="email">Adresse email</label>
-                    <input
-                        type="email"
-                        id="email"
-                        name="email"
-                        class="form-input"
-                        placeholder="votre@email.com"
-                        required
-                        autocomplete="email"
-                    >
-                </div>
-
-                <div class="form-group">
-                    <label class="form-label" for="password">Mot de passe</label>
-                    <div class="password-toggle">
-                        <input
-                            type="password"
-                            id="password"
-                            name="password"
-                            class="form-input"
-                            placeholder="••••••••"
-                            required
-                            autocomplete="current-password"
-                        >
-                        <button type="button" class="toggle-btn" onclick="togglePassword()">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" id="eyeIcon">
-                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                                <circle cx="12" cy="12" r="3"/>
-                            </svg>
-                        </button>
+            <p style="font-size:.85rem;opacity:.7">Privé · rien que vous deux</p>
+            <svg class="hearts" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width=".8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </aside>
+        <main class="auth-panel">
+            <div class="auth-card">
+                <div class="auth-mobile-brand"><a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a></div>
+                <h1>Connexion</h1>
+                <p class="sub">Heureux de vous revoir 💛</p>
+                <form id="loginForm" novalidate>
+                    <div class="field">
+                        <label class="label" for="email">Email</label>
+                        <input type="email" class="input" id="email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.fr">
                     </div>
-                </div>
-
-                <button type="submit" class="btn btn-primary btn-lg auth-submit" id="submitBtn">
-                    Se connecter
-                </button>
-            </form>
-
-            <div class="auth-footer">
-                <p>Pas encore de compte ? <a href="/register.html">Créer un compte</a></p>
+                    <div class="field">
+                        <label class="label" for="password">Mot de passe</label>
+                        <div class="pw-wrap">
+                            <input type="password" class="input" id="password" required minlength="8" autocomplete="current-password">
+                            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Afficher le mot de passe"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                        </div>
+                    </div>
+                    <p class="form-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Se connecter</button>
+                </form>
+                <p class="alt">Pas encore de compte ? <a href="/register.html">Créer notre journal</a></p>
             </div>
-        </div>
+        </main>
     </div>
-
-    <script>
-        const form = document.getElementById('loginForm');
-        const errorMessage = document.getElementById('errorMessage');
-        const successMessage = document.getElementById('successMessage');
-        const submitBtn = document.getElementById('submitBtn');
-
-        function togglePassword() {
-            const passwordInput = document.getElementById('password');
-            const eyeIcon = document.getElementById('eyeIcon');
-
-            if (passwordInput.type === 'password') {
-                passwordInput.type = 'text';
-                eyeIcon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>';
-            } else {
-                passwordInput.type = 'password';
-                eyeIcon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>';
-            }
-        }
-
-        function showError(message) {
-            errorMessage.textContent = message;
-            errorMessage.classList.add('show');
-            successMessage.classList.remove('show');
-        }
-
-        function showSuccess(message) {
-            successMessage.textContent = message;
-            successMessage.classList.add('show');
-            errorMessage.classList.remove('show');
-        }
-
-        function setLoading(loading) {
-            if (loading) {
-                submitBtn.classList.add('loading-btn');
-                submitBtn.disabled = true;
-            } else {
-                submitBtn.classList.remove('loading-btn');
-                submitBtn.disabled = false;
-            }
-        }
-
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-
-            const email = document.getElementById('email').value;
-            const password = document.getElementById('password').value;
-
-            setLoading(true);
-            errorMessage.classList.remove('show');
-
-            try {
-                console.log('🔐 Tentative de connexion...');
-                const response = await fetch('/api/auth/login', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    body: JSON.stringify({ email, password })
-                });
-
-                const data = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(data.error || 'Erreur de connexion');
-                }
-
-                console.log('✅ Connexion réussie:', data.user.username);
-                console.log('👥 Partenaire lié:', !!data.user.partnerId);
-
-                // Stocker le token et les données utilisateur
-                localStorage.setItem('token', data.token);
-                localStorage.setItem('user', JSON.stringify(data.user));
-
-                // Vérifier que les données sont bien enregistrées
-                console.log('💾 Token stocké:', !!localStorage.getItem('token'));
-                console.log('💾 User stocké:', !!localStorage.getItem('user'));
-
-                showSuccess('Connexion réussie ! Redirection...');
-
-                // Redirection basée sur le statut du partenaire
-                const redirectUrl = data.user.partnerId ? '/index.html' : '/couple.html';
-                console.log('🔄 Redirection vers:', redirectUrl);
-
-                // Petite pause pour s'assurer que le localStorage est bien enregistré
-                setTimeout(() => {
-                    window.location.href = redirectUrl;
-                }, 800);
-
-            } catch (error) {
-                console.error('❌ Erreur de connexion:', error);
-                showError(error.message);
-            } finally {
-                setLoading(false);
-            }
-        });
-
-        // Vérifier si déjà connecté
-        const token = localStorage.getItem('token');
-        if (token) {
-            // Vérifier la validité du token
-            fetch('/api/auth/me', {
-                headers: {
-                    'Authorization': `Bearer ${token}`
-                }
-            }).then(res => {
-                if (res.ok) {
-                    return res.json();
-                }
-            }).then(data => {
-                if (data && data.user) {
-                    // Si partenaire lié, aller au dashboard, sinon page couple
-                    if (data.user.partnerId) {
-                        window.location.href = '/index.html';
-                    } else {
-                        window.location.href = '/couple.html';
-                    }
-                }
-            });
-        }
-    </script>
+    <script src="/js/auth.js?v=4.0.0"></script>
 </body>
 </html>
-

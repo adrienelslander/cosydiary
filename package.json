@@ -1,11 +1,12 @@
 {
   "name": "cosydiary",
-  "version": "3.0.0",
-  "description": "Cosy Diary - Journal numérique luxueux pour les couples",
+  "version": "4.0.0",
+  "description": "Cosy Diary - Le journal intime des couples",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "migrate": "node db/migrate.js"
   },
   "keywords": [
     "diary",
@@ -13,11 +14,11 @@
     "journal",
     "love"
   ],
-  "author": "Adrien et Justine",
+  "author": "Adrien et Hannah",
   "license": "ISC",
   "dependencies": {
     "bcrypt": "^5.1.1",
-    "body-parser": "^1.20.2",
+    "compression": "^1.8.2",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
@@ -31,5 +32,8 @@
   },
   "devDependencies": {
     "nodemon": "^3.0.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

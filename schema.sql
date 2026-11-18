@@ -1,6 +1,8 @@
 -- =====================================================
 -- Cosy Diary - Schéma de base de données
--- Version: 4.0 - Isolation par couple améliorée
+-- Version: 4.1
+-- NB : le serveur applique automatiquement les migrations au démarrage
+-- (db/migrate.js). Ce fichier ne sert que pour une installation manuelle.
 -- =====================================================
 
 -- Création de la base de données (à exécuter en tant que root)
@@ -14,6 +16,7 @@ CREATE TABLE IF NOT EXISTS couples (
     id INT AUTO_INCREMENT PRIMARY KEY,
     couple_code VARCHAR(20) NOT NULL UNIQUE,
     couple_start_date DATE DEFAULT NULL,
+    yearly_goal INT NOT NULL DEFAULT 150,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -50,6 +53,8 @@ CREATE TABLE IF NOT EXISTS activities (
     date DATE NOT NULL,
     heure TIME,
     lieu VARCHAR(255),
+    mood TINYINT DEFAULT NULL,
+    category VARCHAR(40) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE,
@@ -84,6 +89,7 @@ CREATE TABLE IF NOT EXISTS photos (
     mime_type VARCHAR(100) NOT NULL,
     size INT NOT NULL,
     caption TEXT DEFAULT NULL,
+    taken_at DATE DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -122,6 +128,7 @@ CREATE INDEX idx_messages_receiver ON messages(receiver_id);
 CREATE INDEX idx_messages_created ON messages(created_at);
 CREATE INDEX idx_photos_couple ON photos(couple_id);
 CREATE INDEX idx_photos_user ON photos(user_id);
+CREATE INDEX idx_photos_couple_taken ON photos(couple_id, taken_at);
 CREATE INDEX idx_special_dates_couple ON special_dates(couple_id);
 CREATE INDEX idx_special_dates_user ON special_dates(user_id);
 CREATE INDEX idx_special_dates_date ON special_dates(date);
