@@ -875,3 +875,171 @@ kbd { display: inline-block; min-width: 24px; padding: .12rem .45rem; border-rad
 .auth-note { padding: .9rem 1rem; border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink); font-size: .92rem; margin-bottom: 1.2rem; }
 .auth-note.warn { background: var(--honey-soft); }
 .auth-art .brand-name em { color: #FFE1D3; }
+
+/* ==========================================================
+   v4.3 — cohérence UI/UX
+   ========================================================== */
+
+/* Aucun débordement horizontal : les colonnes peuvent rétrécir */
+.two-col, .dash-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.dash-grid { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.two-col > *, .dash-grid > *, .dash-col > *, .stack > * { min-width: 0; }
+.event-title, .wish-title, .activity-title, .lb-caption { overflow-wrap: anywhere; }
+
+/* Cartes de souvenirs : hauteur naturelle, textes limités */
+.activity-list { align-items: start; }
+.activity { cursor: pointer; }
+.activity:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.activity-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.activity-text { -webkit-line-clamp: 3; cursor: inherit; }
+.activity-meta .meta-place { min-width: 0; max-width: 100%; }
+.activity-meta .meta-place > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.read-more { display: inline-block; margin-top: .3rem; font-size: .8rem; font-weight: 600; color: var(--accent); }
+.activity:hover .read-more { text-decoration: underline; }
+
+/* Vue détaillée d'un souvenir */
+.av-head { min-width: 0; }
+.av-head h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
+.av-head .eyebrow { text-transform: none; letter-spacing: .02em; font-size: .8rem; }
+#activityView .modal-head { align-items: flex-start; gap: 1rem; }
+#activityView .activity-meta { margin-top: 0; align-items: center; }
+.av-text { white-space: pre-line; color: var(--ink-2); line-height: 1.65; margin: .6rem 0 1rem; overflow-wrap: anywhere; }
+.av-photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: .4rem; }
+.av-photos:empty { display: none; }
+.av-photos button { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--card-2); }
+.av-photos img { width: 100%; height: 100%; object-fit: cover; }
+#activityView .by { margin-top: .8rem; }
+.av-delete { color: var(--ink-3); }
+.av-delete:hover { color: var(--error); background: color-mix(in srgb, var(--error) 8%, transparent); }
+
+/* Accueil */
+.home-wish { color: var(--ink); }
+.home-wish:hover { color: var(--accent); }
+.home-wish-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Dates : liste limitée, dates passées repliées */
+.more-btn { align-self: center; margin-top: .2rem; }
+.fold-inline { margin-top: .6rem; }
+.fold-inline > summary { cursor: pointer; font-size: .85rem; font-weight: 600; color: var(--ink-3); padding: .4rem 0; list-style: none; }
+.fold-inline > summary::-webkit-details-marker { display: none; }
+.fold-inline > summary::before { content: "▸ "; }
+.fold-inline[open] > summary::before { content: "▾ "; }
+.fold-inline .event-list { margin-top: .4rem; opacity: .8; }
+
+/* Messages très longs */
+.bubble.clamp { max-height: 15em; overflow: hidden; -webkit-mask-image: linear-gradient(#000 75%, transparent); mask-image: linear-gradient(#000 75%, transparent); }
+.msg-more { font-size: .78rem; font-weight: 600; color: var(--accent); margin: .2rem .4rem 0; }
+
+/* Visionneuse : la photo reste toujours visible, la légende est repliée */
+.lb-info { flex-shrink: 0; max-height: 34vh; overflow-y: auto; }
+.lb-caption { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 1.1rem; }
+.lb-info.expanded .lb-caption { -webkit-line-clamp: unset; display: block; }
+.lb-more { margin-top: .3rem; font-size: .82rem; font-weight: 600; color: #FFD9C9; text-decoration: underline; }
+.lb-stage { min-height: 40vh; }
+.lb-sep { width: 1px; height: 22px; background: rgba(255, 255, 255, .2); margin: 0 .35rem; align-self: center; }
+.lb-tools .lb-danger:hover { background: rgba(240, 71, 90, .22); color: #FFB3BD; }
+
+/* Album : grappes de mois (moins de vide sur ordinateur) */
+.album-months { display: flex; flex-wrap: wrap; gap: 0 2.2rem; }
+.album-month { flex: 0 0 auto; margin: .6rem 0 1.4rem; max-width: 100%; }
+.album-month .photo-grid { grid-template-columns: repeat(var(--n, 5), 168px); }
+.album-month.many { flex-basis: 100%; }
+.album-month.many .photo-grid { grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+.photo .undated { width: 24px; height: 24px; }
+.photo .undated .ic { width: 13px; height: 13px; }
+.is-broken { background: var(--card-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 24 24' fill='none' stroke='%239C887A' stroke-width='1.6' stroke-linecap='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Cpath d='m3 3 18 18'/%3E%3C/svg%3E") center / 28px no-repeat; }
+img.img-broken { opacity: 0; }
+
+/* Filtres de l'album */
+.filter-row { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; }
+
+/* Envoi : zone de dépôt compacte une fois les photos choisies */
+.dropzone.compact { padding: .8rem 1rem; display: flex; align-items: center; justify-content: center; gap: .6rem; }
+.dropzone.compact .ic { width: 22px; height: 22px; margin: 0; }
+.dropzone.compact strong { margin: 0; }
+.dropzone.compact .hint { display: none; }
+.upload-item { position: relative; grid-template-columns: 76px 1fr; padding-right: 2.6rem; }
+.upload-item > .icon-btn { position: absolute; top: .35rem; right: .35rem; width: 32px; height: 32px; }
+
+/* Profil */
+.textarea-sm { min-height: 76px; max-height: 180px; }
+.row-actions { display: flex; gap: .4rem; align-items: center; flex-shrink: 0; }
+.setting-row > div:first-child { min-width: 0; }
+.setting-row > :last-child { flex-shrink: 0; }
+.fold { padding: 0; }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; padding: 1.1rem 1.35rem; cursor: pointer; list-style: none; }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary .card-title { margin: 0; }
+.fold-chevron { transition: transform .2s; color: var(--ink-3); }
+.fold[open] .fold-chevron { transform: rotate(90deg); }
+.fold-body { padding: 0 1.35rem 1.35rem; }
+.danger-zone { border-color: color-mix(in srgb, var(--error) 30%, var(--line)); }
+.danger-zone .card-title { color: var(--error); font-size: 1rem; }
+#avatarRemove { margin-top: .3rem; font-size: .82rem; }
+.danger-text { color: var(--error); }
+.danger-text:hover { color: var(--error); background: color-mix(in srgb, var(--error) 10%, transparent); }
+
+/* Bouton d'action flottant : mobile uniquement */
+.fab { display: none; }
+
+@media (max-width: 900px) {
+    .two-col, .dash-grid { grid-template-columns: minmax(0, 1fr); }
+
+    /* L'action principale passe dans le bouton flottant : en-têtes plus légers */
+    #page-journal .page-head .btn-primary, #page-album .page-head .btn-primary { display: none; }
+    .fab:not(.hidden) {
+        display: grid; place-items: center;
+        position: fixed; right: 1rem; bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 1rem); z-index: 45;
+        width: 56px; height: 56px; border-radius: 18px;
+        background: var(--accent); color: var(--accent-ink);
+        box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--accent) 80%, transparent), var(--shadow-md);
+    }
+    .fab .ic { width: 26px; height: 26px; }
+    .fab:active { transform: scale(.94); }
+
+    /* Filtres : une seule ligne qui défile horizontalement */
+    .toolbar { gap: .55rem; }
+    .toolbar .search { flex: 1 1 100%; }
+    #page-journal .toolbar .search { flex: 1 1 auto; min-width: 0; }
+    #page-journal .toolbar .select { min-width: 0; width: 132px; flex-shrink: 0; }
+    .filter-row, .filters { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -1rem; padding: 0 1rem .2rem; width: calc(100% + 2rem); }
+    .filter-row::-webkit-scrollbar, .filters::-webkit-scrollbar { display: none; }
+    .filter-row > *, .filters > * { flex-shrink: 0; }
+    .filters { margin-bottom: 1rem; }
+
+    .album-months { display: block; }
+    .album-month .photo-grid, .album-month.many .photo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    /* Carte d'installation lisible */
+    .install-card { flex-wrap: wrap; }
+    .install-card .stat-ic { display: none; }
+    .install-text { flex: 1 1 calc(100% - 50px); }
+    .install-actions { flex: 1 1 100%; justify-content: space-between; }
+    .install-actions .btn { flex: 1; }
+
+    /* Visionneuse mobile */
+    .lb-info { max-height: 28vh; padding: .7rem 1rem 1rem; }
+    .lb-caption { font-size: 1rem; }
+    .lb-tools .icon-btn { width: 38px; height: 38px; }
+    .lb-sep { margin: 0 .1rem; }
+
+    .hide-sm { display: none; }
+    #activityView .modal-foot { flex-wrap: wrap; }
+    #activityView .modal-foot .btn-primary, #activityView .modal-foot .btn-secondary { flex: 1; }
+    .av-delete { order: 3; width: 100%; }
+    #activityView .modal-foot > span { display: none; }
+}
+@media (max-width: 900px) { .month-head { top: calc(3.6rem + env(safe-area-inset-top)); z-index: 3; } }
+.activity, .activity-body { min-width: 0; }
+.activity-meta .meta-place > span { min-width: 0; }
+@media (max-width: 900px) { .activity-list { grid-template-columns: minmax(0, 1fr); } }
+/* Titres de dates : jusqu'à 2 lignes plutôt qu'une coupure à quelques caractères */
+.event-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.event-date { overflow-wrap: anywhere; }
+@media (max-width: 900px) { .event { gap: .65rem; padding: .7rem; } .event-ic { width: 38px; height: 38px; } .event-count .n { font-size: 1.15rem; } }
+@media (max-width: 900px) {
+    #page-journal .toolbar { flex-wrap: nowrap; }
+    #page-journal .toolbar .search { min-width: 0; flex: 1 1 0; }
+    #page-journal .toolbar .select { width: 112px; padding-left: .8rem; font-size: .88rem; }
+    .av-head h2 { font-size: 1.2rem; }
+}

@@ -71,7 +71,7 @@ function renderHome() {
     // Derniers souvenirs
     const recent = (state.activities || []).slice(0, 3);
     $('#recentActivities').innerHTML = recent.length
-        ? `<div class="activity-list" style="grid-template-columns:1fr">${recent.map(activityCard).join('')}</div>`
+        ? `<div class="activity-list" style="grid-template-columns:1fr">${recent.map(a => activityCard(a, { menu: false })).join('')}</div>`
         : emptyBlock('📖', 'Aucun souvenir pour l\'instant', 'Racontez votre premier moment à deux.', '<button class="btn btn-primary btn-sm" data-action="new-activity">Ajouter un souvenir</button>', true);
 
     // Dernières photos
@@ -98,7 +98,7 @@ function renderHome() {
     // Envies
     const open = (state.wishes || []).filter(w => !w.done);
     $('#homeWishes').innerHTML = open.length
-        ? open.slice(0, 4).map(w => `<div class="home-wish"><span>${CAT[w.category]?.emoji || '✨'}</span><span style="flex:1">${esc(w.title)}</span></div>`).join('')
+        ? open.slice(0, 4).map(w => `<a class="home-wish" href="#envies" data-nav="envies"><span>${CAT[w.category]?.emoji || '✨'}</span><span class="home-wish-title" title="${esc(w.title)}">${esc(w.title)}</span></a>`).join('')
             + (open.length > 4 ? `<a href="#envies" data-nav="envies" class="link-btn" style="margin-top:.6rem">+ ${open.length - 4} autre${open.length - 4 > 1 ? 's' : ''}</a>` : '')
         : emptyBlock('✨', 'Aucune envie', 'Notez ce que vous rêvez de faire ensemble.', '<a href="#envies" data-nav="envies" class="btn btn-secondary btn-sm">Ajouter une envie</a>', true);
     renderInstallCard();

@@ -83,18 +83,18 @@ function renderAlbum() {
     $('#albumList').innerHTML = [...byYear].map(([y, months]) => `
         <section class="album-year">
             <h2>${y}</h2>
-            ${[...months].map(([m, photos]) => `
-                <div class="album-month">
+            <div class="album-months">${[...months].map(([m, photos]) => `
+                <div class="album-month ${photos.length > 5 ? 'many' : ''}" style="--n:${Math.min(photos.length, 5)}">
                     <h3>${fmtDate(`${m}-01`, { month: 'long' })} <span class="count">· ${photos.length}</span></h3>
                     <div class="photo-grid">${photos.map(photoTile).join('')}</div>
-                </div>`).join('')}
+                </div>`).join('')}</div>
         </section>`).join('');
 }
 
 function photoTile(p) {
     return `<button class="photo" data-action="open-photo" data-id="${p.id}" data-scope="album" aria-label="${esc(p.caption || 'Photo du ' + fmtDate(photoDate(p)))}">
         <img src="${thumbUrl(p)}" alt="" loading="lazy" decoding="async">
-        ${p.taken_at ? '' : '<span class="undated" title="Sans date : classée à sa date d\'ajout">?</span>'}
+        ${p.taken_at ? '' : `<span class="undated" title="Sans date : classée à sa date d'ajout">${icon('calendar')}</span>`}
         ${p.is_favorite ? `<span class="fav">${icon('heart')}</span>` : ''}
         <span class="overlay">${p.caption ? `<span class="cap">${esc(p.caption)}</span>` : ''}<span>${fmtDate(photoDate(p), { day: 'numeric', month: 'long', year: 'numeric' })}</span></span>
     </button>`;
@@ -128,6 +128,9 @@ function showLightboxPhoto() {
     $('#lbImg').src = `/uploads/${p.filename}`;
     $('#lbImg').alt = p.caption || '';
     $('#lbCaption').textContent = p.caption || '';
+    $('.lb-info').classList.remove('expanded');
+    $('#lbMore').classList.toggle('hidden', (p.caption || '').length < 140);
+    $('#lbMore').textContent = 'Lire la suite';
     $('#lbDate').textContent = p.taken_at
         ? fmtDate(dateOnly(p.taken_at), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : `Ajoutée le ${fmtDate(photoDate(p))}${p.author_name ? ` par ${p.author_name}` : ''}`;
@@ -193,6 +196,10 @@ function bindLightbox() {
         openModal('photoEditModal');
     });
     $('#lbFav').addEventListener('click', toggleFavorite);
+    $('#lbMore').addEventListener('click', () => {
+        const open = $('.lb-info').classList.toggle('expanded');
+        $('#lbMore').textContent = open ? 'Réduire' : 'Lire la suite';
+    });
     $('#lbActivity').addEventListener('click', (e) => {
         e.preventDefault();
         const id = Number($('#lbActivity').dataset.activity);
@@ -372,6 +379,8 @@ async function addUploadFiles(fileList) {
 function renderUploads() {
     const ups = state.uploads;
     $('#uploadBulk').classList.toggle('hidden', ups.length < 2);
+    $('#dropzone').classList.toggle('compact', ups.length > 0);
+    $('#dropzone strong').textContent = ups.length ? 'Ajouter d\'autres photos' : 'Choisir des photos';
     $('#uploadSend').disabled = ups.length === 0 || state.uploading;
     $('#uploadSend').textContent = ups.length ? `Envoyer ${ups.length > 1 ? `les ${ups.length} photos` : 'la photo'}` : 'Envoyer';
     $('#uploadList').innerHTML = ups.map((u, i) => `

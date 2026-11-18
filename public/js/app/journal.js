@@ -24,7 +24,7 @@ function renderJournal() {
     // Années disponibles
     const years = [...new Set(all.map(a => dateOnly(a.date).slice(0, 4)))].sort().reverse();
     const sel = $('#journalYear');
-    sel.innerHTML = '<option value="">Toutes les années</option>' + years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('');
+    sel.innerHTML = '<option value="">Année</option>' + years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('');
 
     // Catégories utilisées
     const used = new Set(all.map(a => a.category).filter(Boolean));
@@ -65,29 +65,32 @@ function renderJournal() {
         </section>`).join('');
 }
 
-function activityCard(a) {
+/** Carte d'un souvenir. Sur l'accueil (menu: false) : lecture seule, sans actions de suppression. */
+function activityCard(a, { menu = true } = {}) {
     const d = parseDate(dateOnly(a.date));
     const c = CAT[a.category];
     const mood = a.mood ? '❤️'.repeat(a.mood) : '';
     const meta = [
         a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
-        a.lieu ? `<span>${icon('pin', 'ic-sm')}${esc(a.lieu)}</span>` : ''
+        a.lieu ? `<span class="meta-place" title="${esc(a.lieu)}">${icon('pin', 'ic-sm')}<span>${esc(a.lieu)}</span></span>` : ''
     ].join('');
-    return `<article class="activity" id="activity-${a.id}">
+    const long = (a.ressenti || '').length > 160 || (a.activite || '').length > 70;
+    return `<article class="activity" id="activity-${a.id}" data-action="open-activity" data-id="${a.id}" tabindex="0" aria-label="${esc(a.activite)}">
         <div class="activity-day"><span class="d">${d.getDate()}</span><span class="m">${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></div>
         <div class="activity-body">
             <div class="activity-top">
-                <h3 class="activity-title">${esc(a.activite)}</h3>
-                <div class="menu-wrap">
+                <h3 class="activity-title" title="${esc(a.activite)}">${esc(a.activite)}</h3>
+                ${menu ? `<div class="menu-wrap">
                     <button class="icon-btn" data-action="toggle-menu" aria-label="Options" style="width:32px;height:32px;margin:-4px -6px 0 0">${icon('more', 'ic-sm')}</button>
                     <div class="menu">
                         <button data-action="edit-activity" data-id="${a.id}">${icon('edit', 'ic-sm')}Modifier</button>
-                        <button class="danger" data-action="delete-activity" data-id="${a.id}">${icon('trash', 'ic-sm')}Supprimer</button>
+                        <button class="danger" data-action="delete-activity" data-id="${a.id}">${icon('trash', 'ic-sm')}Mettre à la corbeille</button>
                     </div>
-                </div>
+                </div>` : ''}
             </div>
             ${meta ? `<div class="activity-meta">${meta}</div>` : ''}
-            ${a.ressenti ? `<p class="activity-text" data-action="expand">${esc(a.ressenti)}</p>` : ''}
+            ${a.ressenti ? `<p class="activity-text">${esc(a.ressenti)}</p>` : ''}
+            ${long ? '<span class="read-more">Lire la suite</span>' : ''}
             ${a.photos?.length ? `<div class="activity-photos">${a.photos.slice(0, 6).map((ph, i) => `
                 <button data-action="open-photo" data-id="${ph.id}" data-scope="activity" data-activity="${a.id}" aria-label="Photo">
                     <img src="${thumbUrl(ph)}" alt="" loading="lazy">${i === 5 && a.photos.length > 6 ? `<span class="more">+${a.photos.length - 5}</span>` : ''}
@@ -99,6 +102,44 @@ function activityCard(a) {
         </div>
     </article>`;
 }
+
+// ---------- Vue détaillée (lecture) ----------
+function openActivityView(id) {
+    const a = state.activities?.find(x => x.id === id);
+    if (!a) return;
+    const c = CAT[a.category];
+    $('#avDate').textContent = fmtDate(dateOnly(a.date), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    $('#avTitle').textContent = a.activite;
+    $('#avMeta').innerHTML = [
+        a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
+        a.lieu ? `<span>${icon('pin', 'ic-sm')}${esc(a.lieu)}</span>` : '',
+        c ? `<span class="tag">${c.emoji} ${c.label}</span>` : '',
+        a.mood ? `<span class="mood">${'❤️'.repeat(a.mood)}</span>` : ''
+    ].join('');
+    $('#avText').textContent = a.ressenti || '';
+    $('#avText').classList.toggle('hidden', !a.ressenti);
+    $('#avPhotos').innerHTML = (a.photos || []).map(ph => `
+        <button data-action="open-photo" data-id="${ph.id}" data-scope="activity" data-activity="${a.id}" aria-label="Photo"><img src="${thumbUrl(ph)}" alt="" loading="lazy"></button>`).join('');
+    $('#avBy').textContent = a.author_name ? `Ajouté par ${a.author_name}` : '';
+    $('#activityView').dataset.id = a.id;
+    openModal('activityView');
+}
+
+$('#avEdit')?.addEventListener('click', () => {
+    const id = Number($('#activityView').dataset.id);
+    closeModal('activityView');
+    openActivityModal(id);
+});
+$('#avAddPhotos')?.addEventListener('click', () => {
+    const id = Number($('#activityView').dataset.id);
+    closeModal('activityView');
+    openUploadModal({ activityId: id });
+});
+$('#avDelete')?.addEventListener('click', () => {
+    const id = Number($('#activityView').dataset.id);
+    closeModal('activityView');
+    deleteActivity(id);
+});
 
 function renderMoodPicker(value) {
     $('#acMood').innerHTML = [1, 2, 3, 4, 5].map(n =>

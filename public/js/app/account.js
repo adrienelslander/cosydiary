@@ -87,7 +87,11 @@ function bindAvatar() {
         } catch (err) { toast(err.message, 'error'); }
     };
     $('#avatarInput').addEventListener('change', onPick);
-    $('#avatarInput2').addEventListener('change', onPick);
+    $('#avatarInput2')?.addEventListener('change', onPick);
+    const bio = $('#pfBio');
+    const count = () => { $('#pfBioCount').textContent = bio.value.length > 1500 ? `${bio.value.length} / 2000` : ''; };
+    bio.addEventListener('input', count);
+    count();
     $('#avatarRemove').addEventListener('click', async () => {
         try {
             saveSession(await api('/api/auth/avatar', { method: 'DELETE' }));
@@ -169,7 +173,7 @@ async function loadTrash() {
                 </div>
                 <div style="display:flex;gap:.3rem;flex-shrink:0">
                     <button class="btn btn-secondary btn-sm" data-action="restore" data-type="${i.type}" data-id="${i.id}">Restaurer</button>
-                    <button class="icon-btn" data-action="destroy" data-type="${i.type}" data-id="${i.id}" aria-label="Supprimer définitivement">${icon('x', 'ic-sm')}</button>
+                    <button class="btn btn-ghost btn-sm danger-text" data-action="destroy" data-type="${i.type}" data-id="${i.id}" title="Supprimer définitivement" aria-label="Supprimer définitivement">${icon('trash', 'ic-sm')}<span class="hide-sm">Supprimer</span></button>
                 </div>
             </div>`;
         }).join('')}</div></div>`;
@@ -186,7 +190,7 @@ async function restoreItem(type, id) {
 }
 
 async function destroyItem(type, id) {
-    const ok = await confirmDialog({ title: 'Supprimer définitivement ?', text: 'Cette fois, c\'est irréversible.', ok: 'Supprimer' });
+    const ok = await confirmDialog({ title: 'Supprimer définitivement ?', text: 'Cet élément sera effacé pour vous deux. Cette fois, c\'est irréversible.', ok: 'Supprimer définitivement' });
     if (!ok) return;
     try {
         await api(`/api/trash/${type}/${id}`, { method: 'DELETE' });

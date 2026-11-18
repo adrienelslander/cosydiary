@@ -111,8 +111,8 @@
                         <h1 class="hero-title" id="heroTitle">Votre journal à deux</h1>
                         <p class="hero-text" id="heroText">Chaque petit moment compte.</p>
                         <div class="hero-actions">
-                            <button class="btn btn-light" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Un souvenir</button>
-                            <button class="btn btn-outline-light btn-secondary" style="background:transparent" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Des photos</button>
+                            <button class="btn btn-light" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
+                            <button class="btn btn-outline-light btn-secondary" style="background:transparent" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
                         </div>
                     </div>
                     <div class="hero-counter" id="heroCounter">
@@ -198,7 +198,7 @@
                         <svg class="ic"><use href="#i-search"/></svg>
                         <input type="search" class="input" id="journalSearch" placeholder="Rechercher un souvenir, un lieu…">
                     </label>
-                    <select class="select" id="journalYear" aria-label="Filtrer par année"><option value="">Toutes les années</option></select>
+                    <select class="select" id="journalYear" aria-label="Filtrer par année"><option value="">Année</option></select>
                 </div>
                 <div class="chips filters" id="journalCats"></div>
                 <div id="journalList"></div>
@@ -220,12 +220,14 @@
                         <svg class="ic"><use href="#i-search"/></svg>
                         <input type="search" class="input" id="albumSearch" placeholder="Rechercher une légende…">
                     </label>
+                    <div class="filter-row">
                     <button class="chip" id="albumFav" aria-pressed="false"><svg class="ic ic-sm"><use href="#i-heart"/></svg>Favorites</button>
                     <button class="chip hidden" id="albumUndated" aria-pressed="false"><svg class="ic ic-sm"><use href="#i-calendar"/></svg>À dater</button>
                     <select class="select" id="albumYear" aria-label="Filtrer par année"><option value="">Toutes les années</option></select>
                     <div class="segmented" role="group" aria-label="Ordre">
                         <button data-album-order="desc" class="active">Plus récentes</button>
                         <button data-album-order="asc">Plus anciennes</button>
+                    </div>
                     </div>
                 </div>
                 <div id="albumList"></div>
@@ -359,7 +361,7 @@
                 <div class="profile-head">
                     <div class="avatar-edit">
                         <span class="avatar avatar-xl" data-my-initial>?</span>
-                        <label class="avatar-edit-btn" title="Changer ma photo">
+                        <label class="avatar-edit-btn" title="Changer ma photo de profil">
                             <input type="file" accept="image/*" class="sr-only" id="avatarInput">
                             <svg class="ic ic-sm"><use href="#i-camera"/></svg>
                         </label>
@@ -368,6 +370,7 @@
                         <span class="eyebrow">Mon profil</span>
                         <h2 data-my-name>…</h2>
                         <div class="muted" id="profileSince"></div>
+                        <button class="link-btn hidden" id="avatarRemove" type="button">Retirer ma photo</button>
                     </div>
                 </div>
                 <div class="two-col">
@@ -380,7 +383,7 @@
                             </div>
                             <div class="field"><label class="label" for="pfEmail">Email</label><input type="email" class="input" id="pfEmail" required autocomplete="email"></div>
                             <div class="field hidden" id="pfEmailPwField"><label class="label" for="pfEmailPw">Mot de passe actuel <span class="opt">(requis pour changer d'email)</span></label><input type="password" class="input" id="pfEmailPw" autocomplete="current-password"></div>
-                            <div class="field"><label class="label" for="pfBio">Quelques mots <span class="opt">(facultatif)</span></label><textarea class="textarea" id="pfBio" maxlength="2000" placeholder="Ce qui vous rend heureux·se…"></textarea></div>
+                            <div class="field"><label class="label" for="pfBio">Quelques mots <span class="opt">(facultatif)</span></label><textarea class="textarea textarea-sm" id="pfBio" maxlength="2000" rows="3" placeholder="Ce qui vous rend heureux·se…"></textarea><span class="hint" id="pfBioCount"></span></div>
                             <h2 class="card-title" style="margin-top:.6rem">Notre couple</h2>
                             <div class="field-row">
                                 <div class="field"><label class="label" for="pfCoupleDate">Ensemble depuis le</label><input type="date" class="input" id="pfCoupleDate"></div>
@@ -389,6 +392,20 @@
                             <p class="form-error" id="profileError"></p>
                             <button class="btn btn-primary" type="submit">Enregistrer</button>
                         </form>
+                        <details class="card fold" id="passwordFold">
+                            <summary><span class="card-title"><svg class="ic"><use href="#i-lock"/></svg>Changer le mot de passe</span><svg class="ic ic-sm fold-chevron"><use href="#i-right"/></svg></summary>
+                            <form id="passwordForm" class="fold-body">
+                                <input type="text" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" id="pwUser">
+                                <div class="field"><label class="label" for="pwCurrent">Mot de passe actuel</label><input type="password" class="input" id="pwCurrent" required autocomplete="current-password"></div>
+                                <div class="field-row">
+                                    <div class="field"><label class="label" for="pwNew">Nouveau</label><input type="password" class="input" id="pwNew" required minlength="8" autocomplete="new-password"></div>
+                                    <div class="field"><label class="label" for="pwConfirm">Confirmation</label><input type="password" class="input" id="pwConfirm" required minlength="8" autocomplete="new-password"></div>
+                                </div>
+                                <p class="hint" style="margin:-.3rem 0 .8rem">Vos autres appareils seront déconnectés.</p>
+                                <p class="form-error" id="pwError"></p>
+                                <button class="btn btn-primary" type="submit">Changer le mot de passe</button>
+                            </form>
+                        </details>
                     </div>
                     <div class="stack">
                         <div class="card">
@@ -399,28 +416,11 @@
                             </div>
                             <div class="setting-row">
                                 <div><div class="t">Notifications</div><div class="d" id="pushHint">Messages, nouvelles photos, rappels des dates</div></div>
-                                <div style="display:flex;gap:.4rem;align-items:center">
+                                <div class="row-actions">
                                     <button class="btn btn-ghost btn-sm hidden" id="pushTest">Tester</button>
                                     <label class="switch"><input type="checkbox" id="pushToggle"><span></span><span class="sr-only">Activer les notifications</span></label>
                                 </div>
                             </div>
-                            <div class="setting-row">
-                                <div><div class="t">Photo de profil</div><div class="d">Visible par votre moitié</div></div>
-                                <div style="display:flex;gap:.4rem">
-                                    <label class="btn btn-secondary btn-sm"><input type="file" accept="image/*" class="sr-only" id="avatarInput2">Changer</label>
-                                    <button class="btn btn-ghost btn-sm hidden" id="avatarRemove">Retirer</button>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="card hidden" id="backupCard">
-                            <h2 class="card-title">💾 Sauvegardes</h2>
-                            <div class="setting-row">
-                                <div><div class="t" id="backupState">—</div><div class="d" id="backupHint">Sauvegarde automatique chaque nuit (base + photos)</div></div>
-                                <button class="btn btn-secondary btn-sm hidden" id="backupNow">Sauvegarder maintenant</button>
-                            </div>
-                        </div>
-                        <div class="card">
-                            <h2 class="card-title">Apparence</h2>
                             <div class="setting-row">
                                 <div><div class="t">Thème</div><div class="d">Clair, sombre ou selon l'appareil</div></div>
                                 <div class="segmented" role="group" aria-label="Thème">
@@ -430,43 +430,43 @@
                                 </div>
                             </div>
                         </div>
-                        <form class="card" id="passwordForm">
-                            <h2 class="card-title"><svg class="ic"><use href="#i-lock"/></svg>Mot de passe</h2>
-                            <input type="text" autocomplete="username" class="hidden" aria-hidden="true" tabindex="-1" id="pwUser">
-                            <div class="field"><label class="label" for="pwCurrent">Actuel</label><input type="password" class="input" id="pwCurrent" required autocomplete="current-password"></div>
-                            <div class="field-row">
-                                <div class="field"><label class="label" for="pwNew">Nouveau</label><input type="password" class="input" id="pwNew" required minlength="8" autocomplete="new-password"></div>
-                                <div class="field"><label class="label" for="pwConfirm">Confirmation</label><input type="password" class="input" id="pwConfirm" required minlength="8" autocomplete="new-password"></div>
-                            </div>
-                            <p class="form-error" id="pwError"></p>
-                            <button class="btn btn-secondary" type="submit">Changer le mot de passe</button>
-                        </form>
                         <div class="card">
-                            <h2 class="card-title">Compte</h2>
+                            <h2 class="card-title">Nos données</h2>
+                            <div class="setting-row hidden" id="backupCard">
+                                <div><div class="t" id="backupState">—</div><div class="d" id="backupHint">Sauvegarde automatique chaque nuit (base + photos)</div></div>
+                                <button class="btn btn-secondary btn-sm hidden" id="backupNow">Sauvegarder</button>
+                            </div>
                             <div class="setting-row">
                                 <div><div class="t">Corbeille</div><div class="d">Les éléments supprimés y restent 30 jours</div></div>
                                 <a class="btn btn-secondary btn-sm" href="#trash" data-nav="trash"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Ouvrir</a>
                             </div>
                             <div class="setting-row">
-                                <div><div class="t">Télécharger nos données</div><div class="d">Archive .zip : souvenirs, messages, dates, envies et toutes les photos</div></div>
+                                <div><div class="t">Télécharger nos données</div><div class="d">Souvenirs, messages, dates, envies et photos (.zip)</div></div>
                                 <a class="btn btn-secondary btn-sm" href="/api/export" id="exportBtn" download><svg class="ic ic-sm"><use href="#i-download"/></svg>Exporter</a>
                             </div>
-                            <div class="setting-row hidden" id="unlinkRow">
-                                <div><div class="t">Délier nos comptes</div><div class="d">Vos souvenirs communs sont conservés</div></div>
-                                <button class="btn btn-danger btn-sm" data-action="unlink">Délier</button>
-                            </div>
+                        </div>
+                        <div class="card">
+                            <h2 class="card-title">Sessions</h2>
                             <div class="setting-row">
-                                <div><div class="t">Se déconnecter</div><div class="d">Sur cet appareil</div></div>
+                                <div><div class="t">Se déconnecter</div><div class="d">Sur cet appareil uniquement</div></div>
                                 <button class="btn btn-secondary btn-sm" data-action="logout"><svg class="ic ic-sm"><use href="#i-logout"/></svg>Déconnexion</button>
                             </div>
                             <div class="setting-row">
-                                <div><div class="t">Déconnecter tous les appareils</div><div class="d">En cas de téléphone perdu ou d'appareil partagé</div></div>
-                                <button class="btn btn-danger btn-sm" data-action="logout-all">Tout déconnecter</button>
+                                <div><div class="t">Tous les appareils</div><div class="d">Téléphone perdu, appareil partagé…</div></div>
+                                <button class="btn btn-secondary btn-sm" data-action="logout-all">Tout déconnecter</button>
+                            </div>
+                        </div>
+                        <div class="card danger-zone hidden" id="unlinkRow">
+                            <h2 class="card-title">Zone sensible</h2>
+                            <div class="setting-row">
+                                <div><div class="t">Délier nos comptes</div><div class="d">Vous ne partagerez plus votre journal. Chacun peut garder une copie des souvenirs.</div></div>
+                                <button class="btn btn-danger btn-sm" data-action="unlink">Délier</button>
                             </div>
                         </div>
                     </div>
                 </div>
             </section>
+
             <!-- ============ CORBEILLE ============ -->
             <section class="page hidden" id="page-trash" data-page="trash">
                 <div class="page-head">
@@ -480,6 +480,9 @@
                 <div id="trashList"></div>
             </section>
         </main>
+
+        <!-- Action principale de la page (mobile) -->
+        <button class="fab hidden" id="fab" type="button" aria-label="Ajouter"><svg class="ic"><use href="#i-plus"/></svg></button>
 
         <!-- Barre d'onglets (mobile) -->
         <nav class="tabbar" aria-label="Navigation">
@@ -520,6 +523,31 @@
                 <button type="submit" class="btn btn-primary" id="acSave">Enregistrer</button>
             </div>
         </form>
+    </div>
+
+    <!-- ============ DÉTAIL D'UN SOUVENIR ============ -->
+    <div class="modal-backdrop" id="activityView">
+        <div class="modal modal-lg">
+            <div class="modal-head">
+                <div class="av-head">
+                    <span class="eyebrow" id="avDate"></span>
+                    <h2 id="avTitle"></h2>
+                </div>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body">
+                <div class="activity-meta" id="avMeta"></div>
+                <div class="av-text" id="avText"></div>
+                <div class="av-photos" id="avPhotos"></div>
+                <p class="by" id="avBy"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost btn-sm av-delete" id="avDelete"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Mettre à la corbeille</button>
+                <span style="flex:1"></span>
+                <button type="button" class="btn btn-secondary" id="avAddPhotos"><svg class="ic ic-sm"><use href="#i-image"/></svg>Photos</button>
+                <button type="button" class="btn btn-primary" id="avEdit"><svg class="ic ic-sm"><use href="#i-edit"/></svg>Modifier</button>
+            </div>
+        </div>
     </div>
 
     <!-- ============ MODALE ENVOI PHOTOS ============ -->
@@ -712,12 +740,13 @@
         <div class="lb-top">
             <span class="lb-count" id="lbCount"></span>
             <div class="lb-tools">
-                <button class="icon-btn" id="lbFav" aria-label="Favorite" aria-pressed="false"><svg class="ic"><use href="#i-heart"/></svg></button>
-                <button class="icon-btn hidden" id="lbShare" aria-label="Partager"><svg class="ic"><use href="#i-share"/></svg></button>
-                <button class="icon-btn" id="lbEdit" aria-label="Modifier"><svg class="ic"><use href="#i-edit"/></svg></button>
-                <a class="icon-btn" id="lbDownload" aria-label="Télécharger" download><svg class="ic"><use href="#i-download"/></svg></a>
-                <button class="icon-btn" id="lbDelete" aria-label="Supprimer"><svg class="ic"><use href="#i-trash"/></svg></button>
-                <button class="icon-btn" id="lbClose" aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+                <button class="icon-btn" id="lbFav" aria-label="Favorite" aria-pressed="false" title="Favorite (F)"><svg class="ic"><use href="#i-heart"/></svg></button>
+                <button class="icon-btn hidden" id="lbShare" aria-label="Partager" title="Partager"><svg class="ic"><use href="#i-share"/></svg></button>
+                <a class="icon-btn" id="lbDownload" aria-label="Télécharger" title="Télécharger" download><svg class="ic"><use href="#i-download"/></svg></a>
+                <button class="icon-btn" id="lbEdit" aria-label="Modifier" title="Modifier la légende, la date…"><svg class="ic"><use href="#i-edit"/></svg></button>
+                <span class="lb-sep" aria-hidden="true"></span>
+                <button class="icon-btn lb-danger" id="lbDelete" aria-label="Mettre à la corbeille" title="Mettre à la corbeille"><svg class="ic"><use href="#i-trash"/></svg></button>
+                <button class="icon-btn" id="lbClose" aria-label="Fermer" title="Fermer (Échap)"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
         </div>
         <div class="lb-stage" id="lbStage">
@@ -727,6 +756,7 @@
         </div>
         <div class="lb-info">
             <div class="lb-caption" id="lbCaption"></div>
+            <button class="lb-more hidden" id="lbMore" type="button">Lire la suite</button>
             <div class="lb-date" id="lbDate"></div>
             <a href="#journal" class="lb-activity hidden" id="lbActivity"></a>
             <form class="lb-quickdate hidden" id="lbQuickDate">

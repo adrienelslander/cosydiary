@@ -304,6 +304,22 @@ document.addEventListener('keydown', (e) => {
 // ==========================================================
 document.addEventListener('DOMContentLoaded', init);
 
+// Cartes cliquables accessibles au clavier (Entrée / Espace)
+document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.matches?.('article[data-action]')) {
+        e.preventDefault();
+        e.target.click();
+    }
+});
+
+// Photo introuvable : un emplacement neutre plutôt qu'une icône cassée
+document.addEventListener('error', (e) => {
+    if (e.target.tagName === 'IMG' && !e.target.classList.contains('img-broken')) {
+        e.target.classList.add('img-broken');
+        e.target.closest('.photo, .photo-strip button, .activity-photos button, .memory, .av-photos button')?.classList.add('is-broken');
+    }
+}, true);
+
 async function init() {
     try { state.user = JSON.parse(localStorage.getItem('user') || 'null'); } catch (e) { state.user = null; }
     // Ancien jeton conservé dans le navigateur (versions précédentes) : échangé une fois
@@ -390,6 +406,15 @@ function showPage(page) {
         a.dataset.nav === page || (page === 'envies' && a.classList.contains('tab') && a.dataset.nav === 'nous')));
     window.scrollTo({ top: 0 });
 
+    // Bouton d'action principal (mobile)
+    const fab = { journal: ['new-activity', 'Nouveau souvenir'], album: ['upload-photos', 'Ajouter des photos'], envies: ['focus-wish', 'Nouvelle envie'] }[page];
+    $('#fab').classList.toggle('hidden', !fab);
+    if (fab) {
+        $('#fab').dataset.action = fab[0];
+        $('#fab').setAttribute('aria-label', fab[1]);
+        $('#fab').title = fab[1];
+    }
+
     const titles = { home: 'Accueil', journal: 'Journal', album: 'Album photo', envies: 'Nos envies', chat: 'Messages', nous: 'Nous deux', profile: 'Mon profil', trash: 'Corbeille' };
     document.title = `${titles[page]} · Cosy Diary`;
 
@@ -426,7 +451,10 @@ function bindGlobalEvents() {
                 $$('.menu.open').forEach(m => m.classList.remove('open'));
                 if (!wasOpen) menu.classList.add('open');
             },
-            'expand': () => action.classList.toggle('open'),
+            'open-activity': () => openActivityView(Number(id)),
+            'expand-msg': () => { action.parentElement.querySelector('.bubble')?.classList.remove('clamp'); action.remove(); },
+            'more-dates': () => { state.datesExpanded = !state.datesExpanded; renderDates(); },
+            'focus-wish': () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#wishTitle').focus(), 250); },
             'upload-photos': () => openUploadModal(),
             'open-photo': () => openLightboxById(Number(id), action.dataset.scope, Number(action.dataset.activity)),
             'copy-code': copyCode,

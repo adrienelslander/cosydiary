@@ -192,7 +192,7 @@ function renderMessages(stickToBottom = false) {
         const seen = mine && m === lastMineRead && m.is_read ? ' · Vu' : '';
         const del = mine && !m.pending ? `<button class="msg-del" data-action="delete-message" data-id="${m.id}" aria-label="Supprimer le message">${icon('trash', 'ic-sm')}</button>` : '';
         html += `<div class="msg ${mine ? 'me' : 'them'} ${grouped && !seen ? 'grouped' : ''} ${m.pending ? 'pending' : ''}" data-msg="${m.id}">
-            ${del}<div class="bubble">${linkify(esc(m.content))}</div><span class="time">${m.pending ? 'Envoi…' : time + seen}</span></div>`;
+            ${del}<div class="bubble ${m.content.length > 600 ? 'clamp' : ''}">${linkify(esc(m.content))}</div>${m.content.length > 600 ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}<span class="time">${m.pending ? 'Envoi…' : time + seen}</span></div>`;
     });
 
     if ($('#chatBody .typing')) html += '<div class="typing"><span></span><span></span><span></span></div>';

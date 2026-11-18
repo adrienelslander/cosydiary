@@ -116,6 +116,14 @@ async function toggleWish(id) {
         openModal('wishDoneModal');
         return;
     }
+    if (w.activity_id) {
+        const ok = await confirmDialog({
+            title: 'Remettre cette envie « à vivre » ?',
+            text: 'Le souvenir déjà ajouté au journal sera conservé.',
+            ok: 'Remettre à vivre'
+        });
+        if (!ok) return;
+    }
     try {
         await api(`/api/wishes/${id}`, { method: 'PUT', body: { done: false } });
         await ensureWishes(true);

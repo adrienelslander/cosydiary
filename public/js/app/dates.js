@@ -53,13 +53,17 @@ function eventRow(e, withActions = false) {
     const sub = e.recurring === false || e.past
         ? fmtDate(e.date)
         : `${fmtDate(e.next, { weekday: 'short', day: 'numeric', month: 'long' })}${e.age ? ` · ${e.age} ans` : ''}`;
-    const actions = withActions && !e.auto
-        ? `<div class="menu-wrap"><button class="icon-btn" data-action="toggle-menu" aria-label="Options">${icon('more')}</button>
-            <div class="menu"><button data-action="edit-date" data-id="${e.id}">${icon('edit', 'ic-sm')}Modifier</button><button class="danger" data-action="delete-date" data-id="${e.id}">${icon('trash', 'ic-sm')}Supprimer</button></div></div>`
-        : '';
+    let actions = '';
+    if (withActions && e.auto) {
+        // Date tirée du profil : on la modifie… dans le profil
+        actions = `<a class="icon-btn" href="#profile" data-nav="profile" title="Modifier dans le profil" aria-label="Modifier dans le profil">${icon('edit', 'ic-sm')}</a>`;
+    } else if (withActions) {
+        actions = `<div class="menu-wrap"><button class="icon-btn" data-action="toggle-menu" aria-label="Options">${icon('more')}</button>
+            <div class="menu"><button data-action="edit-date" data-id="${e.id}">${icon('edit', 'ic-sm')}Modifier</button><button class="danger" data-action="delete-date" data-id="${e.id}">${icon('trash', 'ic-sm')}Mettre à la corbeille</button></div></div>`;
+    }
     return `<div class="event">
         <div class="event-ic">${e.emoji}</div>
-        <div class="event-body"><div class="event-title">${esc(e.title)}</div><div class="event-date">${sub}${e.auto && withActions ? ' · <span class="muted">automatique</span>' : ''}</div></div>
+        <div class="event-body"><div class="event-title">${esc(e.title)}</div><div class="event-date">${sub}</div></div>
         ${count}${actions}
     </div>`;
 }
@@ -98,9 +102,22 @@ async function deleteDate(id) {
     } catch (err) { toast(err.message, 'error'); }
 }
 
+const DATES_SHOWN = 5;
 function renderDates() {
     const events = allEvents();
-    $('#allDates').innerHTML = events.length
-        ? events.map(e => eventRow(e, true)).join('')
-        : emptyBlock('📅', 'Aucune date', 'Anniversaires, premier rendez-vous, voyages prévus…', '', true);
+    if (!events.length) {
+        $('#allDates').innerHTML = emptyBlock('📅', 'Aucune date', 'Anniversaires, premier rendez-vous, voyages prévus…', '', true);
+        return;
+    }
+    const upcoming = events.filter(e => !e.past);
+    const past = events.filter(e => e.past);
+    const shown = state.datesExpanded ? upcoming : upcoming.slice(0, DATES_SHOWN);
+    const hidden = upcoming.length - shown.length;
+    $('#allDates').innerHTML = shown.map(e => eventRow(e, true)).join('')
+        + (upcoming.length > DATES_SHOWN
+            ? `<button class="btn btn-ghost btn-sm more-btn" data-action="more-dates">${state.datesExpanded ? 'Afficher moins' : `Voir les ${hidden} autre${hidden > 1 ? 's' : ''} date${hidden > 1 ? 's' : ''}`}</button>`
+            : '')
+        + (past.length
+            ? `<details class="fold-inline"><summary>Dates passées (${past.length})</summary><div class="event-list">${past.map(e => eventRow(e, true)).join('')}</div></details>`
+            : '');
 }
