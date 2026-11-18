@@ -12,11 +12,25 @@ Le journal intime des couples : souvenirs, album photo chronologique, messages e
   - date de prise de vue lue automatiquement dans la photo (EXIF) quand elle existe ;
   - regroupement par année et par mois, tri plus récentes / plus anciennes, filtre par année ;
   - visionneuse plein écran (flèches, clavier, glisser au doigt), modification de la légende et de la date, téléchargement, suppression ;
-  - réduction automatique des très grosses photos avant l'envoi (2560 px).
-- **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour.
+  - réduction automatique des très grosses photos avant l'envoi (2560 px) ;
+  - miniatures WebP générées par le serveur (si `sharp` est disponible), favorites, recherche par légende, partage vers les applis du téléphone ;
+  - photos rattachées à un souvenir du journal.
+- **Nos envies** : la liste des choses à vivre à deux ; une envie réalisée devient un souvenir en un clic.
+- **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour, liens cliquables, suppression de ses messages.
 - **Nous deux** : liaison des comptes par code, durée du couple, dates importantes (anniversaires automatiques + dates personnalisées).
-- **Profil** : informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto.
-- **Installable** sur l'écran d'accueil du téléphone (manifest PWA).
+- **Profil** : photo de profil, informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto, export complet des données (.zip).
+- **Synchronisation en temps réel** : ce que l'un ajoute apparaît aussitôt chez l'autre.
+- **Application installable (PWA)** : Android, iPhone (écran d'accueil) et ordinateur ; fonctionne hors ligne (dernières données et photos consultées), mises à jour en un clic, raccourcis, pastille de messages non lus.
+- **Notifications push** : messages, photos, souvenirs, envies, et rappels automatiques des dates importantes (la veille et le jour J). Clés VAPID générées automatiquement. Sur iPhone, l'app doit être installée sur l'écran d'accueil (iOS 16.4+).
+- **Ordinateur** : raccourcis clavier (`?` pour l'aide), glisser-déposer de photos partout.
+
+## 🔧 Outils
+
+- `npm run migrate` : mettre la base à jour (automatique au démarrage).
+- `node scripts/reset-password.js email@exemple.fr` : réinitialiser un mot de passe oublié.
+- `scripts/restore-backup.sh <dossier>` : restaurer une sauvegarde faite par `deploy.sh`.
+
+La version affichée et les caches (navigateur, application installée) suivent automatiquement le champ `version` de `package.json` : pensez à l'augmenter à chaque mise en production.
 
 ## 🚀 Installation
 
