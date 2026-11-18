@@ -6,11 +6,11 @@
     <meta name="description" content="Connectez-vous à votre journal de couple Cosy Diary.">
     <meta name="theme-color" content="#FAF5EE">
     <title>Connexion · Cosy Diary</title>
-    <script src="/js/theme.js?v=4.0.0"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400,100&display=swap">
-    <link rel="stylesheet" href="/css/main.css?v=4.0.0">
+    <script src="/js/theme.js?v=4.1.0"></script>
+    <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
+    <link rel="stylesheet" href="/css/main.css?v=4.1.0">
     <link rel="icon" href="/icons/favicon-64.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
@@ -46,10 +46,15 @@
                     <p class="form-error" role="alert"></p>
                     <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Se connecter</button>
                 </form>
+                <details class="forgot">
+                    <summary>Mot de passe oublié ?</summary>
+                    <p>Demandez à votre moitié de vous aider, ou à l'administrateur du site de lancer sur le serveur&nbsp;: <code>node scripts/reset-password.js votre@email.fr</code></p>
+                </details>
                 <p class="alt">Pas encore de compte ? <a href="/register.html">Créer notre journal</a></p>
             </div>
         </main>
     </div>
-    <script src="/js/auth.js?v=4.0.0"></script>
+    <script src="/js/pwa.js?v=4.1.0"></script>
+    <script src="/js/auth.js?v=4.1.0"></script>
 </body>
 </html>

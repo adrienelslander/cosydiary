@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
+const realtime = require('../lib/realtime');
 
 router.use(authenticateToken);
 
@@ -46,7 +47,20 @@ router.get('/', async (req, res) => {
 
         query += ' ORDER BY a.date DESC, a.heure DESC, a.id DESC';
         const [results] = await promisePool.query(query, params);
-        res.json(results);
+
+        // Photos rattachées à chaque souvenir
+        const [photos] = await promisePool.query(
+            `SELECT id, activity_id, filename, NULLIF(thumb_filename, '') AS thumb, caption
+             FROM photos WHERE couple_id = ? AND activity_id IS NOT NULL
+             ORDER BY COALESCE(taken_at, DATE(created_at)), id`,
+            [req.user.coupleId]
+        );
+        const byActivity = new Map();
+        for (const p of photos) {
+            if (!byActivity.has(p.activity_id)) byActivity.set(p.activity_id, []);
+            byActivity.get(p.activity_id).push({ id: p.id, filename: p.filename, thumb: p.thumb, caption: p.caption });
+        }
+        res.json(results.map(a => ({ ...a, photos: byActivity.get(a.id) || [] })));
     } catch (error) {
         console.error('Erreur lors de la récupération des activités:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -81,7 +95,10 @@ router.post('/', async (req, res) => {
             [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.user.id, req.user.coupleId]
         );
 
-        res.status(201).json({ id: result.insertId, ...a, user_id: req.user.id, couple_id: req.user.coupleId, author_name: req.user.username });
+        realtime.changed(req.user, 'activities', {
+            pushPayload: { title: `📖 ${req.user.username}`, body: `a ajouté un souvenir : ${a.activite}`, url: '/app#journal', tag: 'activities' }
+        });
+        res.status(201).json({ id: result.insertId, ...a, user_id: req.user.id, couple_id: req.user.coupleId, author_name: req.user.username, photos: [] });
     } catch (error) {
         console.error('Erreur lors de l\'ajout de l\'activité:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -113,6 +130,7 @@ router.put('/:id', async (req, res) => {
             'UPDATE activities SET activite = ?, ressenti = ?, date = ?, heure = ?, lieu = ?, mood = ?, category = ? WHERE id = ?',
             [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.params.id]
         );
+        realtime.changed(req.user, 'activities');
         res.json({ id: Number(req.params.id), ...a });
     } catch (error) {
         console.error('Erreur lors de la modification de l\'activité:', error);
@@ -123,7 +141,10 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         if (!(await findOwned(req, res))) return;
+        await promisePool.query('UPDATE photos SET activity_id = NULL WHERE activity_id = ?', [req.params.id]);
+        await promisePool.query('UPDATE wishes SET activity_id = NULL WHERE activity_id = ?', [req.params.id]);
         await promisePool.query('DELETE FROM activities WHERE id = ?', [req.params.id]);
+        realtime.changed(req.user, 'activities');
         res.status(204).send();
     } catch (error) {
         console.error('Erreur lors de la suppression de l\'activité:', error);

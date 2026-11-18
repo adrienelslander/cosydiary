@@ -17,6 +17,11 @@ const jwt = require('jsonwebtoken');
 const { promisePool } = require('./config/db');
 const { migrate } = require('./db/migrate');
 const { JWT_SECRET, loadUser } = require('./middleware/auth');
+const realtime = require('./lib/realtime');
+const push = require('./lib/push');
+const reminders = require('./lib/reminders');
+const images = require('./lib/images');
+const { notifyMessage } = require('./routes/chat');
 const pkg = require('./package.json');
 
 const app = express();
@@ -27,6 +32,7 @@ const io = new Server(server, {
     pingTimeout: 20000
 });
 app.set('io', io);
+realtime.setIo(io);
 
 const PORT = process.env.PORT || 45000;
 const isProduction = process.env.NODE_ENV === 'production';
@@ -48,8 +54,9 @@ if (isProduction) {
         contentSecurityPolicy: {
             directives: {
                 defaultSrc: ["'self'"],
-                styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
-                fontSrc: ["'self'", 'https://fonts.gstatic.com', 'data:'],
+                styleSrc: ["'self'", "'unsafe-inline'"],
+                fontSrc: ["'self'", 'data:'],
+                workerSrc: ["'self'"],
                 scriptSrc: ["'self'", "'unsafe-inline'"],
                 scriptSrcAttr: ["'unsafe-inline'"],
                 imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
@@ -87,10 +94,34 @@ app.use('/uploads', express.static(path.join(PUBLIC_DIR, 'uploads'), {
     fallthrough: false
 }));
 
+// Pages HTML et service worker : la version de package.json est injectée automatiquement
+// (?v=… des fichiers CSS/JS et VERSION du service worker) → chaque déploiement invalide
+// proprement les caches des navigateurs et de l'application installée.
+const PAGE_ALIASES = { '/app': 'index.html', '/login': 'login.html', '/register': 'register.html', '/welcome': 'welcome.html', '/couple': 'couple.html', '/profile': 'profile.html' };
+const rendered = new Map();
+function renderVersioned(file) {
+    if (isProduction && rendered.has(file)) return rendered.get(file);
+    const raw = require('fs').readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
+    const out = raw
+        .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${pkg.version}`)
+        .replace(/const VERSION = '[^']*';/, `const VERSION = '${pkg.version}';`);
+    rendered.set(file, out);
+    return out;
+}
+app.get(['/sw.js', '/app', '/login', '/register', '/welcome', '/couple', '/profile', '/:page.html'], (req, res, next) => {
+    let file = PAGE_ALIASES[req.path] || (req.path === '/sw.js' ? 'sw.js' : null);
+    if (!file && /^[\w-]+$/.test(req.params.page || '')) file = `${req.params.page}.html`;
+    if (!file || !require('fs').existsSync(path.join(PUBLIC_DIR, file))) return next();
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type(file.endsWith('.js') ? 'application/javascript' : 'html').send(renderVersioned(file));
+});
+
 app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html')) {
+        if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) {
             res.setHeader('Cache-Control', 'no-cache');
+        } else if (/\.woff2$/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (/\.(css|js)$/.test(filePath)) {
             // Les liens utilisent ?v=<version> : cache court, rafraîchi à chaque déploiement
             res.setHeader('Cache-Control', 'public, max-age=3600');
@@ -100,14 +131,7 @@ app.use(express.static(PUBLIC_DIR, {
     }
 }));
 
-const page = (file) => (req, res) => res.sendFile(path.join(PUBLIC_DIR, file));
 app.get('/', (req, res) => res.redirect('/welcome.html'));
-app.get('/login', page('login.html'));
-app.get('/register', page('register.html'));
-app.get('/welcome', page('welcome.html'));
-app.get('/couple', page('couple.html'));
-app.get('/profile', page('profile.html'));
-app.get('/app', page('index.html'));
 
 // ===========================================
 // API
@@ -128,8 +152,17 @@ app.use('/api/chat', require('./routes/chat'));
 app.use('/api/photos', require('./routes/photos'));
 app.use('/api/dates', require('./routes/dates'));
 app.use('/api/stats', require('./routes/stats'));
+app.use('/api/wishes', require('./routes/wishes'));
+app.use('/api/push', require('./routes/push'));
+app.use('/api/export', require('./routes/export'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable.' }));
+
+// Page 404 pour le reste
+app.use((req, res, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/socket.io')) return next();
+    res.status(404).type('html').send(renderVersioned('404.html'));
+});
 
 // Gestionnaire d'erreurs global
 app.use((err, req, res, next) => {
@@ -148,8 +181,7 @@ app.use((err, req, res, next) => {
 // Un "room" par utilisateur : fonctionne avec plusieurs appareils / onglets à la fois
 // ===========================================
 
-const room = (userId) => `user:${userId}`;
-const isOnline = (userId) => (io.sockets.adapter.rooms.get(room(userId))?.size || 0) > 0;
+const { room, isOnline } = realtime;
 
 async function refreshSocketUser(socket) {
     const user = await loadUser(socket.userId);
@@ -169,6 +201,7 @@ io.on('connection', (socket) => {
             if (!user) throw new Error('Utilisateur introuvable');
 
             const wasOnline = isOnline(user.id);
+            socket.visible = true;
             socket.join(room(user.id));
 
             const partnerOnline = user.partnerId ? isOnline(user.partnerId) : false;
@@ -187,6 +220,9 @@ io.on('connection', (socket) => {
             socket.emit('authenticated', { success: false, error: 'Token invalide' });
         }
     });
+
+    // L'application est-elle affichée à l'écran sur cet appareil ? (sinon → notification push)
+    socket.on('visibility', (visible) => { socket.visible = visible !== false; });
 
     socket.on('send-message', async (data, ack) => {
         const reply = typeof ack === 'function' ? ack : () => {};
@@ -224,6 +260,7 @@ io.on('connection', (socket) => {
 
             io.to(room(socket.partnerId)).emit('new-message', message);
             io.to(room(socket.userId)).emit('message-sent', message);
+            notifyMessage(message);
             reply({ ok: true, message });
         } catch (error) {
             console.error('Erreur envoi message:', error);
@@ -260,6 +297,11 @@ async function start() {
         console.error('❌ Impossible de préparer la base de données :', error.message);
         process.exit(1);
     }
+
+    await push.init();
+    reminders.start();
+    // Miniatures des photos existantes, en arrière-plan
+    setTimeout(() => images.backfillThumbs().catch(e => console.warn('Miniatures :', e.message)), 5000).unref();
 
     server.listen(PORT, () => {
         console.log(`\n🚀 Cosy Diary v${pkg.version}`);

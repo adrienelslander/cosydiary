@@ -138,6 +138,43 @@ async function createTables(conn, log) {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        wishes: `
+            CREATE TABLE wishes (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                user_id INT DEFAULT NULL,
+                title VARCHAR(255) NOT NULL,
+                notes TEXT DEFAULT NULL,
+                category VARCHAR(40) DEFAULT NULL,
+                done BOOLEAN NOT NULL DEFAULT FALSE,
+                done_at DATE DEFAULT NULL,
+                activity_id INT DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (couple_id) REFERENCES couples(id) ON DELETE CASCADE,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            ) ${TABLE_OPTS}`,
+        push_subscriptions: `
+            CREATE TABLE push_subscriptions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                endpoint_hash CHAR(64) NOT NULL UNIQUE,
+                endpoint TEXT NOT NULL,
+                p256dh VARCHAR(255) NOT NULL,
+                auth VARCHAR(255) NOT NULL,
+                user_agent VARCHAR(255) DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        app_settings: `
+            CREATE TABLE app_settings (
+                name VARCHAR(64) PRIMARY KEY,
+                value TEXT
+            ) ${TABLE_OPTS}`,
+        notification_log: `
+            CREATE TABLE notification_log (
+                \`key\` VARCHAR(191) PRIMARY KEY,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             ) ${TABLE_OPTS}`
     };
 
@@ -172,6 +209,13 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'photos', 'taken_at', 'DATE DEFAULT NULL', log);
 
     await addColumn(conn, 'special_dates', 'couple_id', 'INT DEFAULT NULL', log);
+
+    // v4.1 : miniatures, favoris, photos rattachées à un souvenir
+    await addColumn(conn, 'photos', 'thumb_filename', 'VARCHAR(255) DEFAULT NULL', log);
+    await addColumn(conn, 'photos', 'width', 'INT DEFAULT NULL', log);
+    await addColumn(conn, 'photos', 'height', 'INT DEFAULT NULL', log);
+    await addColumn(conn, 'photos', 'is_favorite', 'BOOLEAN NOT NULL DEFAULT FALSE', log);
+    await addColumn(conn, 'photos', 'activity_id', 'INT DEFAULT NULL', log);
 }
 
 async function repairCouples(conn, log) {
@@ -219,7 +263,7 @@ async function repairCouples(conn, log) {
     for (const p of pairs) {
         const target = Math.min(p.ca, p.cb);
         const source = Math.max(p.ca, p.cb);
-        for (const t of ['activities', 'messages', 'photos', 'special_dates']) {
+        for (const t of ['activities', 'messages', 'photos', 'special_dates', 'wishes']) {
             await conn.query(`UPDATE \`${t}\` SET couple_id = ? WHERE couple_id = ?`, [target, source]);
         }
         await conn.query('UPDATE users SET couple_id = ? WHERE id IN (?, ?)', [target, p.a, p.b]);
@@ -251,6 +295,8 @@ async function addIndexes(conn, log) {
     await addIndex(conn, 'messages', 'idx_messages_receiver_read', 'receiver_id, is_read', log);
     await addIndex(conn, 'photos', 'idx_photos_couple_taken', 'couple_id, taken_at', log);
     await addIndex(conn, 'special_dates', 'idx_special_dates_couple', 'couple_id', log);
+    await addIndex(conn, 'photos', 'idx_photos_activity', 'activity_id', log);
+    await addIndex(conn, 'wishes', 'idx_wishes_couple', 'couple_id, done', log);
 }
 
 async function migrate({ quiet = false } = {}) {

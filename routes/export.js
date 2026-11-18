@@ -1,0 +1,76 @@
+/**
+ * Export complet des données du couple : une archive .zip contenant
+ * toutes les données (JSON lisible) et toutes les photos originales.
+ */
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const archiver = require('archiver');
+const router = express.Router();
+const { promisePool } = require('../config/db');
+const { authenticateToken } = require('../middleware/auth');
+const { UPLOAD_DIR } = require('../lib/images');
+
+router.use(authenticateToken);
+
+router.get('/', async (req, res) => {
+    const coupleId = req.user.coupleId;
+    if (!coupleId) return res.status(400).json({ error: 'Aucun couple associé.' });
+
+    try {
+        const q = (sql, params = [coupleId]) => promisePool.query(sql, params).then(r => r[0]);
+        const [users, couple, activities, photos, messages, dates, wishes] = await Promise.all([
+            q('SELECT id, username, email, birthday, bio, created_at FROM users WHERE couple_id = ?'),
+            q('SELECT couple_start_date, yearly_goal, created_at FROM couples WHERE id = ?'),
+            q('SELECT a.id, a.activite AS titre, a.date, a.heure, a.lieu, a.category AS categorie, a.mood AS coup_de_coeur, a.ressenti, u.username AS auteur, a.created_at FROM activities a LEFT JOIN users u ON u.id = a.user_id WHERE a.couple_id = ? ORDER BY a.date'),
+            q('SELECT p.id, p.filename, p.original_name, p.caption AS legende, p.taken_at AS date_photo, p.created_at AS ajoutee_le, p.is_favorite AS favori, p.activity_id AS souvenir_id, u.username AS auteur FROM photos p LEFT JOIN users u ON u.id = p.user_id WHERE p.couple_id = ? ORDER BY COALESCE(p.taken_at, DATE(p.created_at)), p.id'),
+            q('SELECT m.created_at AS date, u.username AS auteur, m.content AS message FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.couple_id = ? ORDER BY m.id'),
+            q('SELECT title AS titre, date, type, recurring AS annuel, notes FROM special_dates WHERE couple_id = ? ORDER BY date'),
+            q('SELECT title AS titre, notes, category AS categorie, done AS realisee, done_at AS realisee_le, created_at FROM wishes WHERE couple_id = ? ORDER BY created_at')
+        ]);
+
+        const stamp = new Date().toISOString().slice(0, 10);
+        const archiveName = (p) => {
+            const day = p.date_photo || (p.ajoutee_le ? new Date(p.ajoutee_le).toISOString().slice(0, 10) : 'sans-date');
+            return `photos/${day}_${path.basename(p.filename)}`;
+        };
+        res.setHeader('Content-Type', 'application/zip');
+        res.setHeader('Content-Disposition', `attachment; filename="cosy-diary-${stamp}.zip"`);
+
+        const archive = archiver('zip', { zlib: { level: 1 } });
+        archive.on('error', (err) => {
+            console.error('Erreur export:', err);
+            res.destroy(err);
+        });
+        archive.pipe(res);
+
+        const data = {
+            exporte_le: new Date().toISOString(),
+            couple: couple[0] || null,
+            partenaires: users,
+            souvenirs: activities,
+            photos: photos.map(p => ({ ...p, fichier: archiveName(p) })),
+            dates_importantes: dates,
+            envies: wishes,
+            messages
+        };
+        archive.append(JSON.stringify(data, null, 2), { name: 'cosy-diary.json' });
+        archive.append(
+            'Export Cosy Diary\n\n- cosy-diary.json : toutes vos données (souvenirs, messages, dates, envies…)\n- photos/ : vos photos originales\n',
+            { name: 'LISEZ-MOI.txt' }
+        );
+
+        for (const p of photos) {
+            const file = path.join(UPLOAD_DIR, path.basename(p.filename));
+            if (fs.existsSync(file)) {
+                archive.file(file, { name: archiveName(p), store: true });
+            }
+        }
+        await archive.finalize();
+    } catch (error) {
+        console.error('Erreur export:', error);
+        if (!res.headersSent) res.status(500).json({ error: 'Erreur lors de l\'export.' });
+    }
+});
+
+module.exports = router;

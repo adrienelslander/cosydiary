@@ -6,6 +6,8 @@ const fs = require('fs');
 const crypto = require('crypto');
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
+const images = require('../lib/images');
+const realtime = require('../lib/realtime');
 
 const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads');
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -95,6 +97,7 @@ router.get('/', async (req, res) => {
         const [photos] = await promisePool.query(
             `SELECT p.id, p.user_id, p.couple_id, p.filename, p.original_name, p.mime_type, p.size,
                     p.caption, p.taken_at, p.created_at, u.username AS author_name,
+                    NULLIF(p.thumb_filename, '') AS thumb, p.width, p.height, p.is_favorite, p.activity_id,
                     DATE_FORMAT(${SORT_DATE}, '%Y-%m-%d') AS display_date
              FROM photos p
              LEFT JOIN users u ON u.id = p.user_id
@@ -154,6 +157,12 @@ router.post('/', (req, res, next) => {
                 meta = [];
             }
         }
+        // Souvenir auquel rattacher les photos (doit appartenir au couple)
+        const [ownActs] = await promisePool.query('SELECT id FROM activities WHERE couple_id = ?', [req.user.coupleId]);
+        const actIds = new Set(ownActs.map(a => a.id));
+        const cleanActivity = (v) => (actIds.has(Number(v)) ? Number(v) : null);
+        const commonActivity = cleanActivity(req.body.activityId);
+
         const commonCaption = cleanCaption(req.body.caption);
         const commonDate = cleanDate(req.body.takenAt || req.body.taken_at);
 
@@ -163,23 +172,40 @@ router.post('/', (req, res, next) => {
             const m = meta[i] || {};
             const caption = m.caption !== undefined ? cleanCaption(m.caption) : commonCaption;
             const takenAt = m.takenAt !== undefined ? cleanDate(m.takenAt) : commonDate;
+            const activityId = m.activityId !== undefined ? cleanActivity(m.activityId) : commonActivity;
+
+            let thumb = null;
+            if (file.mimetype !== 'image/gif') {
+                thumb = await images.makeThumb(file.filename).catch(() => null);
+            }
 
             const [result] = await promisePool.query(
-                `INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption, taken_at)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                `INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption, taken_at,
+                                     thumb_filename, width, height, activity_id)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [req.user.id, req.user.coupleId, file.filename, String(file.originalname).substring(0, 255),
-                    file.mimetype, file.size, caption, takenAt]
+                    file.mimetype, file.size, caption, takenAt,
+                    thumb ? thumb.thumb : (images.available() ? '' : null), thumb?.width || null, thumb?.height || null, activityId]
             );
             created.push({
                 id: result.insertId,
                 filename: file.filename,
+                thumb: thumb?.thumb || null,
                 caption,
                 taken_at: takenAt,
+                activity_id: activityId,
                 url: `/uploads/${file.filename}`
             });
         }
 
-        req.app.get('io')?.to(`user:${req.user.partnerId}`).emit('photos-added', { count: created.length, by: req.user.username });
+        realtime.changed(req.user, 'photos', {
+            pushPayload: {
+                title: `📸 ${req.user.username}`,
+                body: created.length > 1 ? `a ajouté ${created.length} photos à l'album` : 'a ajouté une photo à l\'album',
+                url: '/app#album',
+                tag: 'photos'
+            }
+        });
 
         // Compatibilité avec l'ancien client (une seule photo)
         const first = created[0];
@@ -212,9 +238,23 @@ router.put('/:id', async (req, res) => {
 
         const caption = req.body.caption !== undefined ? cleanCaption(req.body.caption) : photo.caption;
         const takenAt = req.body.takenAt !== undefined ? cleanDate(req.body.takenAt) : photo.taken_at;
+        const isFavorite = req.body.isFavorite !== undefined ? Boolean(req.body.isFavorite) : Boolean(photo.is_favorite);
 
-        await promisePool.query('UPDATE photos SET caption = ?, taken_at = ? WHERE id = ?', [caption, takenAt, photo.id]);
-        res.json({ id: photo.id, caption, taken_at: takenAt });
+        let activityId = photo.activity_id;
+        if (req.body.activityId !== undefined) {
+            activityId = null;
+            if (req.body.activityId) {
+                const [a] = await promisePool.query('SELECT id FROM activities WHERE id = ? AND couple_id = ?', [req.body.activityId, req.user.coupleId]);
+                activityId = a.length ? a[0].id : null;
+            }
+        }
+
+        await promisePool.query(
+            'UPDATE photos SET caption = ?, taken_at = ?, is_favorite = ?, activity_id = ? WHERE id = ?',
+            [caption, takenAt, isFavorite, activityId, photo.id]
+        );
+        realtime.changed(req.user, 'photos');
+        res.json({ id: photo.id, caption, taken_at: takenAt, is_favorite: isFavorite ? 1 : 0, activity_id: activityId });
     } catch (error) {
         console.error('Erreur lors de la modification de la photo:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -230,6 +270,8 @@ router.delete('/:id', async (req, res) => {
 
         const filePath = path.join(UPLOAD_DIR, path.basename(photo.filename));
         fs.unlink(filePath, () => {});
+        images.removeThumb(photo.thumb_filename);
+        realtime.changed(req.user, 'photos');
 
         res.json({ message: 'Photo supprimée.' });
     } catch (error) {

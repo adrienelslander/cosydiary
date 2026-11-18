@@ -2,6 +2,8 @@ const express = require('express');
 const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
+const realtime = require('../lib/realtime');
+const push = require('../lib/push');
 
 router.use(authenticateToken);
 
@@ -87,10 +89,28 @@ router.post('/messages', async (req, res) => {
         const io = req.app.get('io');
         io?.to(`user:${partnerId}`).emit('new-message', message);
         io?.to(`user:${userId}`).emit('message-sent', message);
+        notifyMessage(message);
 
         res.status(201).json(message);
     } catch (error) {
         console.error('Erreur lors de l\'envoi du message:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// Supprimer un de ses propres messages
+router.delete('/messages/:id', async (req, res) => {
+    try {
+        const [rows] = await promisePool.query('SELECT sender_id, couple_id FROM messages WHERE id = ?', [req.params.id]);
+        if (!rows.length) return res.status(404).json({ error: 'Message introuvable.' });
+        if (rows[0].sender_id !== req.user.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos messages.' });
+        await promisePool.query('DELETE FROM messages WHERE id = ?', [req.params.id]);
+        const data = { id: Number(req.params.id) };
+        realtime.emitTo(req.user.id, 'message-deleted', data);
+        realtime.emitTo(req.user.partnerId, 'message-deleted', data);
+        res.status(204).send();
+    } catch (error) {
+        console.error('Erreur suppression message:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
@@ -125,4 +145,17 @@ router.post('/mark-read', async (req, res) => {
     }
 });
 
+/** Notification push du destinataire s'il n'a pas l'application sous les yeux */
+function notifyMessage(message) {
+    if (realtime.isActive(message.receiver_id)) return;
+    const body = message.content.length > 140 ? `${message.content.slice(0, 140)}…` : message.content;
+    push.notifyUser(message.receiver_id, {
+        title: `💬 ${message.sender_name}`,
+        body,
+        url: '/app#chat',
+        tag: 'chat'
+    }).catch(() => {});
+}
+
 module.exports = router;
+module.exports.notifyMessage = notifyMessage;

@@ -1,16 +1,26 @@
 {
+  "id": "/app",
   "name": "Cosy Diary",
   "short_name": "Cosy Diary",
-  "description": "Notre journal intime à deux",
+  "description": "Notre journal intime à deux : souvenirs, album photo, messages et dates importantes.",
   "lang": "fr",
+  "dir": "ltr",
   "start_url": "/app",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone"],
+  "orientation": "any",
   "background_color": "#FAF5EE",
   "theme_color": "#FAF5EE",
+  "categories": ["lifestyle", "social", "photo"],
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nouveau souvenir", "short_name": "Souvenir", "url": "/app#journal?new=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Ajouter des photos", "short_name": "Photos", "url": "/app#album?upload=1", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Messages", "short_name": "Messages", "url": "/app#chat", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

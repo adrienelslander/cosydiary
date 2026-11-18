@@ -16,13 +16,16 @@ const state = {
     socket: null,
     partnerOnline: false,
     journal: { q: '', year: '', cat: '' },
-    album: { year: '', order: 'desc' },
+    album: { year: '', order: 'desc', q: '', fav: false },
     lightbox: { list: [], index: 0 },
     uploads: [],
-    uploading: false
+    uploading: false,
+    uploadActivityId: null,
+    wishes: null,
+    editingWish: null
 };
 
-const PAGES = ['home', 'journal', 'album', 'chat', 'nous', 'profile'];
+const PAGES = ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile'];
 const PAGE_ALIASES = { dashboard: 'home', activities: 'journal', photos: 'album', partner: 'nous' };
 
 const CATEGORIES = [
@@ -172,8 +175,24 @@ function saveSession(data) {
     }
 }
 
-function logout(callApi = true) {
-    if (callApi) fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+async function logout(callApi = true) {
+    if (callApi) {
+        // Ne plus recevoir de notifications sur cet appareil + effacer les données en cache
+        try {
+            const reg = await navigator.serviceWorker?.ready;
+            const sub = await reg?.pushManager?.getSubscription();
+            if (sub) {
+                await Promise.race([
+                    api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }),
+                    new Promise(r => setTimeout(r, 1500))
+                ]).catch(() => {});
+                await sub.unsubscribe().catch(() => {});
+            }
+        } catch (e) { /* ignore */ }
+        window.CosyPWA?.clearData();
+        navigator.clearAppBadge?.().catch(() => {});
+        fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+    }
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     state.socket?.disconnect();
@@ -191,8 +210,10 @@ function toast(message, type = 'success') {
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 300); }, 3500);
 }
 
+let lastFocus = null;
 function openModal(id) {
     const m = document.getElementById(id);
+    if (!$('.modal-backdrop.open')) lastFocus = document.activeElement;
     m.classList.add('open');
     document.body.style.overflow = 'hidden';
     setTimeout(() => m.querySelector('input:not([type=hidden]):not(.sr-only), textarea')?.focus({ preventScroll: true }), 50);
@@ -201,8 +222,28 @@ function openModal(id) {
 function closeModal(id) {
     const m = typeof id === 'string' ? document.getElementById(id) : id;
     m.classList.remove('open');
-    if (!$('.modal-backdrop.open') && !$('#lightbox.open')) document.body.style.overflow = '';
+    if (m.contains(document.activeElement)) document.activeElement.blur();
+    if (!$('.modal-backdrop.open') && !$('#lightbox.open')) {
+        document.body.style.overflow = '';
+        if (lastFocus && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+        lastFocus = null;
+    }
 }
+
+// Garder le focus clavier à l'intérieur de la fenêtre ouverte
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Tab') return;
+    const container = $$('.modal-backdrop.open').pop() || $('#lightbox.open');
+    if (!container) return;
+    const items = $$('button:not([disabled]), [href], input:not([type=hidden]):not(.sr-only), select, textarea', container)
+        .filter(el => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (!container.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+});
 
 function confirmDialog({ title = 'Confirmer', text = '', ok = 'Supprimer' } = {}) {
     return new Promise(resolve => {
@@ -268,14 +309,28 @@ async function init() {
     refreshUnread();
 }
 
+/** Affiche la photo de profil (ou l'initiale) dans un élément .avatar, en conservant le point "en ligne" */
+function setAvatar(el, person) {
+    if (!el) return;
+    const dot = el.querySelector('.dot');
+    const url = person?.avatarUrl;
+    if (url) {
+        el.innerHTML = `<img src="${esc(url)}" alt="" loading="lazy">`;
+        el.classList.add('has-img');
+    } else {
+        el.textContent = initial(person?.username);
+        el.classList.remove('has-img');
+    }
+    if (dot) el.appendChild(dot);
+}
+
 function renderIdentity() {
     const u = state.user || {};
-    $$('[data-my-initial]').forEach(el => {
-        const dot = el.querySelector('.dot');
-        el.textContent = initial(u.username);
-        if (dot) el.appendChild(dot);
-    });
+    $$('[data-my-initial]').forEach(el => setAvatar(el, u));
     $$('[data-my-name]').forEach(el => { el.textContent = u.username || ''; });
+    setAvatar($('#chatAvatar'), u.partner);
+    setAvatar($('#nousPartnerAvatar'), u.partner);
+    $('#avatarRemove')?.classList.toggle('hidden', !u.avatarUrl);
 }
 
 const partnerName = () => state.user?.partner?.username || 'votre moitié';
@@ -285,10 +340,15 @@ const hasPartner = () => !!state.user?.partnerId;
 // Navigation
 // ==========================================================
 function route() {
-    let page = (location.hash || '#home').slice(1);
-    page = PAGE_ALIASES[page] || page;
+    const [raw, query = ''] = (location.hash || '#home').slice(1).split('?');
+    let page = PAGE_ALIASES[raw] || raw;
     if (!PAGES.includes(page)) page = 'home';
     showPage(page);
+    // Raccourcis de l'application installée (#journal?new=1, #album?upload=1)
+    const params = new URLSearchParams(query);
+    if (params.get('new')) openActivityModal();
+    if (params.get('upload')) openUploadModal();
+    if (query) history.replaceState(null, '', `#${page}`);
 }
 
 function navigate(page) {
@@ -299,16 +359,18 @@ function navigate(page) {
 function showPage(page) {
     state.page = page;
     $$('.page').forEach(p => p.classList.toggle('hidden', p.dataset.page !== page));
-    $$('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === page));
+    $$('[data-nav]').forEach(a => a.classList.toggle('active',
+        a.dataset.nav === page || (page === 'envies' && a.classList.contains('tab') && a.dataset.nav === 'nous')));
     window.scrollTo({ top: 0 });
 
-    const titles = { home: 'Accueil', journal: 'Journal', album: 'Album photo', chat: 'Messages', nous: 'Nous deux', profile: 'Mon profil' };
+    const titles = { home: 'Accueil', journal: 'Journal', album: 'Album photo', envies: 'Nos envies', chat: 'Messages', nous: 'Nous deux', profile: 'Mon profil' };
     document.title = `${titles[page]} · Cosy Diary`;
 
     ({
         home: loadHome,
         journal: loadJournal,
         album: loadAlbum,
+        envies: loadWishes,
         chat: loadChat,
         nous: loadNous,
         profile: renderProfile
@@ -338,14 +400,19 @@ function bindGlobalEvents() {
             },
             'expand': () => action.classList.toggle('open'),
             'upload-photos': () => openUploadModal(),
-            'open-photo': () => openLightboxById(Number(id), action.dataset.scope),
+            'open-photo': () => openLightboxById(Number(id), action.dataset.scope, Number(action.dataset.activity)),
             'copy-code': copyCode,
             'new-date': () => openDateModal(),
             'edit-date': () => openDateModal(Number(id)),
             'delete-date': () => deleteDate(Number(id)),
             'unlink': unlinkPartner,
             'logout': () => logout(true),
-            'load-older': loadOlderMessages
+            'load-older': loadOlderMessages,
+            'delete-message': () => deleteMessage(Number(id)),
+            'toggle-wish': () => toggleWish(Number(id)),
+            'edit-wish': () => editWish(Number(id)),
+            'delete-wish': () => deleteWish(Number(id)),
+            'shortcuts': () => openModal('shortcutsModal')
         };
         handlers[name]?.();
     });
@@ -362,6 +429,8 @@ function bindGlobalEvents() {
 
     // Album
     $('#albumYear').addEventListener('change', (e) => { state.album.year = e.target.value; renderAlbum(); });
+    $('#albumSearch').addEventListener('input', debounce((e) => { state.album.q = e.target.value; renderAlbum(); }, 200));
+    $('#albumFav').addEventListener('click', () => { state.album.fav = !state.album.fav; renderAlbum(); });
     $$('[data-album-order]').forEach(b => b.addEventListener('click', () => {
         state.album.order = b.dataset.albumOrder;
         $$('[data-album-order]').forEach(x => x.classList.toggle('active', x === b));
@@ -386,10 +455,17 @@ function bindGlobalEvents() {
     bindUpload();
     bindLightbox();
     bindChatInput();
+    bindWishes();
+    bindPWA();
+    bindShortcuts();
+    bindGlobalDrop();
+    bindAvatar();
 
     // Rafraîchir quand on revient sur l'onglet
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
+        const visible = document.visibilityState === 'visible';
+        state.socket?.emit('visibility', visible);
+        if (visible) {
             refreshUnread();
             if (state.page === 'chat') loadChat(true);
         }
@@ -405,7 +481,8 @@ async function loadHome() {
         const [stats] = await Promise.all([
             api(`/api/stats?today=${isoDate(today())}`),
             ensureActivities(),
-            ensureDates()
+            ensureDates(),
+            ensureWishes()
         ]);
         state.stats = stats;
         renderHome();
@@ -472,7 +549,7 @@ function renderHome() {
     $('#recentPhotos').innerHTML = s.latestPhotos.length
         ? `<div class="photo-strip">${s.latestPhotos.slice(0, 8).map(p => `
             <button data-action="open-photo" data-id="${p.id}" data-scope="latest" aria-label="${esc(p.caption || 'Photo')}">
-                <img src="/uploads/${esc(p.filename)}" alt="" loading="lazy">
+                <img src="${thumbUrl(p)}" alt="" loading="lazy">
             </button>`).join('')}</div>`
         : emptyBlock('📷', 'Pas encore de photo', 'Ajoutez vos plus beaux clichés.', '<button class="btn btn-primary btn-sm" data-action="upload-photos">Ajouter des photos</button>', true);
 
@@ -488,6 +565,14 @@ function renderHome() {
                <span class="m-ic">📖</span>
                <div><div class="ago">${timeAgoYears(m.date)}</div><div class="t">${esc(m.title)}</div>${m.lieu ? `<div class="muted" style="font-size:.8rem">${esc(m.lieu)}</div>` : ''}</div>
            </a>`).join('');
+
+    // Envies
+    const open = (state.wishes || []).filter(w => !w.done);
+    $('#homeWishes').innerHTML = open.length
+        ? open.slice(0, 4).map(w => `<div class="home-wish"><span>${CAT[w.category]?.emoji || '✨'}</span><span style="flex:1">${esc(w.title)}</span></div>`).join('')
+            + (open.length > 4 ? `<a href="#envies" data-nav="envies" class="link-btn" style="margin-top:.6rem">+ ${open.length - 4} autre${open.length - 4 > 1 ? 's' : ''}</a>` : '')
+        : emptyBlock('✨', 'Aucune envie', 'Notez ce que vous rêvez de faire ensemble.', '<a href="#envies" data-nav="envies" class="btn btn-secondary btn-sm">Ajouter une envie</a>', true);
+    renderInstallCard();
 
     // À venir
     const events = upcomingEvents().slice(0, 4);
@@ -674,7 +759,7 @@ function activityCard(a) {
         a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
         a.lieu ? `<span>${icon('pin', 'ic-sm')}${esc(a.lieu)}</span>` : ''
     ].join('');
-    return `<article class="activity">
+    return `<article class="activity" id="activity-${a.id}">
         <div class="activity-day"><span class="d">${d.getDate()}</span><span class="m">${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></div>
         <div class="activity-body">
             <div class="activity-top">
@@ -689,6 +774,10 @@ function activityCard(a) {
             </div>
             ${meta ? `<div class="activity-meta">${meta}</div>` : ''}
             ${a.ressenti ? `<p class="activity-text" data-action="expand">${esc(a.ressenti)}</p>` : ''}
+            ${a.photos?.length ? `<div class="activity-photos">${a.photos.slice(0, 6).map((ph, i) => `
+                <button data-action="open-photo" data-id="${ph.id}" data-scope="activity" data-activity="${a.id}" aria-label="Photo">
+                    <img src="${thumbUrl(ph)}" alt="" loading="lazy">${i === 5 && a.photos.length > 6 ? `<span class="more">+${a.photos.length - 5}</span>` : ''}
+                </button>`).join('')}</div>` : ''}
             <div class="activity-foot">
                 <span>${c ? `<span class="tag">${c.emoji} ${c.label}</span>` : ''} <span class="mood" title="Coup de cœur">${mood}</span></span>
                 ${a.author_name ? `<span class="by">par ${esc(a.author_name)}</span>` : ''}
@@ -733,8 +822,37 @@ function openActivityModal(id) {
     $('#acError').textContent = '';
     renderMoodPicker(a?.mood || 0);
     renderCatPicker(a?.category || '');
+    renderActivityPhotos(a);
     openModal('activityModal');
 }
+
+function renderActivityPhotos(a) {
+    $('#acPhotosField').classList.toggle('hidden', !a);
+    if (!a) return;
+    $('#acPhotos').innerHTML = (a.photos || []).map(ph => `
+        <div class="thumb"><img src="${thumbUrl(ph)}" alt="">
+            <button type="button" data-unlink-photo="${ph.id}" aria-label="Retirer du souvenir">${icon('x')}</button></div>`).join('')
+        + `<button type="button" class="add" id="acAddPhotos" aria-label="Ajouter des photos">${icon('plus')}</button>`;
+}
+
+$('#acPhotos')?.addEventListener('click', async (e) => {
+    const id = Number($('#acId').value);
+    if (e.target.closest('#acAddPhotos')) {
+        closeModal('activityModal');
+        openUploadModal({ activityId: id });
+        return;
+    }
+    const un = e.target.closest('[data-unlink-photo]');
+    if (!un) return;
+    try {
+        await api(`/api/photos/${un.dataset.unlinkPhoto}`, { method: 'PUT', body: { activityId: null } });
+        const a = state.activities.find(x => x.id === id);
+        a.photos = a.photos.filter(p => p.id !== Number(un.dataset.unlinkPhoto));
+        renderActivityPhotos(a);
+        state.photos = null;
+        if (state.page === 'journal') renderJournal();
+    } catch (err) { toast(err.message, 'error'); }
+});
 
 async function saveActivity(e) {
     e.preventDefault();
@@ -797,6 +915,9 @@ async function loadAlbum() {
     } catch (e) { toast(e.message, 'error'); }
 }
 
+/** Miniature si elle existe (chargement bien plus rapide), sinon la photo originale */
+const thumbUrl = (p) => `/uploads/${p.thumb || p.filename}`;
+
 /** Date de classement : la date choisie, sinon la date d'ajout */
 const photoDate = (p) => dateOnly(p.display_date || p.taken_at || p.created_at);
 
@@ -821,8 +942,24 @@ function renderAlbum() {
         return;
     }
 
-    const list = sortedPhotos().filter(p => !state.album.year || photoDate(p).startsWith(state.album.year));
+    const needle = state.album.q.trim().toLowerCase();
+    const favCount = all.filter(p => p.is_favorite).length;
+    $('#albumFav').classList.toggle('active', state.album.fav);
+    $('#albumFav').setAttribute('aria-pressed', state.album.fav);
+    $('#albumFav').lastChild.nodeValue = favCount ? `Favorites · ${favCount}` : 'Favorites';
+
+    const list = sortedPhotos().filter(p =>
+        (!state.album.year || photoDate(p).startsWith(state.album.year)) &&
+        (!state.album.fav || p.is_favorite) &&
+        (!needle || (p.caption || '').toLowerCase().includes(needle)));
     state.lightbox.album = list;
+
+    if (!list.length) {
+        $('#albumList').innerHTML = emptyBlock(state.album.fav ? '💛' : '🔍',
+            state.album.fav ? 'Aucune photo favorite' : 'Aucune photo trouvée',
+            state.album.fav ? 'Touchez le cœur d\'une photo dans la visionneuse pour l\'ajouter ici.' : 'Essayez une autre recherche.');
+        return;
+    }
 
     const byYear = new Map();
     for (const p of list) {
@@ -847,17 +984,21 @@ function renderAlbum() {
 
 function photoTile(p) {
     return `<button class="photo" data-action="open-photo" data-id="${p.id}" data-scope="album" aria-label="${esc(p.caption || 'Photo du ' + fmtDate(photoDate(p)))}">
-        <img src="/uploads/${esc(p.filename)}" alt="" loading="lazy" decoding="async">
+        <img src="${thumbUrl(p)}" alt="" loading="lazy" decoding="async">
         ${p.taken_at ? '' : '<span class="undated" title="Sans date : classée à sa date d\'ajout">?</span>'}
+        ${p.is_favorite ? `<span class="fav">${icon('heart')}</span>` : ''}
         <span class="overlay">${p.caption ? `<span class="cap">${esc(p.caption)}</span>` : ''}<span>${fmtDate(photoDate(p), { day: 'numeric', month: 'long', year: 'numeric' })}</span></span>
     </button>`;
 }
 
 // ---------- Visionneuse ----------
-async function openLightboxById(id, scope) {
+async function openLightboxById(id, scope, activityId) {
     let list;
     if (scope === 'album' && state.lightbox.album) {
         list = state.lightbox.album;
+    } else if (scope === 'activity') {
+        try { await ensurePhotos(); } catch (e) { return toast(e.message, 'error'); }
+        list = sortedPhotos().filter(p => p.activity_id === activityId).reverse();
     } else {
         try { await ensurePhotos(); } catch (e) { return toast(e.message, 'error'); }
         list = sortedPhotos();
@@ -882,6 +1023,14 @@ function showLightboxPhoto() {
         ? fmtDate(dateOnly(p.taken_at), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : `Ajoutée le ${fmtDate(photoDate(p))}${p.author_name ? ` par ${p.author_name}` : ''}`;
     $('#lbCount').textContent = `${index + 1} / ${list.length}`;
+    $('#lbFav').setAttribute('aria-pressed', p.is_favorite ? 'true' : 'false');
+    $('#lbFav').setAttribute('aria-label', p.is_favorite ? 'Retirer des favorites' : 'Ajouter aux favorites');
+    const act = p.activity_id && state.activities?.find(a => a.id === p.activity_id);
+    $('#lbActivity').classList.toggle('hidden', !act);
+    if (act) {
+        $('#lbActivity').innerHTML = `📖 ${esc(act.activite)}`;
+        $('#lbActivity').dataset.activity = act.id;
+    }
     $('#lbDownload').href = `/uploads/${p.filename}`;
     $('#lbDownload').setAttribute('download', p.original_name || p.filename);
     $('#lbPrev').style.visibility = index > 0 ? 'visible' : 'hidden';
@@ -912,6 +1061,7 @@ function bindLightbox() {
         if (!$('#lightbox.open') || $('.modal-backdrop.open')) return;
         if (e.key === 'ArrowLeft') lightboxStep(-1);
         if (e.key === 'ArrowRight') lightboxStep(1);
+        if (e.key.toLowerCase() === 'f' && !e.metaKey && !e.ctrlKey) toggleFavorite();
     });
     let x0 = null;
     $('#lbStage').addEventListener('touchstart', (e) => { x0 = e.touches[0].clientX; }, { passive: true });
@@ -921,13 +1071,44 @@ function bindLightbox() {
         if (Math.abs(dx) > 50) lightboxStep(dx < 0 ? 1 : -1);
         x0 = null;
     });
-    $('#lbEdit').addEventListener('click', () => {
+    $('#lbEdit').addEventListener('click', async () => {
         const p = state.lightbox.list[state.lightbox.index];
         $('#peId').value = p.id;
         $('#peCaption').value = p.caption || '';
         $('#peDate').value = p.taken_at ? dateOnly(p.taken_at) : '';
+        await ensureActivities().catch(() => {});
+        fillActivitySelect($('#peActivity'), p.activity_id);
         openModal('photoEditModal');
     });
+    $('#lbFav').addEventListener('click', toggleFavorite);
+    $('#lbActivity').addEventListener('click', (e) => {
+        e.preventDefault();
+        const id = Number($('#lbActivity').dataset.activity);
+        closeLightbox();
+        navigate('journal');
+        setTimeout(() => {
+            const el = document.getElementById(`activity-${id}`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('highlight');
+            setTimeout(() => el.classList.remove('highlight'), 2200);
+        }, 450);
+    });
+    // Partager la photo (applications du téléphone : messages, réseaux…)
+    if (navigator.canShare) {
+        $('#lbShare').classList.remove('hidden');
+        $('#lbShare').addEventListener('click', async () => {
+            const p = state.lightbox.list[state.lightbox.index];
+            try {
+                const blob = await (await fetch(`/uploads/${p.filename}`)).blob();
+                const file = new File([blob], p.original_name || p.filename, { type: blob.type });
+                if (!navigator.canShare({ files: [file] })) throw new Error('unsupported');
+                await navigator.share({ files: [file], title: p.caption || 'Cosy Diary' });
+            } catch (err) {
+                if (err.name !== 'AbortError') toast('Partage impossible sur cet appareil', 'error');
+            }
+        });
+    }
     $('#lbDelete').addEventListener('click', async () => {
         const p = state.lightbox.list[state.lightbox.index];
         if (!(await confirmDialog({ title: 'Supprimer cette photo ?', text: 'Elle sera supprimée de l\'album pour vous deux.' }))) return;
@@ -945,10 +1126,39 @@ function bindLightbox() {
     });
 }
 
+function fillActivitySelect(select, selected) {
+    select.innerHTML = '<option value="">— Aucun —</option>' + (state.activities || []).map(a =>
+        `<option value="${a.id}" ${a.id === selected ? 'selected' : ''}>${esc(a.activite)} · ${fmtDate(dateOnly(a.date), { day: 'numeric', month: 'short', year: 'numeric' })}</option>`).join('');
+}
+
+function updateLocalPhoto(id, fields) {
+    for (const list of [state.photos || [], state.lightbox.list, state.lightbox.album || []]) {
+        const p = list.find(x => x.id === id);
+        if (p) Object.assign(p, fields);
+    }
+}
+
+async function toggleFavorite() {
+    const p = state.lightbox.list[state.lightbox.index];
+    if (!p) return;
+    const next = !p.is_favorite;
+    updateLocalPhoto(p.id, { is_favorite: next ? 1 : 0 });
+    showLightboxPhoto();
+    try {
+        await api(`/api/photos/${p.id}`, { method: 'PUT', body: { isFavorite: next } });
+        if (next) toast('Ajoutée aux favorites 💛');
+        if (state.page === 'album') renderAlbum();
+    } catch (err) {
+        updateLocalPhoto(p.id, { is_favorite: next ? 0 : 1 });
+        showLightboxPhoto();
+        toast(err.message, 'error');
+    }
+}
+
 async function savePhotoEdit(e) {
     e.preventDefault();
     const id = Number($('#peId').value);
-    const body = { caption: $('#peCaption').value.trim(), takenAt: $('#peDate').value || null };
+    const body = { caption: $('#peCaption').value.trim(), takenAt: $('#peDate').value || null, activityId: Number($('#peActivity').value) || null };
     try {
         const res = await api(`/api/photos/${id}`, { method: 'PUT', body });
         for (const list of [state.photos || [], state.lightbox.list]) {
@@ -956,19 +1166,23 @@ async function savePhotoEdit(e) {
             if (p) {
                 p.caption = res.caption;
                 p.taken_at = res.taken_at;
+                p.activity_id = res.activity_id;
                 p.display_date = res.taken_at || dateOnly(p.created_at);
             }
         }
         closeModal('photoEditModal');
         toast('Photo mise à jour');
+        state.activities = null;
+        ensureActivities().then(() => { showLightboxPhoto(); if (state.page === 'journal') renderJournal(); }).catch(() => {});
         showLightboxPhoto();
         if (state.page === 'album') renderAlbum();
     } catch (err) { toast(err.message, 'error'); }
 }
 
 // ---------- Envoi de photos ----------
-function openUploadModal() {
+async function openUploadModal(opts = {}) {
     if (!state.uploading) {
+        state.uploadActivityId = opts.activityId || null;
         state.uploads.forEach(u => URL.revokeObjectURL(u.preview));
         state.uploads = [];
         renderUploads();
@@ -976,6 +1190,9 @@ function openUploadModal() {
         $('#uploadProgress').classList.add('hidden');
     }
     openModal('uploadModal');
+    await ensureActivities().catch(() => {});
+    fillActivitySelect($('#uploadActivity'), state.uploadActivityId);
+    $('#uploadActivityField').classList.toggle('hidden', !(state.activities || []).length);
 }
 
 function bindUpload() {
@@ -1097,7 +1314,8 @@ async function sendUploads() {
     for (const u of [...state.uploads]) {
         try {
             const file = await prepareFile(u.file);
-            await uploadOne(file, { caption: u.caption.trim(), takenAt: u.date || null }, (p) => {
+            const activityId = Number($('#uploadActivity').value) || null;
+            await uploadOne(file, { caption: u.caption.trim(), takenAt: u.date || null, activityId }, (p) => {
                 bar.firstElementChild.style.width = `${((done + p) / total) * 100}%`;
             });
             URL.revokeObjectURL(u.preview);
@@ -1125,7 +1343,12 @@ async function sendUploads() {
         bar.classList.add('hidden');
         bar.firstElementChild.style.width = '0';
         toast(ok > 1 ? `${ok} photos ajoutées 📸` : 'Photo ajoutée 📸');
-        if (state.page !== 'album') navigate('album');
+        if (Number($('#uploadActivity').value)) {
+            await ensureActivities(true).catch(() => {});
+            if (state.page === 'journal') renderJournal(); else navigate('journal');
+        } else if (state.page !== 'album') {
+            navigate('album');
+        }
     }
 }
 
@@ -1140,6 +1363,7 @@ function initSocket() {
     socket.on('connect', () => socket.emit('authenticate', state.token));
     socket.on('authenticated', (data) => {
         if (!data.success) return;
+        socket.emit('visibility', document.visibilityState === 'visible');
         setPartnerOnline(!!data.isPartnerOnline);
         if (!!data.partnerId !== hasPartner()) refreshMe();
     });
@@ -1167,14 +1391,32 @@ function initSocket() {
     socket.on('message-error', (d) => toast(d.error || 'Message non envoyé', 'error'));
     socket.on('partner-linked', () => { toast('💞 Vos comptes sont maintenant liés !'); refreshMe(); });
     socket.on('partner-unlinked', () => refreshMe());
-    socket.on('photos-added', (d) => {
-        toast(`📸 ${d.by} a ajouté ${d.count > 1 ? `${d.count} photos` : 'une photo'}`);
-        state.photos = null;
-        state.stats = null;
-        if (state.page === 'album') loadAlbum();
-        if (state.page === 'home') loadHome();
+    socket.on('message-deleted', ({ id }) => {
+        state.messages = state.messages.filter(m => m.id !== id);
+        if (state.page === 'chat') renderMessages();
+    });
+    // Une donnée a changé (sur un autre appareil ou chez votre moitié) → rafraîchir
+    socket.on('data-changed', (d) => {
+        const deps = {
+            activities: ['activities', 'stats'],
+            photos: ['photos', 'stats', 'activities'],
+            dates: ['dates'],
+            wishes: ['wishes', 'activities', 'stats'],
+            profile: []
+        }[d.type] || [];
+        deps.forEach(k => { state[k] = null; });
+        if (d.type === 'profile') { refreshMe(); return; }
+        if (d.by !== state.user?.id && d.type === 'photos' && state.page !== 'album') {
+            toast(`📸 ${d.byName} a mis à jour l'album`);
+        }
+        refreshCurrentPage();
     });
 }
+
+const refreshCurrentPage = debounce(() => {
+    if ($('.modal-backdrop.open') || $('#lightbox.open')) return; // ne pas perturber une saisie
+    if (['home', 'journal', 'album', 'envies', 'nous'].includes(state.page)) showPage(state.page);
+}, 400);
 
 async function refreshMe() {
     try {
@@ -1206,6 +1448,9 @@ function setUnread(n) {
         b.textContent = n > 99 ? '99+' : n;
         b.classList.toggle('hidden', !n);
     });
+    // Pastille sur l'icône de l'application installée
+    if (n) navigator.setAppBadge?.(n).catch(() => {});
+    else navigator.clearAppBadge?.().catch(() => {});
 }
 
 async function loadChat(silent = false) {
@@ -1284,13 +1529,27 @@ function renderMessages(stickToBottom = false) {
         const mine = m.sender_id === me;
         const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         const seen = mine && m === lastMineRead && m.is_read ? ' · Vu' : '';
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${grouped && !seen ? 'grouped' : ''} ${m.pending ? 'pending' : ''}">
-            <div class="bubble">${esc(m.content)}</div><span class="time">${m.pending ? 'Envoi…' : time + seen}</span></div>`;
+        const del = mine && !m.pending ? `<button class="msg-del" data-action="delete-message" data-id="${m.id}" aria-label="Supprimer le message">${icon('trash', 'ic-sm')}</button>` : '';
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${grouped && !seen ? 'grouped' : ''} ${m.pending ? 'pending' : ''}" data-msg="${m.id}">
+            ${del}<div class="bubble">${linkify(esc(m.content))}</div><span class="time">${m.pending ? 'Envoi…' : time + seen}</span></div>`;
     });
 
     if ($('#chatBody .typing')) html += '<div class="typing"><span></span><span></span><span></span></div>';
     body.innerHTML = html;
     if (stickToBottom || nearBottom) body.scrollTop = body.scrollHeight;
+}
+
+function linkify(html) {
+    return html.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
+}
+
+async function deleteMessage(id) {
+    if (!(await confirmDialog({ title: 'Supprimer ce message ?', text: 'Il disparaîtra aussi chez votre moitié.' }))) return;
+    try {
+        await api(`/api/chat/messages/${id}`, { method: 'DELETE' });
+        state.messages = state.messages.filter(m => m.id !== id);
+        renderMessages();
+    } catch (err) { toast(err.message, 'error'); }
 }
 
 let typingTimer = null;
@@ -1318,6 +1577,15 @@ function bindChatInput() {
         clearTimeout(stopTimer);
         stopTimer = setTimeout(() => { state.socket.emit('stop-typing'); typing = false; }, 1500);
     });
+    // Appui long sur un de ses messages (mobile) → supprimer
+    let pressTimer = null;
+    $('#chatBody').addEventListener('touchstart', (e) => {
+        const msg = e.target.closest('.msg.me:not(.pending)');
+        if (!msg) return;
+        pressTimer = setTimeout(() => { navigator.vibrate?.(15); deleteMessage(Number(msg.dataset.msg)); }, 600);
+    }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(ev => $('#chatBody').addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
+
     input.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(hover: hover)').matches) {
             e.preventDefault();
@@ -1469,6 +1737,8 @@ function renderProfile() {
     $('#unlinkRow').classList.toggle('hidden', !hasPartner());
     $('#profileError').textContent = '';
     renderThemeButtons();
+    renderInstallRow();
+    renderPushState();
 }
 
 function renderThemeButtons() {
@@ -1511,4 +1781,367 @@ async function changePassword(e) {
     } catch (err) {
         $('#pwError').textContent = err.message;
     }
+}
+
+
+// ==========================================================
+// Nos envies
+// ==========================================================
+async function ensureWishes(force = false) {
+    if (!state.wishes || force) state.wishes = await api('/api/wishes');
+    return state.wishes;
+}
+
+async function loadWishes() {
+    if (!state.wishes) $('#wishList').innerHTML = '<div class="skeleton" style="height:120px"></div>';
+    try {
+        await ensureWishes(true);
+        renderWishes();
+    } catch (e) { toast(e.message, 'error'); }
+}
+
+function wishRow(w) {
+    const c = CAT[w.category];
+    const meta = [
+        c ? `<span>${c.emoji} ${c.label}</span>` : '',
+        w.done && w.done_at ? `<span>réalisée le ${fmtDate(dateOnly(w.done_at))}</span>` : (w.author_name ? `<span>idée de ${esc(w.author_name)}</span>` : ''),
+        w.done && w.activity_id ? `<a href="#journal" data-nav="journal">voir le souvenir</a>` : ''
+    ].filter(Boolean).join('');
+    return `<div class="wish ${w.done ? 'done' : ''}">
+        <button class="wish-check" data-action="toggle-wish" data-id="${w.id}" aria-label="${w.done ? 'Marquer comme à faire' : 'Marquer comme réalisée'}">${icon('check', 'ic-sm')}</button>
+        <div class="wish-body">
+            <div class="wish-title">${esc(w.title)}</div>
+            ${meta ? `<div class="wish-meta">${meta}</div>` : ''}
+        </div>
+        <div class="menu-wrap">
+            <button class="icon-btn" data-action="toggle-menu" aria-label="Options">${icon('more', 'ic-sm')}</button>
+            <div class="menu">
+                ${w.done ? '' : `<button data-action="edit-wish" data-id="${w.id}">${icon('edit', 'ic-sm')}Modifier</button>`}
+                <button class="danger" data-action="delete-wish" data-id="${w.id}">${icon('trash', 'ic-sm')}Supprimer</button>
+            </div>
+        </div>
+    </div>`;
+}
+
+function renderWishes() {
+    const all = state.wishes || [];
+    const todo = all.filter(w => !w.done);
+    const done = all.filter(w => w.done);
+    $('#wishesSub').textContent = all.length
+        ? `${plural(todo.length, 'envie')} à vivre · ${plural(done.length, 'réalisée', 'réalisées')}`
+        : 'Voyages, restos, expériences… notre liste de choses à vivre à deux.';
+    if (!all.length) {
+        $('#wishList').innerHTML = `<div class="card">${emptyBlock('✨', 'Votre liste est vide', 'Un voyage, un resto, une expérience… notez vos rêves à deux, puis cochez-les quand vous les vivez !')}</div>`;
+        return;
+    }
+    $('#wishList').innerHTML = `
+        <section class="wish-section"><h2>À vivre <span class="count">${todo.length}</span></h2>
+            <div class="wish-list">${todo.length ? todo.map(wishRow).join('') : '<p class="muted">Tout est réalisé, bravo ! 🎉</p>'}</div></section>
+        ${done.length ? `<section class="wish-section"><h2>Réalisées <span class="count">${done.length}</span></h2>
+            <div class="wish-list">${done.map(wishRow).join('')}</div></section>` : ''}`;
+}
+
+function bindWishes() {
+    $('#wishCat').innerHTML = '<option value="">Catégorie</option>' + CATEGORIES.map(c => `<option value="${c.id}">${c.emoji} ${c.label}</option>`).join('');
+    $('#wishForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const title = $('#wishTitle').value.trim();
+        if (!title) return $('#wishTitle').focus();
+        const body = { title, category: $('#wishCat').value || null };
+        const editing = state.editingWish;
+        try {
+            await api(editing ? `/api/wishes/${editing}` : '/api/wishes', { method: editing ? 'PUT' : 'POST', body });
+            $('#wishTitle').value = '';
+            $('#wishCat').value = '';
+            setWishEditing(null);
+            toast(editing ? 'Envie modifiée' : 'Envie ajoutée ✨');
+            await ensureWishes(true);
+            renderWishes();
+        } catch (err) { toast(err.message, 'error'); }
+    });
+    $('#wishDoneForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const id = Number($('#wdId').value);
+        try {
+            await api(`/api/wishes/${id}/complete`, { method: 'POST', body: { date: $('#wdDate').value, createActivity: $('#wdCreate').checked } });
+            closeModal('wishDoneModal');
+            toast($('#wdCreate').checked ? 'Bravo ! Le souvenir est ajouté au journal 🎉' : 'Bravo ! 🎉');
+            state.activities = state.stats = null;
+            await ensureWishes(true);
+            renderWishes();
+        } catch (err) { toast(err.message, 'error'); }
+    });
+}
+
+function setWishEditing(id) {
+    state.editingWish = id;
+    $('#wishForm button[type=submit]').innerHTML = id ? `${icon('check', 'ic-sm')}Enregistrer` : `${icon('plus', 'ic-sm')}Ajouter`;
+}
+
+function editWish(id) {
+    const w = state.wishes.find(x => x.id === id);
+    if (!w) return;
+    $('#wishTitle').value = w.title;
+    $('#wishCat').value = w.category || '';
+    setWishEditing(id);
+    $('#wishTitle').focus();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+async function toggleWish(id) {
+    const w = state.wishes.find(x => x.id === id);
+    if (!w) return;
+    if (!w.done) {
+        $('#wdId').value = id;
+        $('#wdTitle').textContent = `« ${w.title} »`;
+        $('#wdDate').value = isoDate(today());
+        $('#wdCreate').checked = true;
+        openModal('wishDoneModal');
+        return;
+    }
+    try {
+        await api(`/api/wishes/${id}`, { method: 'PUT', body: { done: false } });
+        await ensureWishes(true);
+        renderWishes();
+    } catch (err) { toast(err.message, 'error'); }
+}
+
+async function deleteWish(id) {
+    const w = state.wishes.find(x => x.id === id);
+    if (!(await confirmDialog({ title: 'Supprimer cette envie ?', text: `« ${w?.title || ''} »${w?.activity_id ? ' (le souvenir du journal est conservé)' : ''}` }))) return;
+    try {
+        await api(`/api/wishes/${id}`, { method: 'DELETE' });
+        state.wishes = state.wishes.filter(x => x.id !== id);
+        renderWishes();
+    } catch (err) { toast(err.message, 'error'); }
+}
+
+// ==========================================================
+// Application installable, hors ligne, notifications
+// ==========================================================
+const PWA = () => window.CosyPWA || { isIOS: false, isStandalone: false, canInstall: false };
+
+function installDismissed() {
+    try { return Date.now() - Number(localStorage.getItem('installDismissed') || 0) < 30 * DAY; } catch (e) { return false; }
+}
+
+function canOfferInstall() {
+    const pwa = PWA();
+    return !pwa.isStandalone && (pwa.canInstall || pwa.isIOS);
+}
+
+function renderInstallCard() {
+    const show = canOfferInstall() && !installDismissed();
+    $('#installCard').classList.toggle('hidden', !show);
+    if (show) {
+        $('#installHint').textContent = PWA().isIOS && !PWA().canInstall
+            ? 'Ajoutez-le à l\'écran d\'accueil : plein écran et notifications.'
+            : 'Accès en un geste, plein écran, notifications.';
+    }
+    $('#sidebarInstall').classList.toggle('hidden', !PWA().canInstall);
+}
+
+function renderInstallRow() {
+    const pwa = PWA();
+    const btn = $('#installBtn2');
+    if (pwa.isStandalone) {
+        $('#installRowHint').textContent = 'Application installée ✓';
+        btn.classList.add('hidden');
+    } else if (canOfferInstall()) {
+        $('#installRowHint').textContent = 'Plein écran, accès depuis l\'écran d\'accueil';
+        btn.classList.remove('hidden');
+    } else {
+        $('#installRowHint').textContent = 'Depuis le menu de votre navigateur : « Installer » ou « Ajouter à l\'écran d\'accueil »';
+        btn.classList.add('hidden');
+    }
+}
+
+async function installApp() {
+    const pwa = PWA();
+    if (pwa.canInstall) {
+        const ok = await pwa.install();
+        if (ok) toast('Cosy Diary est installée 💛');
+    } else if (pwa.isIOS) {
+        openModal('iosInstallModal');
+    }
+    renderInstallCard();
+    renderInstallRow();
+}
+
+function bindPWA() {
+    $('#installBtn').addEventListener('click', installApp);
+    $('#installBtn2').addEventListener('click', installApp);
+    $('#sidebarInstall').addEventListener('click', installApp);
+    $('#installDismiss').addEventListener('click', () => {
+        try { localStorage.setItem('installDismissed', String(Date.now())); } catch (e) { /* ignore */ }
+        renderInstallCard();
+    });
+    window.CosyPWA?.on('install', () => { renderInstallCard(); if (state.page === 'profile') renderInstallRow(); });
+    window.CosyPWA?.on('update', () => $('#updateBanner').classList.remove('hidden'));
+    $('#updateBtn').addEventListener('click', () => window.CosyPWA?.applyUpdate());
+
+    const setOffline = () => $('#offlineBanner').classList.toggle('hidden', navigator.onLine);
+    window.addEventListener('online', () => { setOffline(); toast('De retour en ligne ✨'); refreshCurrentPage(); });
+    window.addEventListener('offline', setOffline);
+    setOffline();
+
+    $('#pushToggle').addEventListener('change', (e) => (e.target.checked ? enablePush() : disablePush()));
+    $('#pushTest').addEventListener('click', async () => {
+        try {
+            await api('/api/push/test', { method: 'POST' });
+            toast('Notification envoyée 🔔');
+        } catch (err) { toast(err.message, 'error'); }
+    });
+}
+
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+
+function b64ToUint8(base64) {
+    const padding = '='.repeat((4 - (base64.length % 4)) % 4);
+    const raw = atob((base64 + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, c => c.charCodeAt(0));
+}
+
+async function currentPushSub() {
+    if (!pushSupported()) return null;
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise(r => setTimeout(() => r(null), 3000))]);
+    return reg ? reg.pushManager.getSubscription() : null;
+}
+
+async function renderPushState() {
+    const toggle = $('#pushToggle');
+    const hint = $('#pushHint');
+    $('#pushTest').classList.add('hidden');
+    if (!pushSupported()) {
+        toggle.checked = false;
+        toggle.disabled = true;
+        hint.textContent = PWA().isIOS && !PWA().isStandalone
+            ? 'Sur iPhone : installez d\'abord l\'application sur l\'écran d\'accueil'
+            : 'Non disponibles sur ce navigateur';
+        return;
+    }
+    if (Notification.permission === 'denied') {
+        toggle.checked = false;
+        toggle.disabled = true;
+        hint.textContent = 'Bloquées : autorisez-les dans les réglages du navigateur';
+        return;
+    }
+    toggle.disabled = false;
+    const sub = await currentPushSub().catch(() => null);
+    toggle.checked = !!sub && Notification.permission === 'granted';
+    $('#pushTest').classList.toggle('hidden', !toggle.checked);
+    hint.textContent = toggle.checked
+        ? 'Activées sur cet appareil : messages, photos, souvenirs, rappels'
+        : 'Messages, nouvelles photos, rappels des dates';
+}
+
+async function enablePush() {
+    const toggle = $('#pushToggle');
+    try {
+        const permission = await Notification.requestPermission();
+        if (permission !== 'granted') throw new Error('Autorisation refusée');
+        const { publicKey, enabled } = await api('/api/push/key');
+        if (!enabled || !publicKey) throw new Error('Notifications indisponibles sur le serveur');
+        const reg = await navigator.serviceWorker.ready;
+        let sub = await reg.pushManager.getSubscription();
+        if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey) });
+        await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+        toast('Notifications activées 🔔');
+    } catch (err) {
+        toggle.checked = false;
+        toast(err.message || 'Activation impossible', 'error');
+    }
+    renderPushState();
+}
+
+async function disablePush() {
+    try {
+        const sub = await currentPushSub();
+        if (sub) {
+            await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {});
+            await sub.unsubscribe();
+        }
+        toast('Notifications désactivées sur cet appareil');
+    } catch (err) { toast(err.message, 'error'); }
+    renderPushState();
+}
+
+// ==========================================================
+// Photo de profil
+// ==========================================================
+function bindAvatar() {
+    const onPick = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('avatar', await prepareFile(file));
+        try {
+            saveSession(await api('/api/auth/avatar', { method: 'POST', body: fd }));
+            renderIdentity();
+            toast('Photo de profil mise à jour');
+        } catch (err) { toast(err.message, 'error'); }
+    };
+    $('#avatarInput').addEventListener('change', onPick);
+    $('#avatarInput2').addEventListener('change', onPick);
+    $('#avatarRemove').addEventListener('click', async () => {
+        try {
+            saveSession(await api('/api/auth/avatar', { method: 'DELETE' }));
+            renderIdentity();
+            toast('Photo retirée');
+        } catch (err) { toast(err.message, 'error'); }
+    });
+}
+
+// ==========================================================
+// Ordinateur : raccourcis clavier et glisser-déposer
+// ==========================================================
+function bindShortcuts() {
+    document.addEventListener('keydown', (e) => {
+        if (e.metaKey || e.ctrlKey || e.altKey) return;
+        const tag = (e.target.tagName || '').toLowerCase();
+        if (['input', 'textarea', 'select'].includes(tag) || e.target.isContentEditable) return;
+        if ($('.modal-backdrop.open') || $('#lightbox.open')) return;
+        const key = e.key;
+        const pages = ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile'];
+        if (/^[1-7]$/.test(key)) { navigate(pages[Number(key) - 1]); e.preventDefault(); return; }
+        const k = key.toLowerCase();
+        if (k === 'n') { e.preventDefault(); openActivityModal(); }
+        else if (k === 'p') { e.preventDefault(); openUploadModal(); }
+        else if (k === 'e') { e.preventDefault(); navigate('envies'); setTimeout(() => $('#wishTitle').focus(), 80); }
+        else if (key === '?') { e.preventDefault(); openModal('shortcutsModal'); }
+        else if (key === '/') {
+            const target = state.page === 'album' ? '#albumSearch' : state.page === 'journal' ? '#journalSearch' : null;
+            e.preventDefault();
+            if (!target) navigate('journal');
+            setTimeout(() => $(target || '#journalSearch').focus(), 80);
+        }
+    });
+}
+
+function bindGlobalDrop() {
+    const overlay = $('#dropOverlay');
+    let depth = 0;
+    const hasFiles = (e) => Array.from(e.dataTransfer?.types || []).includes('Files');
+    const uploadOpen = () => $('#uploadModal').classList.contains('open');
+    window.addEventListener('dragenter', (e) => {
+        if (!hasFiles(e) || uploadOpen()) return;
+        depth++;
+        overlay.classList.remove('hidden');
+    });
+    window.addEventListener('dragleave', () => {
+        depth = Math.max(0, depth - 1);
+        if (!depth) overlay.classList.add('hidden');
+    });
+    window.addEventListener('dragover', (e) => { if (hasFiles(e)) e.preventDefault(); });
+    window.addEventListener('drop', async (e) => {
+        if (!hasFiles(e)) return;
+        e.preventDefault();
+        depth = 0;
+        overlay.classList.add('hidden');
+        if (uploadOpen()) return; // la zone de la fenêtre s'en charge
+        const files = e.dataTransfer.files;
+        await openUploadModal();
+        addUploadFiles(files);
+    });
 }

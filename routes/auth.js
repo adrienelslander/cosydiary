@@ -3,7 +3,21 @@ const router = express.Router();
 const bcrypt = require('bcrypt');
 const { v4: uuidv4 } = require('uuid');
 const { promisePool } = require('../config/db');
+const path = require('path');
+const fs = require('fs');
+const crypto = require('crypto');
+const multer = require('multer');
 const { authenticateToken, generateToken, setAuthCookie } = require('../middleware/auth');
+const realtime = require('../lib/realtime');
+
+const AVATAR_DIR = path.join(__dirname, '..', 'public', 'uploads', 'avatars');
+const avatarUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+    fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))
+});
+let sharp = null;
+try { sharp = require('sharp'); } catch (e) { sharp = null; }
 
 const SALT_ROUNDS = 12;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -53,7 +67,7 @@ function cleanDate(value) {
 async function buildProfile(userId) {
     const [users] = await promisePool.query(
         `SELECT u.id, u.email, u.username, u.couple_code, u.couple_id, u.partner_id,
-                u.birthday, u.bio, u.created_at, c.couple_start_date, c.yearly_goal
+                u.birthday, u.bio, u.avatar_url, u.created_at, c.couple_start_date, c.yearly_goal
          FROM users u
          LEFT JOIN couples c ON u.couple_id = c.id
          WHERE u.id = ?`,
@@ -65,7 +79,7 @@ async function buildProfile(userId) {
     let partner = null;
     if (user.partner_id) {
         const [partners] = await promisePool.query(
-            'SELECT id, username, email, birthday, bio FROM users WHERE id = ?',
+            'SELECT id, username, email, birthday, bio, avatar_url AS avatarUrl FROM users WHERE id = ?',
             [user.partner_id]
         );
         if (partners.length) partner = partners[0];
@@ -81,6 +95,7 @@ async function buildProfile(userId) {
         partner,
         birthday: user.birthday,
         bio: user.bio,
+        avatarUrl: user.avatar_url || null,
         coupleStartDate: user.couple_start_date,
         yearlyGoal: user.yearly_goal || 150,
         createdAt: user.created_at
@@ -257,7 +272,7 @@ router.post('/link-partner', authenticateToken, async (req, res) => {
         // On rapatrie les souvenirs déjà créés par l'utilisateur dans le couple commun
         // (auparavant ils étaient supprimés en cascade !)
         if (oldCoupleId && oldCoupleId !== targetCoupleId) {
-            for (const t of ['activities', 'messages', 'photos', 'special_dates']) {
+            for (const t of ['activities', 'messages', 'photos', 'special_dates', 'wishes']) {
                 await connection.query(`UPDATE \`${t}\` SET couple_id = ? WHERE couple_id = ?`, [targetCoupleId, oldCoupleId]);
             }
             const [old] = await connection.query('SELECT couple_start_date FROM couples WHERE id = ?', [oldCoupleId]);
@@ -339,6 +354,7 @@ router.put('/profile', authenticateToken, async (req, res) => {
         }
 
         await connection.commit();
+        realtime.changed(req.user, 'profile');
         await sendSession(res, req.user.id, 200, 'Profil mis à jour avec succès.');
     } catch (error) {
         await connection.rollback();
@@ -346,6 +362,58 @@ router.put('/profile', authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'Erreur serveur.' });
     } finally {
         connection.release();
+    }
+});
+
+// Photo de profil
+function removeAvatarFile(url) {
+    if (url && url.startsWith('/uploads/avatars/')) {
+        fs.unlink(path.join(AVATAR_DIR, path.basename(url)), () => {});
+    }
+}
+
+router.post('/avatar', authenticateToken, avatarUpload.single('avatar'), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: 'Choisissez une image (JPG, PNG, WebP).' });
+        fs.mkdirSync(AVATAR_DIR, { recursive: true });
+        const base = `${req.user.id}-${crypto.randomBytes(5).toString('hex')}`;
+        let filename;
+        if (sharp) {
+            filename = `${base}.webp`;
+            await sharp(req.file.buffer, { failOn: 'none' }).rotate()
+                .resize(320, 320, { fit: 'cover', position: 'attention' })
+                .webp({ quality: 82 })
+                .toFile(path.join(AVATAR_DIR, filename));
+        } else {
+            const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[req.file.mimetype];
+            const b = req.file.buffer;
+            const valid = (b[0] === 0xFF && b[1] === 0xD8) || b.slice(1, 4).toString() === 'PNG' ||
+                b.slice(0, 4).toString() === 'GIF8' || b.slice(8, 12).toString() === 'WEBP';
+            if (!valid) return res.status(400).json({ error: 'Fichier non reconnu comme image.' });
+            filename = base + ext;
+            fs.writeFileSync(path.join(AVATAR_DIR, filename), b);
+        }
+        const [old] = await promisePool.query('SELECT avatar_url FROM users WHERE id = ?', [req.user.id]);
+        await promisePool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [`/uploads/avatars/${filename}`, req.user.id]);
+        removeAvatarFile(old[0]?.avatar_url);
+        realtime.changed(req.user, 'profile');
+        await sendSession(res, req.user.id, 200, 'Photo de profil mise à jour.');
+    } catch (error) {
+        console.error('Erreur avatar:', error);
+        res.status(500).json({ error: 'Impossible d\'enregistrer la photo.' });
+    }
+});
+
+router.delete('/avatar', authenticateToken, async (req, res) => {
+    try {
+        const [old] = await promisePool.query('SELECT avatar_url FROM users WHERE id = ?', [req.user.id]);
+        await promisePool.query('UPDATE users SET avatar_url = NULL WHERE id = ?', [req.user.id]);
+        removeAvatarFile(old[0]?.avatar_url);
+        realtime.changed(req.user, 'profile');
+        await sendSession(res, req.user.id, 200, 'Photo de profil retirée.');
+    } catch (error) {
+        console.error('Erreur avatar:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 

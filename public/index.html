@@ -9,11 +9,11 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Cosy Diary">
     <title>Cosy Diary</title>
-    <script src="/js/theme.js?v=4.0.0"></script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:ital,opsz,wght,SOFT@0,9..144,400..700,100;1,9..144,400,100&display=swap">
-    <link rel="stylesheet" href="/css/main.css?v=4.0.0">
+    <script src="/js/theme.js?v=4.1.0"></script>
+    <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
+    <link rel="stylesheet" href="/css/main.css?v=4.1.0">
     <link rel="icon" href="/icons/favicon-64.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
@@ -52,6 +52,14 @@
         <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></symbol>
         <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
         <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+        <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></symbol>
+        <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+        <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+        <symbol id="i-phone" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></symbol>
+        <symbol id="i-wish" viewBox="0 0 24 24"><path d="M12 2v4M12 18v4M4.9 4.9l2.8 2.8M16.3 16.3l2.8 2.8M2 12h4M18 12h4M4.9 19.1l2.8-2.8M16.3 7.7l2.8-2.8"/></symbol>
+        <symbol id="i-camera" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></symbol>
+        <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M7 16h10"/></symbol>
+        <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8M16 6l-4-4-4 4M12 2v13"/></symbol>
         <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
     </svg>
 
@@ -68,10 +76,13 @@
                 <a class="nav-item" href="#home" data-nav="home"><svg class="ic"><use href="#i-home"/></svg>Accueil</a>
                 <a class="nav-item" href="#journal" data-nav="journal"><svg class="ic"><use href="#i-book"/></svg>Journal</a>
                 <a class="nav-item" href="#album" data-nav="album"><svg class="ic"><use href="#i-image"/></svg>Album photo</a>
+                <a class="nav-item" href="#envies" data-nav="envies"><svg class="ic"><use href="#i-wish"/></svg>Nos envies</a>
                 <a class="nav-item" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-chat"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
                 <a class="nav-item" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg>Nous deux</a>
             </nav>
             <div class="sidebar-foot">
+                <button class="nav-item hidden" id="sidebarInstall" type="button"><svg class="ic"><use href="#i-phone"/></svg>Installer l'application</button>
+                <button class="nav-item" type="button" data-action="shortcuts" title="Raccourcis clavier (?)"><svg class="ic"><use href="#i-keyboard"/></svg>Raccourcis</button>
                 <a href="#profile" class="me-link" data-nav="profile">
                     <span class="avatar" data-my-initial>?</span>
                     <span class="meta"><span class="name" data-my-name>…</span><span class="sub">Mon profil</span></span>
@@ -80,6 +91,8 @@
         </aside>
 
         <main class="main">
+            <div class="banner hidden" id="offlineBanner">📡 Hors ligne : affichage des dernières données enregistrées</div>
+            <div class="banner banner-update hidden" id="updateBanner">✨ Une nouvelle version de Cosy Diary est disponible <button class="btn btn-sm btn-light-solid" id="updateBtn">Mettre à jour</button></div>
             <!-- Barre du haut (mobile) -->
             <header class="topbar">
                 <a href="#home" class="brand" data-nav="home">
@@ -104,6 +117,15 @@
                     <div class="hero-counter" id="heroCounter">
                         <span class="num" id="daysTogether">–</span>
                         <span class="lbl" id="daysTogetherLbl">jours ensemble</span>
+                    </div>
+                </div>
+
+                <div class="card install-card hidden" id="installCard">
+                    <div class="stat-ic terra"><svg class="ic"><use href="#i-phone"/></svg></div>
+                    <div class="install-text"><strong>Installez Cosy Diary sur votre téléphone</strong><span id="installHint">Accès en un geste, plein écran, notifications.</span></div>
+                    <div class="install-actions">
+                        <button class="btn btn-primary btn-sm" id="installBtn">Installer</button>
+                        <button class="icon-btn" id="installDismiss" aria-label="Plus tard"><svg class="ic ic-sm"><use href="#i-x"/></svg></button>
                     </div>
                 </div>
 
@@ -142,6 +164,13 @@
                                 <a href="#nous" class="link-btn" data-nav="nous">Gérer<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
                             </div>
                             <div class="event-list" id="upcomingEvents"></div>
+                        </div>
+                        <div class="card">
+                            <div class="card-head">
+                                <h2 class="card-title">Nos envies</h2>
+                                <a href="#envies" class="link-btn" data-nav="envies">Toutes<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
+                            </div>
+                            <div id="homeWishes"></div>
                         </div>
                         <div class="card">
                             <h2 class="card-title"><svg class="ic" style="color:var(--accent)"><use href="#i-target"/></svg>Objectif <span id="goalYear"></span></h2>
@@ -185,6 +214,12 @@
                     <button class="btn btn-primary" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
                 </div>
                 <div class="toolbar">
+                    <label class="search">
+                        <span class="sr-only">Rechercher une photo</span>
+                        <svg class="ic"><use href="#i-search"/></svg>
+                        <input type="search" class="input" id="albumSearch" placeholder="Rechercher une légende…">
+                    </label>
+                    <button class="chip" id="albumFav" aria-pressed="false"><svg class="ic ic-sm"><use href="#i-heart"/></svg>Favorites</button>
                     <select class="select" id="albumYear" aria-label="Filtrer par année"><option value="">Toutes les années</option></select>
                     <div class="segmented" role="group" aria-label="Ordre">
                         <button data-album-order="desc" class="active">Plus récentes</button>
@@ -192,6 +227,23 @@
                     </div>
                 </div>
                 <div id="albumList"></div>
+            </section>
+
+            <!-- ============ ENVIES ============ -->
+            <section class="page hidden" id="page-envies" data-page="envies">
+                <div class="page-head">
+                    <div>
+                        <span class="eyebrow">À faire ensemble</span>
+                        <h1 class="page-title">Nos envies</h1>
+                        <p class="page-sub" id="wishesSub">Voyages, restos, expériences… notre liste de choses à vivre à deux.</p>
+                    </div>
+                </div>
+                <form class="card wish-add" id="wishForm" autocomplete="off">
+                    <input class="input" id="wishTitle" maxlength="255" placeholder="Une envie ? « Dormir dans une cabane dans les arbres »" aria-label="Nouvelle envie">
+                    <select class="select" id="wishCat" aria-label="Catégorie"><option value="">Catégorie</option></select>
+                    <button class="btn btn-primary" type="submit"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Ajouter</button>
+                </form>
+                <div id="wishList"></div>
             </section>
 
             <!-- ============ MESSAGES ============ -->
@@ -267,6 +319,7 @@
                             <div class="duration" id="nousDuration"></div>
                             <div style="display:flex;gap:.5rem;margin-top:1.2rem;flex-wrap:wrap">
                                 <a href="#chat" data-nav="chat" class="btn btn-primary btn-sm"><svg class="ic ic-sm"><use href="#i-chat"/></svg>Écrire</a>
+                                <a href="#envies" data-nav="envies" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-wish"/></svg>Nos envies</a>
                                 <a href="#profile" data-nav="profile" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-edit"/></svg>Date de début, objectif…</a>
                             </div>
                         </div>
@@ -284,7 +337,13 @@
             <!-- ============ PROFIL ============ -->
             <section class="page hidden" id="page-profile" data-page="profile">
                 <div class="profile-head">
-                    <span class="avatar avatar-xl" data-my-initial>?</span>
+                    <div class="avatar-edit">
+                        <span class="avatar avatar-xl" data-my-initial>?</span>
+                        <label class="avatar-edit-btn" title="Changer ma photo">
+                            <input type="file" accept="image/*" class="sr-only" id="avatarInput">
+                            <svg class="ic ic-sm"><use href="#i-camera"/></svg>
+                        </label>
+                    </div>
                     <div>
                         <span class="eyebrow">Mon profil</span>
                         <h2 data-my-name>…</h2>
@@ -312,6 +371,27 @@
                     </div>
                     <div class="stack">
                         <div class="card">
+                            <h2 class="card-title">Application</h2>
+                            <div class="setting-row" id="installRow">
+                                <div><div class="t">Installer sur cet appareil</div><div class="d" id="installRowHint">Plein écran, accès depuis l'écran d'accueil</div></div>
+                                <button class="btn btn-secondary btn-sm" id="installBtn2"><svg class="ic ic-sm"><use href="#i-phone"/></svg>Installer</button>
+                            </div>
+                            <div class="setting-row">
+                                <div><div class="t">Notifications</div><div class="d" id="pushHint">Messages, nouvelles photos, rappels des dates</div></div>
+                                <div style="display:flex;gap:.4rem;align-items:center">
+                                    <button class="btn btn-ghost btn-sm hidden" id="pushTest">Tester</button>
+                                    <label class="switch"><input type="checkbox" id="pushToggle"><span></span><span class="sr-only">Activer les notifications</span></label>
+                                </div>
+                            </div>
+                            <div class="setting-row">
+                                <div><div class="t">Photo de profil</div><div class="d">Visible par votre moitié</div></div>
+                                <div style="display:flex;gap:.4rem">
+                                    <label class="btn btn-secondary btn-sm"><input type="file" accept="image/*" class="sr-only" id="avatarInput2">Changer</label>
+                                    <button class="btn btn-ghost btn-sm hidden" id="avatarRemove">Retirer</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="card">
                             <h2 class="card-title">Apparence</h2>
                             <div class="setting-row">
                                 <div><div class="t">Thème</div><div class="d">Clair, sombre ou selon l'appareil</div></div>
@@ -335,6 +415,10 @@
                         </form>
                         <div class="card">
                             <h2 class="card-title">Compte</h2>
+                            <div class="setting-row">
+                                <div><div class="t">Télécharger nos données</div><div class="d">Archive .zip : souvenirs, messages, dates, envies et toutes les photos</div></div>
+                                <a class="btn btn-secondary btn-sm" href="/api/export" id="exportBtn" download><svg class="ic ic-sm"><use href="#i-download"/></svg>Exporter</a>
+                            </div>
                             <div class="setting-row hidden" id="unlinkRow">
                                 <div><div class="t">Délier nos comptes</div><div class="d">Vos souvenirs communs sont conservés</div></div>
                                 <button class="btn btn-danger btn-sm" data-action="unlink">Délier</button>
@@ -377,6 +461,10 @@
                 <div class="field"><span class="label">Catégorie</span><div class="chips" id="acCats"></div></div>
                 <div class="field"><span class="label">Coup de cœur</span><div class="mood-picker" id="acMood"></div></div>
                 <div class="field"><label class="label" for="acText">Notre ressenti <span class="opt">(facultatif)</span></label><textarea class="textarea" id="acText" maxlength="5000" placeholder="Ce qu'on veut se rappeler…"></textarea></div>
+                <div class="field hidden" id="acPhotosField">
+                    <span class="label">Photos de ce souvenir</span>
+                    <div class="ac-photos" id="acPhotos"></div>
+                </div>
                 <p class="form-error" id="acError"></p>
             </div>
             <div class="modal-foot">
@@ -406,6 +494,10 @@
                     <button type="button" class="btn btn-secondary btn-sm" id="bulkApply">Appliquer</button>
                 </div>
                 <div class="upload-list" id="uploadList"></div>
+                <div class="field hidden" id="uploadActivityField" style="margin:1rem 0 0">
+                    <label class="label" for="uploadActivity">Rattacher à un souvenir <span class="opt">(facultatif)</span></label>
+                    <select class="select" id="uploadActivity"><option value="">— Aucun —</option></select>
+                </div>
                 <p class="hint" style="margin-top:.8rem">💡 La date est facultative : les photos se rangent toutes seules dans l'ordre chronologique. Si la photo contient sa date de prise de vue, elle est remplie automatiquement.</p>
                 <div class="progress hidden" id="uploadProgress"><div></div></div>
                 <p class="form-error" id="uploadError"></p>
@@ -431,6 +523,10 @@
                     <label class="label" for="peDate">Date de la photo <span class="opt">(facultatif)</span></label>
                     <input type="date" class="input" id="peDate">
                     <span class="hint">Sans date, la photo est classée à sa date d'ajout.</span>
+                </div>
+                <div class="field">
+                    <label class="label" for="peActivity">Souvenir associé <span class="opt">(facultatif)</span></label>
+                    <select class="select" id="peActivity"><option value="">— Aucun —</option></select>
                 </div>
             </div>
             <div class="modal-foot">
@@ -469,6 +565,72 @@
         </form>
     </div>
 
+    <!-- ============ ENVIE RÉALISÉE ============ -->
+    <div class="modal-backdrop" id="wishDoneModal">
+        <form class="modal modal-sm" id="wishDoneForm">
+            <div class="modal-head">
+                <h2>Envie réalisée 🎉</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="wdId">
+                <p class="muted" id="wdTitle" style="margin-bottom:1rem"></p>
+                <div class="field"><label class="label" for="wdDate">Quand ?</label><input type="date" class="input" id="wdDate" required></div>
+                <label style="display:flex;gap:.5rem;align-items:center;font-size:.9rem"><input type="checkbox" id="wdCreate" checked> L'ajouter à notre journal de souvenirs</label>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+                <button type="submit" class="btn btn-primary">C'est fait !</button>
+            </div>
+        </form>
+    </div>
+
+    <!-- ============ RACCOURCIS ============ -->
+    <div class="modal-backdrop" id="shortcutsModal">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <h2>Raccourcis clavier</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body">
+                <dl class="kbd-list">
+                    <div><dt><kbd>N</kbd></dt><dd>Nouveau souvenir</dd></div>
+                    <div><dt><kbd>P</kbd></dt><dd>Ajouter des photos</dd></div>
+                    <div><dt><kbd>E</kbd></dt><dd>Nouvelle envie</dd></div>
+                    <div><dt><kbd>/</kbd></dt><dd>Rechercher</dd></div>
+                    <div><dt><kbd>1</kbd>…<kbd>7</kbd></dt><dd>Accueil, Journal, Album, Envies, Messages, Nous, Profil</dd></div>
+                    <div><dt><kbd>←</kbd> <kbd>→</kbd></dt><dd>Photo précédente / suivante</dd></div>
+                    <div><dt><kbd>F</kbd></dt><dd>Photo favorite (visionneuse)</dd></div>
+                    <div><dt><kbd>Échap</kbd></dt><dd>Fermer</dd></div>
+                    <div><dt><kbd>?</kbd></dt><dd>Afficher cette aide</dd></div>
+                </dl>
+                <p class="hint" style="margin-top:.8rem">Astuce : glissez des photos n'importe où sur la page Album pour les ajouter.</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ INSTALLATION iOS ============ -->
+    <div class="modal-backdrop" id="iosInstallModal">
+        <div class="modal modal-sm">
+            <div class="modal-head">
+                <h2>Installer sur iPhone</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body">
+                <ol class="steps">
+                    <li>Ouvrez ce site dans <strong>Safari</strong></li>
+                    <li>Touchez <strong>Partager</strong> <svg class="ic ic-sm" style="vertical-align:-3px"><use href="#i-share"/></svg> en bas de l'écran</li>
+                    <li>Choisissez <strong>« Sur l'écran d'accueil »</strong></li>
+                    <li>Ouvrez Cosy Diary depuis l'icône, puis activez les notifications dans votre profil</li>
+                </ol>
+            </div>
+            <div class="modal-foot"><button type="button" class="btn btn-primary" data-close>Compris</button></div>
+        </div>
+    </div>
+
+    <!-- ============ DÉPÔT GLOBAL ============ -->
+    <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos</strong><span>elles seront ajoutées à l'album</span></div></div>
+
     <!-- ============ CONFIRMATION ============ -->
     <div class="modal-backdrop" id="confirmModal">
         <div class="modal modal-sm">
@@ -486,6 +648,8 @@
         <div class="lb-top">
             <span class="lb-count" id="lbCount"></span>
             <div class="lb-tools">
+                <button class="icon-btn" id="lbFav" aria-label="Favorite" aria-pressed="false"><svg class="ic"><use href="#i-heart"/></svg></button>
+                <button class="icon-btn hidden" id="lbShare" aria-label="Partager"><svg class="ic"><use href="#i-share"/></svg></button>
                 <button class="icon-btn" id="lbEdit" aria-label="Modifier"><svg class="ic"><use href="#i-edit"/></svg></button>
                 <a class="icon-btn" id="lbDownload" aria-label="Télécharger" download><svg class="ic"><use href="#i-download"/></svg></a>
                 <button class="icon-btn" id="lbDelete" aria-label="Supprimer"><svg class="ic"><use href="#i-trash"/></svg></button>
@@ -500,13 +664,15 @@
         <div class="lb-info">
             <div class="lb-caption" id="lbCaption"></div>
             <div class="lb-date" id="lbDate"></div>
+            <a href="#journal" class="lb-activity hidden" id="lbActivity"></a>
         </div>
     </div>
 
     <div class="toasts" id="toasts" aria-live="polite"></div>
 
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/exif.js?v=4.0.0"></script>
-    <script src="/js/app.js?v=4.0.0"></script>
+    <script src="/js/exif.js?v=4.1.0"></script>
+    <script src="/js/pwa.js?v=4.1.0"></script>
+    <script src="/js/app.js?v=4.1.0"></script>
 </body>
 </html>

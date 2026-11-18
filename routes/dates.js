@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
+const realtime = require('../lib/realtime');
 
 router.use(authenticateToken);
 
@@ -46,6 +47,7 @@ router.post('/', async (req, res) => {
             'INSERT INTO special_dates (couple_id, user_id, title, date, type, recurring, notes) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [req.user.coupleId, req.user.id, d.title, d.date, d.type, d.recurring, d.notes]
         );
+        realtime.changed(req.user, 'dates');
         res.status(201).json({ id: r.insertId, ...d });
     } catch (error) {
         console.error('Erreur lors de l\'ajout de la date:', error);
@@ -75,6 +77,7 @@ router.put('/:id', async (req, res) => {
             'UPDATE special_dates SET title = ?, date = ?, type = ?, recurring = ?, notes = ? WHERE id = ?',
             [d.title, d.date, d.type, d.recurring, d.notes, req.params.id]
         );
+        realtime.changed(req.user, 'dates');
         res.json({ id: Number(req.params.id), ...d });
     } catch (error) {
         console.error('Erreur lors de la modification de la date:', error);
@@ -86,6 +89,7 @@ router.delete('/:id', async (req, res) => {
     try {
         if (!(await owned(req, res))) return;
         await promisePool.query('DELETE FROM special_dates WHERE id = ?', [req.params.id]);
+        realtime.changed(req.user, 'dates');
         res.status(204).send();
     } catch (error) {
         console.error('Erreur lors de la suppression de la date:', error);
