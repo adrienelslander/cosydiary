@@ -1,336 +1,439 @@
 const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
-const { v4: uuidv4 } = require('uuid');
-const { promisePool } = require('../config/db');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
 const multer = require('multer');
-const { authenticateToken, generateToken, setAuthCookie } = require('../middleware/auth');
+const { promisePool } = require('../config/db');
+const {
+    authenticateToken, generateToken, setAuthCookie, clearAuthCookie, loadUser
+} = require('../middleware/auth');
 const realtime = require('../lib/realtime');
+const push = require('../lib/push');
+const mailer = require('../lib/mailer');
+const { rateLimit } = require('../lib/ratelimit');
+const { findPartner, giveOwnCouple, copyCoupleData, newCode, COUPLE_TABLES } = require('../lib/couple');
+const { UPLOAD_DIR } = require('../lib/images');
+const { stripJpegLocation } = require('../lib/privacy');
 
-const AVATAR_DIR = path.join(__dirname, '..', 'public', 'uploads', 'avatars');
+const SALT_ROUNDS = 12;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars');
+
+let sharp = null;
+try { sharp = require('sharp'); } catch (e) { sharp = null; }
+
 const avatarUpload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024, files: 1 },
     fileFilter: (req, file, cb) => cb(null, /^image\/(jpeg|png|webp|gif)$/.test(file.mimetype))
 });
-let sharp = null;
-try { sharp = require('sharp'); } catch (e) { sharp = null; }
-
-const SALT_ROUNDS = 12;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 // -------------------------------------------------------------
-// Limitation simple des tentatives de connexion (anti-bruteforce)
+// Limites de débit
 // -------------------------------------------------------------
-const attempts = new Map();
-const WINDOW_MS = 15 * 60 * 1000;
-const MAX_ATTEMPTS = 10;
-
-function tooManyAttempts(key) {
-    const now = Date.now();
-    const entry = attempts.get(key);
-    if (!entry || now - entry.first > WINDOW_MS) return false;
-    return entry.count >= MAX_ATTEMPTS;
-}
-
-function recordFailure(key) {
-    const now = Date.now();
-    const entry = attempts.get(key);
-    if (!entry || now - entry.first > WINDOW_MS) {
-        attempts.set(key, { first: now, count: 1 });
-    } else {
-        entry.count++;
-    }
-}
-
-setInterval(() => {
-    const now = Date.now();
-    for (const [k, v] of attempts) if (now - v.first > WINDOW_MS) attempts.delete(k);
-}, WINDOW_MS).unref();
+const loginLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, max: 10,
+    key: (req) => `${req.ip}|${String(req.body?.email || '').toLowerCase()}`,
+    message: 'Trop de tentatives. Réessayez dans quelques minutes.'
+});
+const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, key: (req) => req.ip, message: 'Trop d\'inscriptions depuis cette connexion. Réessayez plus tard.' });
+const linkLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'Trop de demandes de liaison. Réessayez dans une heure.' });
+const forgotLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, key: (req) => req.ip, message: 'Trop de demandes. Réessayez plus tard.' });
 
 // -------------------------------------------------------------
 // Helpers
 // -------------------------------------------------------------
-function newCode() {
-    return uuidv4().replace(/-/g, '').substring(0, 8).toUpperCase();
-}
+const cleanDate = (v) => (v && DATE_RE.test(v) ? v : null);
+const sha256 = (v) => crypto.createHash('sha256').update(v).digest('hex');
 
-function cleanDate(value) {
-    if (!value) return null;
-    return DATE_RE.test(value) ? value : null;
+/** Mode d'inscription : 'invite' (défaut), 'open' ou 'closed'. Le tout premier compte est toujours autorisé. */
+async function registrationMode() {
+    const mode = ['open', 'invite', 'closed'].includes(process.env.REGISTRATION) ? process.env.REGISTRATION : 'invite';
+    const [[{ n }]] = await promisePool.query('SELECT COUNT(*) AS n FROM users');
+    return { mode: Number(n) === 0 ? 'open' : mode, firstUser: Number(n) === 0 };
 }
 
 async function buildProfile(userId) {
-    const [users] = await promisePool.query(
-        `SELECT u.id, u.email, u.username, u.couple_code, u.couple_id, u.partner_id,
-                u.birthday, u.bio, u.avatar_url, u.created_at, c.couple_start_date, c.yearly_goal
-         FROM users u
-         LEFT JOIN couples c ON u.couple_id = c.id
+    const [rows] = await promisePool.query(
+        `SELECT u.id, u.email, u.username, u.couple_code, u.couple_id, u.birthday, u.bio, u.avatar_url,
+                u.created_at, u.token_version, c.couple_start_date, c.yearly_goal
+         FROM users u LEFT JOIN couples c ON u.couple_id = c.id
          WHERE u.id = ?`,
         [userId]
     );
-    if (users.length === 0) return null;
-    const user = users[0];
-
-    let partner = null;
-    if (user.partner_id) {
-        const [partners] = await promisePool.query(
-            'SELECT id, username, email, birthday, bio, avatar_url AS avatarUrl FROM users WHERE id = ?',
-            [user.partner_id]
-        );
-        if (partners.length) partner = partners[0];
-    }
-
+    if (!rows.length) return null;
+    const u = rows[0];
+    const p = await findPartner(promisePool, u.id, u.couple_id);
     return {
-        id: user.id,
-        email: user.email,
-        username: user.username,
-        coupleCode: user.couple_code,
-        coupleId: user.couple_id,
-        partnerId: user.partner_id,
-        partner,
-        birthday: user.birthday,
-        bio: user.bio,
-        avatarUrl: user.avatar_url || null,
-        coupleStartDate: user.couple_start_date,
-        yearlyGoal: user.yearly_goal || 150,
-        createdAt: user.created_at
+        id: u.id,
+        email: u.email,
+        username: u.username,
+        coupleCode: u.couple_code,
+        coupleId: u.couple_id,
+        partnerId: p?.id || null,
+        partner: p ? { id: p.id, username: p.username, email: p.email, birthday: p.birthday, bio: p.bio, avatarUrl: p.avatar_url || null } : null,
+        birthday: u.birthday,
+        bio: u.bio,
+        avatarUrl: u.avatar_url || null,
+        coupleStartDate: u.couple_start_date,
+        yearlyGoal: u.yearly_goal || 150,
+        createdAt: u.created_at,
+        tokenVersion: u.token_version || 0
     };
 }
 
-async function sendSession(res, userId, status = 200, message) {
+/** Ouvre / rafraîchit la session (cookie httpOnly uniquement : le jeton n'est jamais exposé au JavaScript) */
+async function sendSession(req, res, userId, status = 200, message) {
     const profile = await buildProfile(userId);
-    const token = generateToken(profile);
-    setAuthCookie(res, token);
-    res.status(status).json({ message, user: profile, token });
+    setAuthCookie(req, res, generateToken(profile));
+    delete profile.tokenVersion;
+    res.status(status).json({ message, user: profile });
+}
+
+/**
+ * Réunit deux comptes : `joinerId` rejoint le couple de `hostId`.
+ * Les souvenirs déjà créés par chacun sont tous conservés dans le couple commun.
+ */
+async function joinCouples(conn, joinerId, hostId) {
+    const [[host]] = await conn.query('SELECT id, couple_id, couple_code FROM users WHERE id = ? FOR UPDATE', [hostId]);
+    const [[joiner]] = await conn.query('SELECT id, couple_id FROM users WHERE id = ? FOR UPDATE', [joinerId]);
+    if (!host || !joiner) throw Object.assign(new Error('Compte introuvable.'), { status: 404 });
+
+    let target = host.couple_id;
+    if (!target) target = await giveOwnCouple(conn, host.id, host.couple_code);
+
+    const [members] = await conn.query('SELECT id FROM users WHERE couple_id IN (?, ?) AND id NOT IN (?, ?)',
+        [target, joiner.couple_id || 0, host.id, joiner.id]);
+    if (members.length) throw Object.assign(new Error('L\'un de vous est déjà en couple.'), { status: 400 });
+
+    const old = joiner.couple_id;
+    if (old && old !== target) {
+        for (const t of COUPLE_TABLES) {
+            await conn.query(`UPDATE \`${t}\` SET couple_id = ? WHERE couple_id = ?`, [target, old]);
+        }
+        const [[o]] = await conn.query('SELECT couple_start_date FROM couples WHERE id = ?', [old]);
+        if (o?.couple_start_date) {
+            await conn.query('UPDATE couples SET couple_start_date = COALESCE(couple_start_date, ?) WHERE id = ?', [o.couple_start_date, target]);
+        }
+    }
+    await conn.query('UPDATE users SET couple_id = ?, partner_id = ? WHERE id = ?', [target, host.id, joiner.id]);
+    await conn.query('UPDATE users SET partner_id = ? WHERE id = ?', [joiner.id, host.id]);
+    if (old && old !== target) await conn.query('DELETE FROM couples WHERE id = ?', [old]);
+    await conn.query('DELETE FROM link_requests WHERE from_user_id IN (?, ?) OR to_user_id IN (?, ?)', [host.id, joiner.id, host.id, joiner.id]);
+    await conn.query('UPDATE invitations SET used_at = NOW() WHERE user_id IN (?, ?) AND used_at IS NULL', [host.id, joiner.id]);
+}
+
+function notifyLinked(a, b) {
+    realtime.emitTo(a, 'partner-linked', {});
+    realtime.emitTo(b, 'partner-linked', {});
 }
 
 // -------------------------------------------------------------
-// Inscription
+// Configuration publique
 // -------------------------------------------------------------
-router.post('/register', async (req, res) => {
+router.get('/config', async (req, res) => {
+    try {
+        const { mode, firstUser } = await registrationMode();
+        res.json({ registration: mode, firstUser, passwordResetByEmail: mailer.enabled() });
+    } catch (e) {
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// Vérifier une invitation (page d'inscription)
+router.get('/invitations/:token', async (req, res) => {
+    const [rows] = await promisePool.query(
+        `SELECT i.token, u.username FROM invitations i JOIN users u ON u.id = i.user_id
+         WHERE i.token = ? AND i.used_at IS NULL AND i.expires_at > NOW()`,
+        [String(req.params.token)]
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Invitation invalide ou expirée.' });
+    res.json({ valid: true, inviterName: rows[0].username });
+});
+
+// -------------------------------------------------------------
+// Inscription (sur invitation par défaut)
+// -------------------------------------------------------------
+router.post('/register', registerLimiter, async (req, res) => {
     const email = String(req.body.email || '').trim().toLowerCase();
     const username = String(req.body.username || '').trim();
     const { password, confirmPassword } = req.body;
+    const inviteToken = String(req.body.invite || '').trim();
 
-    if (!email || !username || !password || !confirmPassword) {
-        return res.status(400).json({ error: 'Tous les champs sont requis.' });
-    }
-    if (!EMAIL_RE.test(email)) {
-        return res.status(400).json({ error: 'Adresse email invalide.' });
-    }
-    if (username.length > 100) {
-        return res.status(400).json({ error: 'Le prénom est trop long.' });
-    }
-    if (password !== confirmPassword) {
-        return res.status(400).json({ error: 'Les mots de passe ne correspondent pas.' });
-    }
-    if (String(password).length < 8) {
-        return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
-    }
+    if (!email || !username || !password || !confirmPassword) return res.status(400).json({ error: 'Tous les champs sont requis.' });
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Adresse email invalide.' });
+    if (username.length > 100) return res.status(400).json({ error: 'Le prénom est trop long.' });
+    if (password !== confirmPassword) return res.status(400).json({ error: 'Les mots de passe ne correspondent pas.' });
+    if (String(password).length < 8) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
 
     const connection = await promisePool.getConnection();
     try {
-        await connection.beginTransaction();
+        const { mode } = await registrationMode();
+        let invite = null;
+        if (inviteToken) {
+            const [inv] = await connection.query(
+                'SELECT token, user_id FROM invitations WHERE token = ? AND used_at IS NULL AND expires_at > NOW()',
+                [inviteToken]
+            );
+            invite = inv[0] || null;
+            if (!invite) return res.status(400).json({ error: 'Cette invitation est invalide ou a expiré.' });
+        } else if (mode !== 'open') {
+            return res.status(403).json({
+                error: mode === 'closed'
+                    ? 'Les inscriptions sont fermées.'
+                    : 'Les inscriptions se font sur invitation : demandez un lien d\'invitation à votre moitié.'
+            });
+        }
 
+        await connection.beginTransaction();
         const [existing] = await connection.query('SELECT id FROM users WHERE email = ?', [email]);
-        if (existing.length > 0) {
+        if (existing.length) {
             await connection.rollback();
             return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
         }
 
-        const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-        const coupleCode = newCode();
-
-        const [coupleResult] = await connection.query(
-            'INSERT INTO couples (couple_code) VALUES (?)',
-            [coupleCode]
-        );
-        const [result] = await connection.query(
+        const passwordHash = await bcrypt.hash(String(password), SALT_ROUNDS);
+        let code = newCode();
+        for (let i = 0; i < 5; i++) {
+            const [t] = await connection.query('SELECT id FROM users WHERE couple_code = ? UNION SELECT id FROM couples WHERE couple_code = ?', [code, code]);
+            if (!t.length) break;
+            code = newCode();
+        }
+        const [c] = await connection.query('INSERT INTO couples (couple_code) VALUES (?)', [code]);
+        const [r] = await connection.query(
             'INSERT INTO users (email, username, password_hash, couple_code, couple_id) VALUES (?, ?, ?, ?, ?)',
-            [email, username, passwordHash, coupleCode, coupleResult.insertId]
+            [email, username.substring(0, 100), passwordHash, code, c.insertId]
         );
+
+        // Invitation : la personne qui a invité l'a voulu → liaison immédiate
+        if (invite) {
+            const [[host]] = await connection.query('SELECT couple_id FROM users WHERE id = ?', [invite.user_id]);
+            const [others] = await connection.query('SELECT id FROM users WHERE couple_id = ? AND id <> ?', [host?.couple_id || 0, invite.user_id]);
+            if (host && !others.length) {
+                await joinCouples(connection, r.insertId, invite.user_id);
+            }
+            await connection.query('UPDATE invitations SET used_at = NOW() WHERE token = ?', [invite.token]);
+        }
 
         await connection.commit();
-        await sendSession(res, result.insertId, 201, 'Compte créé avec succès !');
+        if (invite) notifyLinked(invite.user_id, r.insertId);
+        await sendSession(req, res, r.insertId, 201, 'Compte créé avec succès !');
     } catch (error) {
-        await connection.rollback();
+        await connection.rollback().catch(() => {});
         console.error('Erreur lors de l\'inscription:', error);
-        res.status(500).json({ error: 'Erreur serveur lors de l\'inscription.' });
+        res.status(error.status || 500).json({ error: error.status ? error.message : 'Erreur serveur lors de l\'inscription.' });
     } finally {
         connection.release();
     }
 });
 
 // -------------------------------------------------------------
-// Connexion
+// Connexion / déconnexion
 // -------------------------------------------------------------
-router.post('/login', async (req, res) => {
+router.post('/login', loginLimiter, async (req, res) => {
     try {
         const email = String(req.body.email || '').trim().toLowerCase();
         const { password } = req.body;
+        if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
-        if (!email || !password) {
-            return res.status(400).json({ error: 'Email et mot de passe requis.' });
-        }
-
-        const key = `${req.ip}|${email}`;
-        if (tooManyAttempts(key)) {
-            return res.status(429).json({ error: 'Trop de tentatives. Réessayez dans quelques minutes.' });
-        }
-
-        const [users] = await promisePool.query(
-            'SELECT id, password_hash FROM users WHERE email = ?',
-            [email]
-        );
-
+        const [users] = await promisePool.query('SELECT id, password_hash FROM users WHERE email = ?', [email]);
         const isValid = users.length > 0 && await bcrypt.compare(String(password), users[0].password_hash);
-        if (!isValid) {
-            recordFailure(key);
-            return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
-        }
+        if (!isValid) return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
 
-        attempts.delete(key);
-        await sendSession(res, users[0].id, 200, 'Connexion réussie !');
+        loginLimiter.reset(req);
+        await sendSession(req, res, users[0].id, 200, 'Connexion réussie !');
     } catch (error) {
         console.error('Erreur lors de la connexion:', error);
         res.status(500).json({ error: 'Erreur serveur lors de la connexion.' });
     }
 });
 
-// Déconnexion
 router.post('/logout', (req, res) => {
-    res.clearCookie('token');
+    clearAuthCookie(res);
     res.json({ message: 'Déconnexion réussie.' });
 });
 
-// -------------------------------------------------------------
-// Routes authentifiées
-// -------------------------------------------------------------
+// Déconnecter TOUS les appareils (révoque toutes les sessions)
+router.post('/logout-all', authenticateToken, async (req, res) => {
+    await promisePool.query('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [req.user.id]);
+    await promisePool.query('DELETE FROM push_subscriptions WHERE user_id = ?', [req.user.id]);
+    realtime.emitTo(req.user.id, 'session-revoked', {});
+    clearAuthCookie(res);
+    res.json({ message: 'Tous vos appareils ont été déconnectés.' });
+});
 
-// Profil (renvoie aussi un token rafraîchi, toujours synchronisé avec la base)
+// Profil (rafraîchit aussi la session)
 router.get('/me', authenticateToken, async (req, res) => {
     try {
-        const profile = await buildProfile(req.user.id);
-        if (!profile) return res.status(404).json({ error: 'Utilisateur non trouvé.' });
-        const token = generateToken(profile);
-        setAuthCookie(res, token);
-        res.json({ user: profile, token });
+        await sendSession(req, res, req.user.id);
     } catch (error) {
         console.error('Erreur lors de la récupération du profil:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Lier un partenaire avec son code
-router.post('/link-partner', authenticateToken, async (req, res) => {
-    const coupleCode = String(req.body.coupleCode || '').trim().toUpperCase();
-    if (!coupleCode) {
-        return res.status(400).json({ error: 'Code de couple requis.' });
-    }
-
-    const connection = await promisePool.getConnection();
+// -------------------------------------------------------------
+// Invitations & demandes de liaison
+// -------------------------------------------------------------
+router.post('/invitations', authenticateToken, async (req, res) => {
     try {
-        await connection.beginTransaction();
-
-        const [partners] = await connection.query(
-            'SELECT id, username, partner_id, couple_id FROM users WHERE couple_code = ? AND id != ? FOR UPDATE',
-            [coupleCode, req.user.id]
-        );
-        if (partners.length === 0) {
-            await connection.rollback();
-            return res.status(404).json({ error: 'Aucun utilisateur trouvé avec ce code.' });
-        }
-        const partner = partners[0];
-
-        if (partner.partner_id) {
-            await connection.rollback();
-            return res.status(400).json({ error: 'Cet utilisateur est déjà lié à un partenaire.' });
-        }
-
-        const [me] = await connection.query(
-            'SELECT partner_id, couple_id FROM users WHERE id = ? FOR UPDATE',
+        if (req.user.partnerId) return res.status(400).json({ error: 'Vous êtes déjà en couple.' });
+        const [existing] = await promisePool.query(
+            'SELECT token, expires_at FROM invitations WHERE user_id = ? AND used_at IS NULL AND expires_at > NOW() + INTERVAL 1 DAY ORDER BY expires_at DESC LIMIT 1',
             [req.user.id]
         );
-        if (me[0]?.partner_id) {
-            await connection.rollback();
-            return res.status(400).json({ error: 'Vous êtes déjà lié à un partenaire.' });
+        let token = existing[0]?.token;
+        if (!token) {
+            token = crypto.randomBytes(16).toString('hex');
+            await promisePool.query('INSERT INTO invitations (token, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL 7 DAY)', [token, req.user.id]);
         }
-
-        let targetCoupleId = partner.couple_id;
-        if (!targetCoupleId) {
-            const [c] = await connection.query('INSERT INTO couples (couple_code) VALUES (?)', [coupleCode]);
-            targetCoupleId = c.insertId;
-            await connection.query('UPDATE users SET couple_id = ? WHERE id = ?', [targetCoupleId, partner.id]);
-        }
-        const oldCoupleId = me[0]?.couple_id;
-
-        // On rapatrie les souvenirs déjà créés par l'utilisateur dans le couple commun
-        // (auparavant ils étaient supprimés en cascade !)
-        if (oldCoupleId && oldCoupleId !== targetCoupleId) {
-            for (const t of ['activities', 'messages', 'photos', 'special_dates', 'wishes']) {
-                await connection.query(`UPDATE \`${t}\` SET couple_id = ? WHERE couple_id = ?`, [targetCoupleId, oldCoupleId]);
-            }
-            const [old] = await connection.query('SELECT couple_start_date FROM couples WHERE id = ?', [oldCoupleId]);
-            if (old[0]?.couple_start_date) {
-                await connection.query(
-                    'UPDATE couples SET couple_start_date = COALESCE(couple_start_date, ?) WHERE id = ?',
-                    [old[0].couple_start_date, targetCoupleId]
-                );
-            }
-        }
-
-        await connection.query('UPDATE users SET partner_id = ?, couple_id = ? WHERE id = ?', [partner.id, targetCoupleId, req.user.id]);
-        await connection.query('UPDATE users SET partner_id = ? WHERE id = ?', [req.user.id, partner.id]);
-
-        if (oldCoupleId && oldCoupleId !== targetCoupleId) {
-            const [stillUsed] = await connection.query('SELECT id FROM users WHERE couple_id = ?', [oldCoupleId]);
-            if (stillUsed.length === 0) {
-                await connection.query('DELETE FROM couples WHERE id = ?', [oldCoupleId]);
-            }
-        }
-
-        await connection.commit();
-
-        // Prévenir le partenaire en temps réel s'il est connecté
-        req.app.get('io')?.to(`user:${partner.id}`).emit('partner-linked', { partnerId: req.user.id, partnerName: req.user.username });
-
-        await sendSession(res, req.user.id, 200, 'Partenaire lié avec succès !');
+        const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+        res.json({ token, url: `${base}/register.html?invite=${token}`, validDays: 7 });
     } catch (error) {
-        await connection.rollback();
-        console.error('Erreur lors de la liaison du partenaire:', error);
+        console.error('Erreur invitation:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
-    } finally {
-        connection.release();
     }
 });
 
-// Mettre à jour le profil (+ paramètres du couple)
+router.get('/link-requests', authenticateToken, async (req, res) => {
+    const [incoming] = await promisePool.query(
+        `SELECT r.id, r.created_at, u.username, u.avatar_url AS avatarUrl FROM link_requests r JOIN users u ON u.id = r.from_user_id
+         WHERE r.to_user_id = ? ORDER BY r.created_at DESC`, [req.user.id]);
+    const [outgoing] = await promisePool.query(
+        `SELECT r.id, r.created_at, u.username FROM link_requests r JOIN users u ON u.id = r.to_user_id
+         WHERE r.from_user_id = ? ORDER BY r.created_at DESC`, [req.user.id]);
+    res.json({ incoming, outgoing });
+});
+
+async function createLinkRequest(req, res) {
+    try {
+        const code = String(req.body.coupleCode || '').trim().toUpperCase();
+        if (!code) return res.status(400).json({ error: 'Code de couple requis.' });
+        if (req.user.partnerId) return res.status(400).json({ error: 'Vous êtes déjà en couple.' });
+
+        const [targets] = await promisePool.query('SELECT id, username FROM users WHERE couple_code = ? AND id <> ?', [code, req.user.id]);
+        if (!targets.length) return res.status(404).json({ error: 'Aucun compte trouvé avec ce code.' });
+        const target = targets[0];
+        const targetUser = await loadUser(target.id);
+        if (targetUser.partnerId) return res.status(400).json({ error: 'Cette personne est déjà en couple.' });
+
+        // Si l'autre m'avait déjà envoyé une demande → acceptation mutuelle immédiate
+        const [mutual] = await promisePool.query('SELECT id FROM link_requests WHERE from_user_id = ? AND to_user_id = ?', [target.id, req.user.id]);
+        if (mutual.length) {
+            const conn = await promisePool.getConnection();
+            try {
+                await conn.beginTransaction();
+                await joinCouples(conn, target.id, req.user.id);
+                await conn.commit();
+            } catch (e) {
+                await conn.rollback().catch(() => {});
+                throw e;
+            } finally {
+                conn.release();
+            }
+            notifyLinked(target.id, req.user.id);
+            return sendSession(req, res, req.user.id, 200, 'Vous êtes maintenant liés !');
+        }
+
+        await promisePool.query('INSERT IGNORE INTO link_requests (from_user_id, to_user_id) VALUES (?, ?)', [req.user.id, target.id]);
+        realtime.emitTo(target.id, 'link-request', { from: req.user.username });
+        push.notifyUser(target.id, {
+            title: '💞 Demande de liaison',
+            body: `${req.user.username} souhaite relier son compte au vôtre`,
+            url: '/app#nous',
+            tag: 'link'
+        }).catch(() => {});
+        res.status(202).json({ pending: true, message: `Demande envoyée à ${target.username}. Elle devra l'accepter.` });
+    } catch (error) {
+        console.error('Erreur demande de liaison:', error);
+        res.status(error.status || 500).json({ error: error.status ? error.message : 'Erreur serveur.' });
+    }
+}
+
+router.post('/link-requests', authenticateToken, linkLimiter, createLinkRequest);
+// Compatibilité avec l'ancienne route : crée désormais une demande à confirmer
+router.post('/link-partner', authenticateToken, linkLimiter, createLinkRequest);
+
+router.post('/link-requests/:id/accept', authenticateToken, async (req, res) => {
+    const conn = await promisePool.getConnection();
+    try {
+        const [rows] = await conn.query('SELECT * FROM link_requests WHERE id = ? AND to_user_id = ?', [req.params.id, req.user.id]);
+        if (!rows.length) return res.status(404).json({ error: 'Demande introuvable.' });
+        await conn.beginTransaction();
+        // Celui qui a fait la demande rejoint le couple de celui qui accepte
+        await joinCouples(conn, rows[0].from_user_id, req.user.id);
+        await conn.commit();
+        notifyLinked(rows[0].from_user_id, req.user.id);
+        push.notifyUser(rows[0].from_user_id, { title: '💞 C\'est fait !', body: `${req.user.username} a accepté : vos comptes sont liés`, url: '/app', tag: 'link' }).catch(() => {});
+        await sendSession(req, res, req.user.id, 200, 'Vous êtes maintenant liés !');
+    } catch (error) {
+        await conn.rollback().catch(() => {});
+        console.error('Erreur acceptation liaison:', error);
+        res.status(error.status || 500).json({ error: error.status ? error.message : 'Erreur serveur.' });
+    } finally {
+        conn.release();
+    }
+});
+
+router.delete('/link-requests/:id', authenticateToken, async (req, res) => {
+    const [r] = await promisePool.query('DELETE FROM link_requests WHERE id = ? AND (to_user_id = ? OR from_user_id = ?)', [req.params.id, req.user.id, req.user.id]);
+    if (!r.affectedRows) return res.status(404).json({ error: 'Demande introuvable.' });
+    res.status(204).send();
+});
+
+// Délier : chacun garde une copie complète des souvenirs communs (sauf si l'on choisit de partir sans)
+router.post('/unlink-partner', authenticateToken, async (req, res) => {
+    const conn = await promisePool.getConnection();
+    try {
+        const partnerId = req.user.partnerId;
+        if (!partnerId) return res.status(400).json({ error: 'Aucun partenaire lié.' });
+        const keepCopy = req.body.keepCopy !== false;
+
+        await conn.beginTransaction();
+        const [[me]] = await conn.query('SELECT couple_code FROM users WHERE id = ?', [req.user.id]);
+        const oldCouple = req.user.coupleId;
+        const newCouple = await giveOwnCouple(conn, req.user.id, me.couple_code);
+        if (keepCopy) await copyCoupleData(conn, oldCouple, newCouple);
+        await conn.query('UPDATE users SET partner_id = NULL WHERE id = ?', [partnerId]);
+        await conn.commit();
+
+        realtime.emitTo(partnerId, 'partner-unlinked', {});
+        await sendSession(req, res, req.user.id, 200, 'Comptes déliés.');
+    } catch (error) {
+        await conn.rollback().catch(() => {});
+        console.error('Erreur lors du déliage du partenaire:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    } finally {
+        conn.release();
+    }
+});
+
+// -------------------------------------------------------------
+// Profil
+// -------------------------------------------------------------
 router.put('/profile', authenticateToken, async (req, res) => {
     const username = String(req.body.username || '').trim();
     const email = String(req.body.email || '').trim().toLowerCase();
     const { birthday, bio } = req.body;
 
-    if (!username || !email) {
-        return res.status(400).json({ error: 'Prénom et email requis.' });
-    }
-    if (!EMAIL_RE.test(email)) {
-        return res.status(400).json({ error: 'Adresse email invalide.' });
-    }
+    if (!username || !email) return res.status(400).json({ error: 'Prénom et email requis.' });
+    if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Adresse email invalide.' });
 
     const connection = await promisePool.getConnection();
     try {
-        await connection.beginTransaction();
+        // Changer d'email exige le mot de passe (protection en cas d'appareil laissé ouvert)
+        if (email !== req.user.email) {
+            const [[u]] = await connection.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+            const ok = req.body.currentPassword && await bcrypt.compare(String(req.body.currentPassword), u.password_hash);
+            if (!ok) return res.status(400).json({ error: 'Pour changer d\'email, saisissez votre mot de passe actuel.', needPassword: true });
+        }
 
-        const [existing] = await connection.query(
-            'SELECT id FROM users WHERE email = ? AND id != ?',
-            [email, req.user.id]
-        );
-        if (existing.length > 0) {
+        await connection.beginTransaction();
+        const [existing] = await connection.query('SELECT id FROM users WHERE email = ? AND id != ?', [email, req.user.id]);
+        if (existing.length) {
             await connection.rollback();
             return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
         }
@@ -339,25 +442,20 @@ router.put('/profile', authenticateToken, async (req, res) => {
             'UPDATE users SET username = ?, email = ?, birthday = ?, bio = ? WHERE id = ?',
             [username.substring(0, 100), email, cleanDate(birthday), bio ? String(bio).substring(0, 2000) : null, req.user.id]
         );
-
         if (req.user.coupleId) {
             if (Object.prototype.hasOwnProperty.call(req.body, 'coupleStartDate')) {
-                await connection.query(
-                    'UPDATE couples SET couple_start_date = ? WHERE id = ?',
-                    [cleanDate(req.body.coupleStartDate), req.user.coupleId]
-                );
+                await connection.query('UPDATE couples SET couple_start_date = ? WHERE id = ?', [cleanDate(req.body.coupleStartDate), req.user.coupleId]);
             }
             if (req.body.yearlyGoal !== undefined) {
                 const goal = Math.max(1, Math.min(9999, parseInt(req.body.yearlyGoal, 10) || 150));
                 await connection.query('UPDATE couples SET yearly_goal = ? WHERE id = ?', [goal, req.user.coupleId]);
             }
         }
-
         await connection.commit();
         realtime.changed(req.user, 'profile');
-        await sendSession(res, req.user.id, 200, 'Profil mis à jour avec succès.');
+        await sendSession(req, res, req.user.id, 200, 'Profil mis à jour avec succès.');
     } catch (error) {
-        await connection.rollback();
+        await connection.rollback().catch(() => {});
         console.error('Erreur lors de la mise à jour du profil:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     } finally {
@@ -367,29 +465,29 @@ router.put('/profile', authenticateToken, async (req, res) => {
 
 // Photo de profil
 function removeAvatarFile(url) {
-    if (url && url.startsWith('/uploads/avatars/')) {
-        fs.unlink(path.join(AVATAR_DIR, path.basename(url)), () => {});
-    }
+    if (url && url.startsWith('/uploads/avatars/')) fs.unlink(path.join(AVATAR_DIR, path.basename(url)), () => {});
 }
 
 router.post('/avatar', authenticateToken, avatarUpload.single('avatar'), async (req, res) => {
     try {
         if (!req.file) return res.status(400).json({ error: 'Choisissez une image (JPG, PNG, WebP).' });
         fs.mkdirSync(AVATAR_DIR, { recursive: true });
-        const base = `${req.user.id}-${crypto.randomBytes(5).toString('hex')}`;
+        const base = `${req.user.id}-${crypto.randomBytes(8).toString('hex')}`;
         let filename;
         if (sharp) {
             filename = `${base}.webp`;
+            // Le réencodage supprime toutes les métadonnées (dont la position GPS)
             await sharp(req.file.buffer, { failOn: 'none' }).rotate()
                 .resize(320, 320, { fit: 'cover', position: 'attention' })
                 .webp({ quality: 82 })
                 .toFile(path.join(AVATAR_DIR, filename));
         } else {
             const ext = { 'image/jpeg': '.jpg', 'image/png': '.png', 'image/webp': '.webp', 'image/gif': '.gif' }[req.file.mimetype];
-            const b = req.file.buffer;
+            let b = req.file.buffer;
             const valid = (b[0] === 0xFF && b[1] === 0xD8) || b.slice(1, 4).toString() === 'PNG' ||
                 b.slice(0, 4).toString() === 'GIF8' || b.slice(8, 12).toString() === 'WEBP';
             if (!valid) return res.status(400).json({ error: 'Fichier non reconnu comme image.' });
+            if (ext === '.jpg') b = stripJpegLocation(b).buffer;
             filename = base + ext;
             fs.writeFileSync(path.join(AVATAR_DIR, filename), b);
         }
@@ -397,7 +495,7 @@ router.post('/avatar', authenticateToken, avatarUpload.single('avatar'), async (
         await promisePool.query('UPDATE users SET avatar_url = ? WHERE id = ?', [`/uploads/avatars/${filename}`, req.user.id]);
         removeAvatarFile(old[0]?.avatar_url);
         realtime.changed(req.user, 'profile');
-        await sendSession(res, req.user.id, 200, 'Photo de profil mise à jour.');
+        await sendSession(req, res, req.user.id, 200, 'Photo de profil mise à jour.');
     } catch (error) {
         console.error('Erreur avatar:', error);
         res.status(500).json({ error: 'Impossible d\'enregistrer la photo.' });
@@ -410,88 +508,85 @@ router.delete('/avatar', authenticateToken, async (req, res) => {
         await promisePool.query('UPDATE users SET avatar_url = NULL WHERE id = ?', [req.user.id]);
         removeAvatarFile(old[0]?.avatar_url);
         realtime.changed(req.user, 'profile');
-        await sendSession(res, req.user.id, 200, 'Photo de profil retirée.');
+        await sendSession(req, res, req.user.id, 200, 'Photo de profil retirée.');
     } catch (error) {
         console.error('Erreur avatar:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Changer le mot de passe
+// -------------------------------------------------------------
+// Mots de passe
+// -------------------------------------------------------------
+
+// Changer : les autres appareils sont déconnectés, celui-ci reste connecté
 router.post('/change-password', authenticateToken, async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
+        if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Les deux mots de passe sont requis.' });
+        if (String(newPassword).length < 8) return res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
 
-        if (!currentPassword || !newPassword) {
-            return res.status(400).json({ error: 'Les deux mots de passe sont requis.' });
-        }
-        if (String(newPassword).length < 8) {
-            return res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
-        }
-
-        const [users] = await promisePool.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
-        if (users.length === 0) {
-            return res.status(404).json({ error: 'Utilisateur non trouvé.' });
-        }
-
-        const isValid = await bcrypt.compare(String(currentPassword), users[0].password_hash);
-        if (!isValid) {
+        const [[u]] = await promisePool.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
+        if (!(await bcrypt.compare(String(currentPassword), u.password_hash))) {
             return res.status(400).json({ error: 'Mot de passe actuel incorrect.' });
         }
-
         const newHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS);
-        await promisePool.query('UPDATE users SET password_hash = ? WHERE id = ?', [newHash, req.user.id]);
-
-        res.json({ message: 'Mot de passe changé avec succès.' });
+        await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [newHash, req.user.id]);
+        realtime.emitTo(req.user.id, 'session-revoked', { except: true });
+        await sendSession(req, res, req.user.id, 200, 'Mot de passe changé. Vos autres appareils ont été déconnectés.');
     } catch (error) {
         console.error('Erreur lors du changement de mot de passe:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
-// Délier le partenaire
-// Les souvenirs restent dans le couple d'origine (celui dont le code a servi à se lier) :
-// si vous vous reliez plus tard avec le même code, vous les retrouvez.
-router.post('/unlink-partner', authenticateToken, async (req, res) => {
-    const connection = await promisePool.getConnection();
+// Mot de passe oublié (si l'envoi d'e-mails est configuré)
+router.post('/forgot', forgotLimiter, async (req, res) => {
+    const generic = { message: 'Si un compte existe avec cet email, un lien de réinitialisation vient d\'être envoyé.' };
     try {
-        await connection.beginTransaction();
-
-        const partnerId = req.user.partnerId;
-        if (!partnerId) {
-            await connection.rollback();
-            return res.status(400).json({ error: 'Aucun partenaire lié.' });
+        if (!mailer.enabled()) {
+            return res.status(501).json({ error: 'L\'envoi d\'e-mails n\'est pas configuré sur ce serveur. Demandez à l\'administrateur de réinitialiser votre mot de passe.' });
         }
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const [users] = await promisePool.query('SELECT id, username FROM users WHERE email = ?', [email]);
+        if (!users.length) return res.json(generic);
 
-        const [rows] = await connection.query(
-            `SELECT u.id, u.couple_code AS user_code, c.couple_code AS couple_code
-             FROM users u LEFT JOIN couples c ON c.id = u.couple_id
-             WHERE u.id IN (?, ?)`,
-            [req.user.id, partnerId]
-        );
-
-        await connection.query('UPDATE users SET partner_id = NULL WHERE id IN (?, ?)', [req.user.id, partnerId]);
-
-        // Celui dont le code n'est PAS celui du couple repart avec un nouveau couple vide
-        const leaver = rows.find(r => r.user_code !== r.couple_code) || rows.find(r => r.id === req.user.id);
-        if (leaver) {
-            let code = leaver.user_code;
-            const [taken] = await connection.query('SELECT id FROM couples WHERE couple_code = ?', [code || '']);
-            if (!code || taken.length) code = newCode();
-            const [c] = await connection.query('INSERT INTO couples (couple_code) VALUES (?)', [code]);
-            await connection.query('UPDATE users SET couple_id = ? WHERE id = ?', [c.insertId, leaver.id]);
-        }
-
-        await connection.commit();
-        req.app.get('io')?.to(`user:${partnerId}`).emit('partner-unlinked', {});
-        await sendSession(res, req.user.id, 200, 'Partenaire délié.');
+        const token = crypto.randomBytes(32).toString('hex');
+        await promisePool.query('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL 1 HOUR)', [sha256(token), users[0].id]);
+        const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+        const link = `${base}/reset.html?token=${token}`;
+        await mailer.send({
+            to: email,
+            subject: 'Cosy Diary — réinitialisation du mot de passe',
+            text: `Bonjour ${users[0].username},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\nCosy Diary`,
+            html: `<p>Bonjour ${users[0].username.replace(/[<>&]/g, '')},</p><p>Pour choisir un nouveau mot de passe, cliquez ici (lien valable 1 heure) :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p><p>Cosy Diary 💛</p>`
+        });
+        res.json(generic);
     } catch (error) {
-        await connection.rollback();
-        console.error('Erreur lors du déliage du partenaire:', error);
+        console.error('Erreur mot de passe oublié:', error);
+        res.status(500).json({ error: 'Impossible d\'envoyer l\'e-mail pour le moment.' });
+    }
+});
+
+router.post('/reset', forgotLimiter, async (req, res) => {
+    try {
+        const token = String(req.body.token || '');
+        const password = String(req.body.password || '');
+        if (password.length < 8) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
+        const [rows] = await promisePool.query(
+            'SELECT user_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()',
+            [sha256(token)]
+        );
+        if (!rows.length) return res.status(400).json({ error: 'Lien invalide ou expiré. Refaites une demande.' });
+        const hash = await bcrypt.hash(password, SALT_ROUNDS);
+        await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [hash, rows[0].user_id]);
+        await promisePool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [rows[0].user_id]);
+        await sendSession(req, res, rows[0].user_id, 200, 'Mot de passe modifié.');
+    } catch (error) {
+        console.error('Erreur réinitialisation:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
-    } finally {
-        connection.release();
     }
 });
 
 module.exports = router;
+module.exports.buildProfile = buildProfile;

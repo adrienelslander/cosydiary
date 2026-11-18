@@ -1,0 +1,106 @@
+/* Cosy Diary — dates importantes et rappels */
+'use strict';
+
+// ==========================================================
+// Dates importantes / événements
+// ==========================================================
+async function ensureDates(force = false) {
+    if (!state.dates || force) state.dates = await api('/api/dates');
+    return state.dates;
+}
+
+/** Toutes les dates (automatiques + personnalisées) avec leur prochaine occurrence */
+function allEvents() {
+    const u = state.user || {};
+    const list = [];
+    const t = today();
+
+    if (u.coupleStartDate) {
+        const next = nextOccurrence(u.coupleStartDate);
+        const years = next.getFullYear() - parseDate(u.coupleStartDate).getFullYear();
+        list.push({ auto: true, past: false, emoji: '💕', title: years > 0 ? `Nos ${plural(years, 'an')} ensemble` : 'Le début de notre histoire', date: u.coupleStartDate, next });
+    }
+    if (u.birthday) {
+        const next = nextOccurrence(u.birthday);
+        list.push({ auto: true, past: false, emoji: '🎂', title: `Anniversaire de ${u.username}`, date: u.birthday, next, age: next.getFullYear() - parseDate(u.birthday).getFullYear() });
+    }
+    if (u.partner?.birthday) {
+        const next = nextOccurrence(dateOnly(u.partner.birthday));
+        list.push({ auto: true, past: false, emoji: '🎂', title: `Anniversaire de ${u.partner.username}`, date: dateOnly(u.partner.birthday), next, age: next.getFullYear() - parseDate(dateOnly(u.partner.birthday)).getFullYear() });
+    }
+    const autoDays = new Set(list.filter(e => e.emoji === '🎂').map(e => dateOnly(e.date).slice(5)));
+    for (const d of state.dates || []) {
+        // Une date « anniversaire » identique à celle d'un profil ferait doublon
+        if (d.type === 'birthday' && autoDays.has(dateOnly(d.date).slice(5))) continue;
+        const emoji = d.type === 'birthday' ? '🎂' : d.type === 'anniversary' ? '💕' : '📅';
+        const next = d.recurring ? nextOccurrence(d.date) : parseDate(d.date);
+        list.push({ ...d, emoji, next, past: next < t });
+    }
+    return list.sort((a, b) => (a.past - b.past) || (a.past ? b.next - a.next : a.next - b.next));
+}
+
+function upcomingEvents() {
+    return allEvents().filter(e => !e.past);
+}
+
+function eventRow(e, withActions = false) {
+    const days = daysBetween(today(), e.next);
+    let count;
+    if (e.past) count = `<div class="event-count"><span class="u">passé</span></div>`;
+    else if (days === 0) count = `<div class="event-count today"><span class="n">Aujourd'hui</span><span class="u">🎉</span></div>`;
+    else count = `<div class="event-count"><span class="n">${days}</span><span class="u">jour${days > 1 ? 's' : ''}</span></div>`;
+
+    const sub = e.recurring === false || e.past
+        ? fmtDate(e.date)
+        : `${fmtDate(e.next, { weekday: 'short', day: 'numeric', month: 'long' })}${e.age ? ` · ${e.age} ans` : ''}`;
+    const actions = withActions && !e.auto
+        ? `<div class="menu-wrap"><button class="icon-btn" data-action="toggle-menu" aria-label="Options">${icon('more')}</button>
+            <div class="menu"><button data-action="edit-date" data-id="${e.id}">${icon('edit', 'ic-sm')}Modifier</button><button class="danger" data-action="delete-date" data-id="${e.id}">${icon('trash', 'ic-sm')}Supprimer</button></div></div>`
+        : '';
+    return `<div class="event">
+        <div class="event-ic">${e.emoji}</div>
+        <div class="event-body"><div class="event-title">${esc(e.title)}</div><div class="event-date">${sub}${e.auto && withActions ? ' · <span class="muted">automatique</span>' : ''}</div></div>
+        ${count}${actions}
+    </div>`;
+}
+
+function openDateModal(id) {
+    const d = id ? state.dates.find(x => x.id === id) : null;
+    $('#dateModalTitle').textContent = d ? 'Modifier la date' : 'Nouvelle date';
+    $('#dtId').value = d?.id || '';
+    $('#dtTitle').value = d?.title || '';
+    $('#dtDate').value = d ? dateOnly(d.date) : '';
+    $('#dtType').value = d?.type || 'anniversary';
+    $('#dtRecurring').checked = d ? !!d.recurring : true;
+    openModal('dateModal');
+}
+
+async function saveDate(e) {
+    e.preventDefault();
+    const id = $('#dtId').value;
+    const body = { title: $('#dtTitle').value.trim(), date: $('#dtDate').value, type: $('#dtType').value, recurring: $('#dtRecurring').checked };
+    if (!body.title || !body.date) return toast('Intitulé et date requis', 'error');
+    try {
+        await api(id ? `/api/dates/${id}` : '/api/dates', { method: id ? 'PUT' : 'POST', body });
+        closeModal('dateModal');
+        toast(id ? 'Date modifiée' : 'Date ajoutée 📅');
+        await ensureDates(true);
+        renderDates();
+    } catch (err) { toast(err.message, 'error'); }
+}
+
+async function deleteDate(id) {
+    try {
+        await api(`/api/dates/${id}`, { method: 'DELETE' });
+        await ensureDates(true);
+        renderDates();
+        trashedToast('Date supprimée', 'date', id, async () => { await ensureDates(true); renderDates(); });
+    } catch (err) { toast(err.message, 'error'); }
+}
+
+function renderDates() {
+    const events = allEvents();
+    $('#allDates').innerHTML = events.length
+        ? events.map(e => eventRow(e, true)).join('')
+        : emptyBlock('📅', 'Aucune date', 'Anniversaires, premier rendez-vous, voyages prévus…', '', true);
+}

@@ -555,7 +555,7 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 @keyframes beat { 0%, 100% { transform: scale(1); } 15% { transform: scale(1.18); } 30% { transform: scale(1); } 45% { transform: scale(1.12); } }
 
 .modal-backdrop {
-    position: fixed; inset: 0; z-index: 90; background: rgba(30, 18, 12, .45);
+    position: fixed; inset: 0; z-index: 110; background: rgba(30, 18, 12, .45);
     backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
     display: none; align-items: center; justify-content: center; padding: 1rem;
 }
@@ -854,3 +854,24 @@ kbd { display: inline-block; min-width: 24px; padding: .12rem .45rem; border-rad
 .forgot summary::-webkit-details-marker { display: none; }
 .forgot p { margin-top: .6rem; text-align: left; background: var(--card-2); padding: .8rem; border-radius: var(--r-sm); }
 .forgot code { font-size: .8rem; word-break: break-all; }
+
+/* ==========================================================
+   v4.2 — corbeille, invitations, sécurité
+   ========================================================== */
+.toast { justify-content: space-between; }
+.toast-action { margin-left: .8rem; padding: .3rem .7rem; border-radius: 99px; background: color-mix(in srgb, var(--bg) 18%, transparent); color: inherit; font-weight: 700; font-size: .85rem; flex-shrink: 0; }
+.toast-action:hover { background: color-mix(in srgb, var(--bg) 30%, transparent); }
+.invite-box { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; justify-content: center; margin-top: 1rem; }
+.invite-box .input { flex: 1 1 100%; font-size: .85rem; text-align: center; }
+.invite-box .hint { flex-basis: 100%; }
+.outgoing { margin-top: 1rem; display: flex; flex-direction: column; gap: .4rem; }
+.outgoing-item { font-size: .88rem; color: var(--ink-2); background: var(--card-2); padding: .6rem .8rem; border-radius: var(--r-sm); display: flex; align-items: center; justify-content: center; gap: .6rem; flex-wrap: wrap; }
+.check-row { display: flex; gap: .7rem; align-items: flex-start; font-size: .92rem; cursor: pointer; padding: .8rem; border-radius: var(--r-md); background: var(--card-2); }
+.check-row input { margin-top: .25rem; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+.trash-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--card); }
+.lb-quickdate { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; margin-top: .8rem; padding: .5rem .7rem; border-radius: var(--r-md); background: rgba(255, 255, 255, .1); }
+.lb-quickdate label { font-size: .85rem; opacity: .85; }
+.lb-quickdate .input { width: auto; min-height: 38px; padding: .4rem .6rem; background: rgba(255, 255, 255, .92); color: #2E211B; }
+.auth-note { padding: .9rem 1rem; border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink); font-size: .92rem; margin-bottom: 1.2rem; }
+.auth-note.warn { background: var(--honey-soft); }
+.auth-art .brand-name em { color: #FFE1D3; }

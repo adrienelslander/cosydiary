@@ -19,7 +19,17 @@ const PRECACHE = [
     `/css/main.css?v=${VERSION}`,
     `/css/fonts.css?v=${VERSION}`,
     `/js/theme.js?v=${VERSION}`,
-    `/js/app.js?v=${VERSION}`,
+    `/js/app/core.js?v=${VERSION}`,
+    `/js/app/home.js?v=${VERSION}`,
+    `/js/app/dates.js?v=${VERSION}`,
+    `/js/app/journal.js?v=${VERSION}`,
+    `/js/app/album.js?v=${VERSION}`,
+    `/js/app/chat.js?v=${VERSION}`,
+    `/js/app/nous.js?v=${VERSION}`,
+    `/js/app/account.js?v=${VERSION}`,
+    `/js/app/wishes.js?v=${VERSION}`,
+    `/js/app/pwa-ui.js?v=${VERSION}`,
+    `/js/app/desktop.js?v=${VERSION}`,
     `/js/exif.js?v=${VERSION}`,
     `/js/auth.js?v=${VERSION}`,
     `/js/pwa.js?v=${VERSION}`,
@@ -68,6 +78,10 @@ async function networkFirst(request, cacheName, fallbackUrl) {
     try {
         const response = await fetch(request);
         if (response.ok) cache.put(request, response.clone());
+        // Session expirée ou révoquée : on efface les données privées gardées sur l'appareil
+        if (response.status === 401 && cacheName === DATA_CACHE) {
+            await Promise.all([caches.delete(DATA_CACHE), caches.delete(PHOTO_CACHE)]);
+        }
         return response;
     } catch (e) {
         const cached = await cache.match(request) || (fallbackUrl && await caches.match(fallbackUrl));

@@ -33,7 +33,7 @@ function askHidden(question) {
     const confirm = await askHidden('Confirmation : ');
     if (pw.length < 8) { console.error('❌ 8 caractères minimum.'); process.exit(1); }
     if (pw !== confirm) { console.error('❌ Les mots de passe ne correspondent pas.'); process.exit(1); }
-    await promisePool.query('UPDATE users SET password_hash = ? WHERE id = ?', [await bcrypt.hash(pw, 12), users[0].id]);
+    await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [await bcrypt.hash(pw, 12), users[0].id]);
     console.log(`✅ Mot de passe de ${users[0].username} modifié.`);
     process.exit(0);
 })().catch((e) => { console.error('❌', e.message); process.exit(1); });

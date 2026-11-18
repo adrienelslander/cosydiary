@@ -1,15 +1,16 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-const { promisePool } = require('../config/db');
+const { promisePool, localDate } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const images = require('../lib/images');
 const realtime = require('../lib/realtime');
+const { stripFileLocation } = require('../lib/privacy');
+const { rateLimit } = require('../lib/ratelimit');
 
-const UPLOAD_DIR = path.join(__dirname, '..', 'public', 'uploads');
+const { UPLOAD_DIR } = images;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_FILES = 30;
 
@@ -27,10 +28,8 @@ const storage = multer.diskStorage({
         fs.mkdirSync(UPLOAD_DIR, { recursive: true });
         cb(null, UPLOAD_DIR);
     },
-    filename: (req, file, cb) => {
-        const unique = `${Date.now()}-${crypto.randomBytes(6).toString('hex')}`;
-        cb(null, unique + EXTENSIONS[file.mimetype]);
-    }
+    // Nom de fichier imprévisible (128 bits aléatoires)
+    filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(16).toString('hex')}${EXTENSIONS[file.mimetype]}`)
 });
 
 const upload = multer({
@@ -43,6 +42,8 @@ const upload = multer({
     },
     limits: { fileSize: 15 * 1024 * 1024, files: MAX_FILES }
 });
+
+const uploadLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 300, message: 'Beaucoup de photos envoyées en peu de temps : réessayez un peu plus tard.' });
 
 function cleanDate(value) {
     if (!value) return null;
@@ -66,45 +67,46 @@ function hasImageSignature(filePath) {
         const b = Buffer.alloc(12);
         fs.readSync(fd, b, 0, 12, 0);
         fs.closeSync(fd);
-        if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return true;                 // JPEG
-        if (b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))) return true; // PNG
-        if (b.slice(0, 4).toString('ascii') === 'GIF8') return true;                       // GIF
-        if (b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP') return true; // WebP
+        if (b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF) return true;
+        if (b.slice(0, 8).equals(Buffer.from([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))) return true;
+        if (b.slice(0, 4).toString('ascii') === 'GIF8') return true;
+        if (b.slice(0, 4).toString('ascii') === 'RIFF' && b.slice(8, 12).toString('ascii') === 'WEBP') return true;
         return false;
     } catch (e) {
         return false;
     }
 }
 
-function removeFiles(files) {
-    for (const f of files || []) {
-        fs.unlink(f.path, () => {});
-    }
+function removeUploaded(files) {
+    for (const f of files || []) fs.unlink(f.path, () => {});
+}
+
+/** Date d'affichage / de classement : la date choisie, sinon le jour d'ajout (fuseau de l'application) */
+function withDisplayDate(p) {
+    return { ...p, display_date: p.taken_at || localDate(p.created_at) };
 }
 
 router.use(authenticateToken);
 
-// Date utilisée pour le classement chronologique :
-// la date choisie par l'utilisateur, sinon la date d'ajout.
-const SORT_DATE = 'COALESCE(p.taken_at, DATE(p.created_at))';
-
-// Toutes les photos du couple, dans l'ordre chronologique (plus récentes en premier)
+// Toutes les photos du couple, dans l'ordre chronologique
 router.get('/', async (req, res) => {
     try {
         if (!req.user.coupleId) return res.json([]);
-
-        const order = req.query.order === 'asc' ? 'ASC' : 'DESC';
-        const [photos] = await promisePool.query(
+        const asc = req.query.order === 'asc';
+        const [rows] = await promisePool.query(
             `SELECT p.id, p.user_id, p.couple_id, p.filename, p.original_name, p.mime_type, p.size,
                     p.caption, p.taken_at, p.created_at, u.username AS author_name,
-                    NULLIF(p.thumb_filename, '') AS thumb, p.width, p.height, p.is_favorite, p.activity_id,
-                    DATE_FORMAT(${SORT_DATE}, '%Y-%m-%d') AS display_date
+                    NULLIF(p.thumb_filename, '') AS thumb, p.width, p.height, p.is_favorite, p.activity_id
              FROM photos p
              LEFT JOIN users u ON u.id = p.user_id
-             WHERE p.couple_id = ?
-             ORDER BY ${SORT_DATE} ${order}, p.created_at ${order}, p.id ${order}`,
+             WHERE p.couple_id = ? AND p.deleted_at IS NULL`,
             [req.user.coupleId]
         );
+        const photos = rows.map(withDisplayDate).sort((a, b) => {
+            const d = a.display_date < b.display_date ? -1 : a.display_date > b.display_date ? 1 : 0;
+            const tie = d || (new Date(a.created_at) - new Date(b.created_at)) || (a.id - b.id);
+            return asc ? tie : -tie;
+        });
         res.json(photos);
     } catch (error) {
         console.error('Erreur lors de la récupération des photos:', error);
@@ -112,13 +114,11 @@ router.get('/', async (req, res) => {
     }
 });
 
-// Upload d'une ou plusieurs photos.
-// Champs acceptés : "photo" (ancien formulaire) ou "photos" (multiple).
-// Métadonnées : "caption" / "takenAt" (communes) ou "meta" = JSON [{caption, takenAt}, ...] par photo.
-router.post('/', (req, res, next) => {
+// Envoi d'une ou plusieurs photos ("photo" ou "photos" ; métadonnées "meta" = [{caption, takenAt, activityId}])
+router.post('/', uploadLimiter, (req, res, next) => {
     upload.fields([{ name: 'photo', maxCount: 1 }, { name: 'photos', maxCount: MAX_FILES }])(req, res, (err) => {
         if (err) {
-            removeFiles([...(req.files?.photo || []), ...(req.files?.photos || [])]);
+            removeUploaded([...(req.files?.photo || []), ...(req.files?.photos || [])]);
             if (err instanceof multer.MulterError) {
                 const messages = {
                     LIMIT_FILE_SIZE: 'Photo trop lourde (15 Mo maximum).',
@@ -134,35 +134,29 @@ router.post('/', (req, res, next) => {
 }, async (req, res) => {
     const files = [...(req.files?.photo || []), ...(req.files?.photos || [])];
     try {
-        if (files.length === 0) {
-            return res.status(400).json({ error: 'Aucune photo fournie.' });
-        }
+        if (!files.length) return res.status(400).json({ error: 'Aucune photo fournie.' });
         if (!req.user.coupleId) {
-            removeFiles(files);
+            removeUploaded(files);
             return res.status(400).json({ error: 'Votre compte n\'est rattaché à aucun couple.' });
         }
-
         const invalid = files.filter(f => !hasImageSignature(f.path));
         if (invalid.length) {
-            removeFiles(files);
+            removeUploaded(files);
             return res.status(400).json({ error: `Fichier non reconnu comme image : ${invalid[0].originalname}` });
         }
 
         let meta = [];
-        if (req.body.meta) {
-            try {
-                meta = JSON.parse(req.body.meta);
-                if (!Array.isArray(meta)) meta = [];
-            } catch (e) {
-                meta = [];
-            }
+        try {
+            meta = req.body.meta ? JSON.parse(req.body.meta) : [];
+            if (!Array.isArray(meta)) meta = [];
+        } catch (e) {
+            meta = [];
         }
-        // Souvenir auquel rattacher les photos (doit appartenir au couple)
-        const [ownActs] = await promisePool.query('SELECT id FROM activities WHERE couple_id = ?', [req.user.coupleId]);
+
+        const [ownActs] = await promisePool.query('SELECT id FROM activities WHERE couple_id = ? AND deleted_at IS NULL', [req.user.coupleId]);
         const actIds = new Set(ownActs.map(a => a.id));
         const cleanActivity = (v) => (actIds.has(Number(v)) ? Number(v) : null);
         const commonActivity = cleanActivity(req.body.activityId);
-
         const commonCaption = cleanCaption(req.body.caption);
         const commonDate = cleanDate(req.body.takenAt || req.body.taken_at);
 
@@ -174,28 +168,22 @@ router.post('/', (req, res, next) => {
             const takenAt = m.takenAt !== undefined ? cleanDate(m.takenAt) : commonDate;
             const activityId = m.activityId !== undefined ? cleanActivity(m.activityId) : commonActivity;
 
+            // Vie privée : la position GPS est retirée du fichier (sans perte de qualité)
+            try { stripFileLocation(file.path); } catch (e) { /* fichier laissé tel quel */ }
+            const size = fs.statSync(file.path).size;
+
             let thumb = null;
-            if (file.mimetype !== 'image/gif') {
-                thumb = await images.makeThumb(file.filename).catch(() => null);
-            }
+            if (file.mimetype !== 'image/gif') thumb = await images.makeThumb(file.filename).catch(() => null);
 
             const [result] = await promisePool.query(
                 `INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption, taken_at,
                                      thumb_filename, width, height, activity_id)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [req.user.id, req.user.coupleId, file.filename, String(file.originalname).substring(0, 255),
-                    file.mimetype, file.size, caption, takenAt,
+                    file.mimetype, size, caption, takenAt,
                     thumb ? thumb.thumb : (images.available() ? '' : null), thumb?.width || null, thumb?.height || null, activityId]
             );
-            created.push({
-                id: result.insertId,
-                filename: file.filename,
-                thumb: thumb?.thumb || null,
-                caption,
-                taken_at: takenAt,
-                activity_id: activityId,
-                url: `/uploads/${file.filename}`
-            });
+            created.push({ id: result.insertId, filename: file.filename, thumb: thumb?.thumb || null, caption, taken_at: takenAt, activity_id: activityId, url: `/uploads/${file.filename}` });
         }
 
         realtime.changed(req.user, 'photos', {
@@ -206,20 +194,17 @@ router.post('/', (req, res, next) => {
                 tag: 'photos'
             }
         });
-
-        // Compatibilité avec l'ancien client (une seule photo)
-        const first = created[0];
-        res.status(201).json({ ...first, photos: created, count: created.length });
+        res.status(201).json({ ...created[0], photos: created, count: created.length });
     } catch (error) {
         console.error('❌ Erreur lors de l\'upload de la photo:', error);
-        removeFiles(files);
+        removeUploaded(files);
         res.status(500).json({ error: 'Erreur serveur lors de l\'enregistrement.' });
     }
 });
 
 async function findOwned(req, res) {
-    const [rows] = await promisePool.query('SELECT * FROM photos WHERE id = ?', [req.params.id]);
-    if (rows.length === 0) {
+    const [rows] = await promisePool.query('SELECT * FROM photos WHERE id = ? AND deleted_at IS NULL', [req.params.id]);
+    if (!rows.length) {
         res.status(404).json({ error: 'Photo non trouvée.' });
         return null;
     }
@@ -230,7 +215,7 @@ async function findOwned(req, res) {
     return rows[0];
 }
 
-// Modifier la légende et/ou la date d'une photo
+// Modifier la légende, la date, le favori, le souvenir associé
 router.put('/:id', async (req, res) => {
     try {
         const photo = await findOwned(req, res);
@@ -244,7 +229,7 @@ router.put('/:id', async (req, res) => {
         if (req.body.activityId !== undefined) {
             activityId = null;
             if (req.body.activityId) {
-                const [a] = await promisePool.query('SELECT id FROM activities WHERE id = ? AND couple_id = ?', [req.body.activityId, req.user.coupleId]);
+                const [a] = await promisePool.query('SELECT id FROM activities WHERE id = ? AND couple_id = ? AND deleted_at IS NULL', [req.body.activityId, req.user.coupleId]);
                 activityId = a.length ? a[0].id : null;
             }
         }
@@ -254,26 +239,21 @@ router.put('/:id', async (req, res) => {
             [caption, takenAt, isFavorite, activityId, photo.id]
         );
         realtime.changed(req.user, 'photos');
-        res.json({ id: photo.id, caption, taken_at: takenAt, is_favorite: isFavorite ? 1 : 0, activity_id: activityId });
+        res.json({ id: photo.id, caption, taken_at: takenAt, is_favorite: isFavorite ? 1 : 0, activity_id: activityId, display_date: takenAt || localDate(photo.created_at) });
     } catch (error) {
         console.error('Erreur lors de la modification de la photo:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
+// Supprimer = mettre à la corbeille (restaurable pendant 30 jours)
 router.delete('/:id', async (req, res) => {
     try {
         const photo = await findOwned(req, res);
         if (!photo) return;
-
-        await promisePool.query('DELETE FROM photos WHERE id = ?', [photo.id]);
-
-        const filePath = path.join(UPLOAD_DIR, path.basename(photo.filename));
-        fs.unlink(filePath, () => {});
-        images.removeThumb(photo.thumb_filename);
+        await promisePool.query('UPDATE photos SET deleted_at = NOW(), deleted_by = ? WHERE id = ?', [req.user.id, photo.id]);
         realtime.changed(req.user, 'photos');
-
-        res.json({ message: 'Photo supprimée.' });
+        res.json({ message: 'Photo placée dans la corbeille.', trashed: true });
     } catch (error) {
         console.error('Erreur lors de la suppression de la photo:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
@@ -281,3 +261,4 @@ router.delete('/:id', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.withDisplayDate = withDisplayDate;

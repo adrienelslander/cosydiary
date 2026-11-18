@@ -1,0 +1,214 @@
+/* Cosy Diary — journal des souvenirs */
+'use strict';
+
+// ==========================================================
+// Journal (activités)
+// ==========================================================
+async function ensureActivities(force = false) {
+    if (!state.activities || force) state.activities = await api('/api/activities');
+    return state.activities;
+}
+
+async function loadJournal() {
+    if (!state.activities) $('#journalList').innerHTML = '<div class="skeleton" style="height:140px"></div>';
+    try {
+        await ensureActivities(true);
+        renderJournal();
+    } catch (e) { toast(e.message, 'error'); }
+}
+
+function renderJournal() {
+    const all = state.activities || [];
+    const { q, year, cat } = state.journal;
+
+    // Années disponibles
+    const years = [...new Set(all.map(a => dateOnly(a.date).slice(0, 4)))].sort().reverse();
+    const sel = $('#journalYear');
+    sel.innerHTML = '<option value="">Toutes les années</option>' + years.map(y => `<option ${y === year ? 'selected' : ''}>${y}</option>`).join('');
+
+    // Catégories utilisées
+    const used = new Set(all.map(a => a.category).filter(Boolean));
+    $('#journalCats').innerHTML = CATEGORIES.filter(c => used.has(c.id))
+        .map(c => `<button class="chip ${cat === c.id ? 'active' : ''}" data-cat="${c.id}">${c.emoji} ${c.label}</button>`).join('');
+
+    const needle = q.trim().toLowerCase();
+    const list = all.filter(a =>
+        (!year || dateOnly(a.date).startsWith(year)) &&
+        (!cat || a.category === cat) &&
+        (!needle || [a.activite, a.lieu, a.ressenti].some(v => v && v.toLowerCase().includes(needle)))
+    );
+
+    $('#journalSub').textContent = all.length
+        ? `${plural(all.length, 'souvenir')} partagé${all.length > 1 ? 's' : ''} ensemble`
+        : 'Tous les moments partagés ensemble';
+
+    if (!all.length) {
+        $('#journalList').innerHTML = `<div class="card">${emptyBlock('📖', 'Votre journal est vierge', 'Un dîner, une balade, un fou rire… notez-le ici.', '<button class="btn btn-primary" data-action="new-activity">Écrire le premier souvenir</button>')}</div>`;
+        return;
+    }
+    if (!list.length) {
+        $('#journalList').innerHTML = emptyBlock('🔍', 'Aucun résultat', 'Essayez une autre recherche.');
+        return;
+    }
+
+    const groups = new Map();
+    for (const a of list) {
+        const key = dateOnly(a.date).slice(0, 7);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(a);
+    }
+
+    $('#journalList').innerHTML = [...groups].map(([key, items]) => `
+        <section class="timeline-month">
+            <div class="month-head"><h2>${fmtDate(`${key}-01`, { month: 'long', year: 'numeric' })}</h2><span class="count">${plural(items.length, 'souvenir')}</span></div>
+            <div class="activity-list">${items.map(activityCard).join('')}</div>
+        </section>`).join('');
+}
+
+function activityCard(a) {
+    const d = parseDate(dateOnly(a.date));
+    const c = CAT[a.category];
+    const mood = a.mood ? '❤️'.repeat(a.mood) : '';
+    const meta = [
+        a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
+        a.lieu ? `<span>${icon('pin', 'ic-sm')}${esc(a.lieu)}</span>` : ''
+    ].join('');
+    return `<article class="activity" id="activity-${a.id}">
+        <div class="activity-day"><span class="d">${d.getDate()}</span><span class="m">${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></div>
+        <div class="activity-body">
+            <div class="activity-top">
+                <h3 class="activity-title">${esc(a.activite)}</h3>
+                <div class="menu-wrap">
+                    <button class="icon-btn" data-action="toggle-menu" aria-label="Options" style="width:32px;height:32px;margin:-4px -6px 0 0">${icon('more', 'ic-sm')}</button>
+                    <div class="menu">
+                        <button data-action="edit-activity" data-id="${a.id}">${icon('edit', 'ic-sm')}Modifier</button>
+                        <button class="danger" data-action="delete-activity" data-id="${a.id}">${icon('trash', 'ic-sm')}Supprimer</button>
+                    </div>
+                </div>
+            </div>
+            ${meta ? `<div class="activity-meta">${meta}</div>` : ''}
+            ${a.ressenti ? `<p class="activity-text" data-action="expand">${esc(a.ressenti)}</p>` : ''}
+            ${a.photos?.length ? `<div class="activity-photos">${a.photos.slice(0, 6).map((ph, i) => `
+                <button data-action="open-photo" data-id="${ph.id}" data-scope="activity" data-activity="${a.id}" aria-label="Photo">
+                    <img src="${thumbUrl(ph)}" alt="" loading="lazy">${i === 5 && a.photos.length > 6 ? `<span class="more">+${a.photos.length - 5}</span>` : ''}
+                </button>`).join('')}</div>` : ''}
+            <div class="activity-foot">
+                <span>${c ? `<span class="tag">${c.emoji} ${c.label}</span>` : ''} <span class="mood" title="Coup de cœur">${mood}</span></span>
+                ${a.author_name ? `<span class="by">par ${esc(a.author_name)}</span>` : ''}
+            </div>
+        </div>
+    </article>`;
+}
+
+function renderMoodPicker(value) {
+    $('#acMood').innerHTML = [1, 2, 3, 4, 5].map(n =>
+        `<button type="button" data-mood="${n}" class="${value >= n ? 'on' : ''}" aria-label="${n} cœur${n > 1 ? 's' : ''}">❤️</button>`).join('');
+    $('#acMood').dataset.value = value || '';
+}
+
+function renderCatPicker(value) {
+    $('#acCats').innerHTML = CATEGORIES.map(c =>
+        `<button type="button" class="chip ${value === c.id ? 'active' : ''}" data-cat="${c.id}">${c.emoji} ${c.label}</button>`).join('');
+    $('#acCats').dataset.value = value || '';
+}
+
+$('#acMood')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-mood]');
+    if (!b) return;
+    const n = Number(b.dataset.mood);
+    renderMoodPicker(Number($('#acMood').dataset.value) === n ? 0 : n);
+});
+$('#acCats')?.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-cat]');
+    if (!b) return;
+    renderCatPicker($('#acCats').dataset.value === b.dataset.cat ? '' : b.dataset.cat);
+});
+
+function openActivityModal(id) {
+    const a = id ? state.activities?.find(x => x.id === id) : null;
+    $('#activityModalTitle').textContent = a ? 'Modifier le souvenir' : 'Nouveau souvenir';
+    $('#acId').value = a?.id || '';
+    $('#acTitle').value = a?.activite || '';
+    $('#acDate').value = a ? dateOnly(a.date) : isoDate(today());
+    $('#acTime').value = a?.heure ? a.heure.substring(0, 5) : '';
+    $('#acPlace').value = a?.lieu || '';
+    $('#acText').value = a?.ressenti || '';
+    $('#acError').textContent = '';
+    renderMoodPicker(a?.mood || 0);
+    renderCatPicker(a?.category || '');
+    renderActivityPhotos(a);
+    openModal('activityModal');
+}
+
+function renderActivityPhotos(a) {
+    $('#acPhotosField').classList.toggle('hidden', !a);
+    if (!a) return;
+    $('#acPhotos').innerHTML = (a.photos || []).map(ph => `
+        <div class="thumb"><img src="${thumbUrl(ph)}" alt="">
+            <button type="button" data-unlink-photo="${ph.id}" aria-label="Retirer du souvenir">${icon('x')}</button></div>`).join('')
+        + `<button type="button" class="add" id="acAddPhotos" aria-label="Ajouter des photos">${icon('plus')}</button>`;
+}
+
+$('#acPhotos')?.addEventListener('click', async (e) => {
+    const id = Number($('#acId').value);
+    if (e.target.closest('#acAddPhotos')) {
+        closeModal('activityModal');
+        openUploadModal({ activityId: id });
+        return;
+    }
+    const un = e.target.closest('[data-unlink-photo]');
+    if (!un) return;
+    try {
+        await api(`/api/photos/${un.dataset.unlinkPhoto}`, { method: 'PUT', body: { activityId: null } });
+        const a = state.activities.find(x => x.id === id);
+        a.photos = a.photos.filter(p => p.id !== Number(un.dataset.unlinkPhoto));
+        renderActivityPhotos(a);
+        state.photos = null;
+        if (state.page === 'journal') renderJournal();
+    } catch (err) { toast(err.message, 'error'); }
+});
+
+async function saveActivity(e) {
+    e.preventDefault();
+    const id = $('#acId').value;
+    const body = {
+        activite: $('#acTitle').value.trim(),
+        date: $('#acDate').value,
+        heure: $('#acTime').value || null,
+        lieu: $('#acPlace').value.trim() || null,
+        ressenti: $('#acText').value.trim() || null,
+        mood: Number($('#acMood').dataset.value) || null,
+        category: $('#acCats').dataset.value || null
+    };
+    if (!body.activite || !body.date) {
+        $('#acError').textContent = 'Indiquez au moins un titre et une date.';
+        return;
+    }
+    const btn = $('#acSave');
+    btn.disabled = true;
+    try {
+        await api(id ? `/api/activities/${id}` : '/api/activities', { method: id ? 'PUT' : 'POST', body });
+        closeModal('activityModal');
+        toast(id ? 'Souvenir modifié' : 'Souvenir ajouté 💛');
+        await ensureActivities(true);
+        state.stats = null;
+        if (state.page === 'journal') renderJournal();
+        if (state.page === 'home') loadHome();
+    } catch (err) {
+        $('#acError').textContent = err.message;
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function deleteActivity(id) {
+    const a = state.activities?.find(x => x.id === id);
+    if (!(await confirmDialog({ title: 'Supprimer ce souvenir ?', text: `« ${a?.activite || ''} » ira dans la corbeille (restaurable 30 jours).` }))) return;
+    try {
+        await api(`/api/activities/${id}`, { method: 'DELETE' });
+        state.activities = (state.activities || []).filter(x => x.id !== id);
+        trashedToast('Souvenir supprimé', 'activity', id, () => { state.activities = null; showPage(state.page); });
+        if (state.page === 'journal') renderJournal();
+        if (state.page === 'home') loadHome();
+    } catch (err) { toast(err.message, 'error'); }
+}

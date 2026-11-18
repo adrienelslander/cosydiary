@@ -1,59 +1,90 @@
+const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const { promisePool } = require('../config/db');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'votre_secret_jwt_tres_securise';
+const LEGACY_DEFAULT_SECRET = 'votre_secret_jwt_tres_securise';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '30d';
 const COOKIE_MAX_AGE = 30 * 24 * 60 * 60 * 1000;
+
+// Le secret n'est JAMAIS la valeur par défaut publique : s'il n'est pas défini dans .env,
+// un secret aléatoire est généré une fois puis conservé en base (app_settings).
+let secret = (process.env.JWT_SECRET && process.env.JWT_SECRET !== LEGACY_DEFAULT_SECRET) ? process.env.JWT_SECRET : null;
+
+async function initSecret() {
+    if (secret) return 'env';
+    const [rows] = await promisePool.query("SELECT value FROM app_settings WHERE name = 'jwt_secret'");
+    if (rows[0]?.value) {
+        secret = rows[0].value;
+        return 'db';
+    }
+    secret = crypto.randomBytes(48).toString('base64url');
+    await promisePool.query("INSERT INTO app_settings (name, value) VALUES ('jwt_secret', ?)", [secret]);
+    console.warn('🔐 Nouveau secret de session généré (JWT_SECRET absent ou non sûr) : reconnexion nécessaire une fois.');
+    return 'generated';
+}
+
+const getSecret = () => {
+    if (!secret) throw new Error('Secret de session non initialisé');
+    return secret;
+};
 
 function extractToken(req) {
     const header = req.headers.authorization;
     if (header && header.startsWith('Bearer ')) {
         const value = header.slice(7).trim();
-        if (value && value !== 'null' && value !== 'undefined') return value;
+        if (value && value !== 'null' && value !== 'undefined') return { token: value, via: 'header' };
     }
-    return req.cookies?.token || null;
+    if (req.cookies?.token) return { token: req.cookies.token, via: 'cookie' };
+    return { token: null, via: null };
 }
 
 /**
- * Charge l'utilisateur à jour depuis la base.
- * On ne se fie PAS au partnerId / coupleId contenus dans le token : ils peuvent
- * être périmés (ex. le partenaire s'est lié après la connexion), ce qui causait
- * des photos / messages non synchronisés.
+ * Utilisateur à jour depuis la base. Le partenaire est l'autre membre du même couple
+ * (source de vérité unique : couple_id), jamais une valeur stockée dans le token.
  */
 async function loadUser(id) {
     const [rows] = await promisePool.query(
-        'SELECT id, email, username, partner_id, couple_id FROM users WHERE id = ?',
+        `SELECT u.id, u.email, u.username, u.couple_id, u.token_version,
+                (SELECT p.id FROM users p WHERE p.couple_id = u.couple_id AND p.id <> u.id ORDER BY p.id LIMIT 1) AS partner_id
+         FROM users u WHERE u.id = ?`,
         [id]
     );
-    if (rows.length === 0) return null;
+    if (!rows.length) return null;
     const u = rows[0];
     return {
         id: u.id,
         email: u.email,
         username: u.username,
         partnerId: u.partner_id || null,
-        coupleId: u.couple_id || null
+        coupleId: u.couple_id || null,
+        tokenVersion: u.token_version || 0
     };
 }
 
-async function authenticateToken(req, res, next) {
-    const token = extractToken(req);
-    if (!token) {
-        return res.status(401).json({ error: 'Accès non autorisé. Veuillez vous connecter.' });
-    }
-
+/** Vérifie un token et renvoie l'utilisateur, ou null (expiré, révoqué, compte supprimé) */
+async function userFromToken(token) {
+    if (!token) return null;
     let decoded;
     try {
-        decoded = jwt.verify(token, JWT_SECRET);
-    } catch (err) {
-        return res.status(401).json({ error: 'Session expirée. Veuillez vous reconnecter.' });
+        decoded = jwt.verify(token, getSecret());
+    } catch (e) {
+        return null;
     }
+    const user = await loadUser(decoded.id);
+    if (!user) return null;
+    if ((decoded.tv || 0) !== user.tokenVersion) return null; // session révoquée
+    return user;
+}
 
+async function authenticateToken(req, res, next) {
+    const { token } = extractToken(req);
+    if (!token) return res.status(401).json({ error: 'Accès non autorisé. Veuillez vous connecter.' });
     try {
-        const user = await loadUser(decoded.id);
-        if (!user) {
-            return res.status(401).json({ error: 'Compte introuvable.' });
-        }
+        const user = await userFromToken(token);
+        if (!user) return res.status(401).json({ error: 'Session expirée. Veuillez vous reconnecter.' });
+        // Connexion temps réel de l'appareil à l'origine de la requête (pour ne pas lui renvoyer ses propres changements)
+        const sid = req.headers['x-socket-id'];
+        if (typeof sid === 'string' && /^[\w-]{1,40}$/.test(sid)) user.socketId = sid;
         req.user = user;
         next();
     } catch (error) {
@@ -64,32 +95,61 @@ async function authenticateToken(req, res, next) {
 
 function generateToken(user) {
     return jwt.sign(
-        {
-            id: user.id,
-            email: user.email,
-            username: user.username,
-            partnerId: user.partner_id ?? user.partnerId ?? null,
-            coupleId: user.couple_id ?? user.coupleId ?? null
-        },
-        JWT_SECRET,
+        { id: user.id, tv: user.tokenVersion ?? user.token_version ?? 0 },
+        getSecret(),
         { expiresIn: JWT_EXPIRES_IN }
     );
 }
 
-function setAuthCookie(res, token) {
+function setAuthCookie(req, res, token) {
     res.cookie('token', token, {
         httpOnly: true,
-        secure: process.env.COOKIE_SECURE === 'true',
+        secure: req.secure || process.env.COOKIE_SECURE === 'true',
         sameSite: 'lax',
+        path: '/',
         maxAge: COOKIE_MAX_AGE
     });
 }
 
+function clearAuthCookie(res) {
+    res.clearCookie('token', { path: '/' });
+}
+
+/**
+ * Anti-CSRF : toute requête qui modifie des données doit venir du site lui-même
+ * (en-tête Origin ou Referer identique à l'hôte), en plus des cookies SameSite.
+ */
+function allowedOrigins(req) {
+    const list = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+    if (process.env.PUBLIC_URL) list.push(process.env.PUBLIC_URL.replace(/\/$/, ''));
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    if (host) list.push(`http://${host}`, `https://${host}`);
+    return list;
+}
+
+function sameOrigin(req, res, next) {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    // Appels par script avec jeton explicite (pas de cookie) : pas de risque CSRF
+    if (req.headers.authorization && !req.cookies?.token) return next();
+    let origin = req.headers.origin || null;
+    if (!origin && req.headers.referer) {
+        try { origin = new URL(req.headers.referer).origin; } catch (e) { origin = 'invalid'; }
+    }
+    if (!origin) return next(); // anciens navigateurs / outils : le cookie SameSite protège déjà
+    if (allowedOrigins(req).includes(origin)) return next();
+    return res.status(403).json({ error: 'Requête refusée (origine inconnue).' });
+}
+
 module.exports = {
-    JWT_SECRET,
+    initSecret,
+    getSecret,
     authenticateToken,
+    userFromToken,
     generateToken,
     setAuthCookie,
+    clearAuthCookie,
     extractToken,
-    loadUser
+    loadUser,
+    sameOrigin,
+    allowedOrigins
 };

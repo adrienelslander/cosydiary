@@ -1,31 +1,26 @@
-/* Cosy Diary — pages publiques (accueil, connexion, inscription) */
+/* Cosy Diary — pages publiques (accueil, connexion, inscription, mot de passe)
+ * La session est un cookie httpOnly : aucun jeton n'est stocké dans le navigateur. */
 'use strict';
 
 (function () {
     const $ = (s) => document.querySelector(s);
+    const params = new URLSearchParams(location.search);
 
-    function destination(user) {
-        return user && user.partnerId ? '/app' : '/app#nous';
-    }
-
-    function store(data) {
-        localStorage.setItem('token', data.token);
-        localStorage.setItem('user', JSON.stringify(data.user));
-    }
+    const destination = (user) => (user && user.partnerId ? '/app' : '/app#nous');
+    const remember = (user) => { try { localStorage.setItem('user', JSON.stringify(user)); } catch (e) { /* ignore */ } };
 
     // Déjà connecté → direction l'application
-    const token = localStorage.getItem('token');
-    if (token && !/expired=1/.test(location.search)) {
-        fetch('/api/auth/me', { headers: { Authorization: `Bearer ${token}` } })
+    if (!params.has('expired') && !$('#resetForm')) {
+        fetch('/api/auth/me', { credentials: 'same-origin' })
             .then(r => (r.ok ? r.json() : null))
-            .then(d => {
-                if (d && d.user) {
-                    store(d);
-                    location.replace(destination(d.user));
-                }
-            })
+            .then(d => { if (d && d.user) { remember(d.user); location.replace(destination(d.user)); } })
             .catch(() => {});
     }
+    // Nettoyage d'un ancien jeton éventuel
+    try { if (params.has('expired')) localStorage.removeItem('token'); } catch (e) { /* ignore */ }
+
+    // Configuration publique : inscriptions ouvertes / sur invitation, e-mails
+    const configPromise = fetch('/api/auth/config').then(r => r.json()).catch(() => ({ registration: 'invite' }));
 
     // Afficher / masquer le mot de passe
     document.querySelectorAll('[data-pw-toggle]').forEach(btn => {
@@ -40,21 +35,28 @@
         });
     });
 
-    async function submit(form, url, body, button) {
+    async function post(url, body) {
+        const res = await fetch(url, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Une erreur est survenue.');
+        return data;
+    }
+
+    async function submit(form, url, body, button, onDone) {
         const err = form.querySelector('.form-error');
         err.textContent = '';
         const label = button.textContent;
         button.disabled = true;
         button.textContent = 'Un instant…';
         try {
-            const res = await fetch(url, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(body)
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.error || 'Une erreur est survenue.');
-            store(data);
+            const data = await post(url, body);
+            if (onDone) return onDone(data, button, label);
+            remember(data.user);
             button.textContent = 'Bienvenue 💛';
             location.href = destination(data.user);
         } catch (e) {
@@ -64,22 +66,56 @@
         }
     }
 
-    const login = $('#loginForm');
-    if (login) {
-        if (/expired=1/.test(location.search)) {
-            login.querySelector('.form-error').textContent = 'Votre session a expiré, reconnectez-vous.';
-        }
-        login.addEventListener('submit', (e) => {
-            e.preventDefault();
-            submit(login, '/api/auth/login', {
-                email: $('#email').value.trim(),
-                password: $('#password').value
-            }, login.querySelector('button[type=submit]'));
+    // ---------- Accueil : inscription visible seulement si elle est ouverte ----------
+    if ($('[data-register-link]')) {
+        configPromise.then(cfg => {
+            const open = cfg.registration === 'open';
+            document.querySelectorAll('[data-register-link]').forEach(el => el.classList.toggle('hidden', !open));
+            document.querySelectorAll('[data-invite-only]').forEach(el => el.classList.toggle('hidden', open));
         });
     }
 
+    // ---------- Connexion ----------
+    const login = $('#loginForm');
+    if (login) {
+        if (params.has('expired')) login.querySelector('.form-error').textContent = 'Votre session a expiré, reconnectez-vous.';
+        login.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submit(login, '/api/auth/login', { email: $('#email').value.trim(), password: $('#password').value }, login.querySelector('button[type=submit]'));
+        });
+        configPromise.then(cfg => {
+            if (cfg.registration !== 'open') $('#registerAlt')?.classList.add('hidden');
+        });
+    }
+
+    // ---------- Inscription (sur invitation) ----------
     const register = $('#registerForm');
     if (register) {
+        const invite = params.get('invite') || '';
+        const note = $('#inviteNote');
+        Promise.all([configPromise, invite ? fetch(`/api/auth/invitations/${encodeURIComponent(invite)}`).then(r => r.json().then(d => ({ ok: r.ok, ...d }))) : null])
+            .then(([cfg, inv]) => {
+                if (inv && inv.ok) {
+                    note.textContent = `💌 ${inv.inviterName} vous invite à partager votre journal à deux. Votre compte sera relié au sien dès l'inscription.`;
+                    note.classList.remove('hidden');
+                } else if (inv && !inv.ok) {
+                    note.textContent = 'Ce lien d\'invitation est invalide ou a expiré. Demandez-en un nouveau.';
+                    note.classList.add('warn');
+                    note.classList.remove('hidden');
+                    if (cfg.registration !== 'open') register.classList.add('hidden');
+                } else if (cfg.registration !== 'open') {
+                    note.textContent = cfg.registration === 'closed'
+                        ? 'Les inscriptions sont fermées sur ce site.'
+                        : 'Cosy Diary est un espace privé : on s\'y inscrit grâce au lien d\'invitation envoyé par sa moitié (page « Nous deux » de l\'application).';
+                    note.classList.add('warn');
+                    note.classList.remove('hidden');
+                    register.classList.add('hidden');
+                } else if (cfg.firstUser) {
+                    note.textContent = 'Bienvenue ! Vous créez le tout premier compte de ce site.';
+                    note.classList.remove('hidden');
+                }
+            });
+
         const pw = $('#password');
         const meter = $('#pwMeter');
         pw.addEventListener('input', () => {
@@ -104,8 +140,40 @@
                 username: $('#username').value.trim(),
                 email: $('#email').value.trim(),
                 password: pw.value,
-                confirmPassword: $('#confirmPassword').value
+                confirmPassword: $('#confirmPassword').value,
+                invite
             }, register.querySelector('button[type=submit]'));
+        });
+    }
+
+    // ---------- Mot de passe oublié ----------
+    const forgot = $('#forgotForm');
+    if (forgot) {
+        configPromise.then(cfg => {
+            if (!cfg.passwordResetByEmail) {
+                forgot.classList.add('hidden');
+                $('#forgotManual').classList.remove('hidden');
+            }
+        });
+        forgot.addEventListener('submit', (e) => {
+            e.preventDefault();
+            submit(forgot, '/api/auth/forgot', { email: $('#email').value.trim() }, forgot.querySelector('button[type=submit]'), (data, button) => {
+                forgot.innerHTML = `<p class="auth-note">📬 ${data.message}</p>`;
+                button.disabled = false;
+            });
+        });
+    }
+
+    // ---------- Réinitialisation ----------
+    const reset = $('#resetForm');
+    if (reset) {
+        reset.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const err = reset.querySelector('.form-error');
+            const pw = $('#password').value;
+            if (pw.length < 8) { err.textContent = '8 caractères minimum.'; return; }
+            if (pw !== $('#confirmPassword').value) { err.textContent = 'Les mots de passe ne correspondent pas.'; return; }
+            submit(reset, '/api/auth/reset', { token: params.get('token') || '', password: pw }, reset.querySelector('button[type=submit]'));
         });
     }
 })();

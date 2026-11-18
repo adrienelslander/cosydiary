@@ -37,7 +37,7 @@ router.get('/', async (req, res) => {
 
         let query = `SELECT a.*, u.username AS author_name
                      FROM activities a LEFT JOIN users u ON u.id = a.user_id
-                     WHERE a.couple_id = ?`;
+                     WHERE a.couple_id = ? AND a.deleted_at IS NULL`;
         const params = [req.user.coupleId];
 
         if (req.query.title) {
@@ -51,7 +51,7 @@ router.get('/', async (req, res) => {
         // Photos rattachées à chaque souvenir
         const [photos] = await promisePool.query(
             `SELECT id, activity_id, filename, NULLIF(thumb_filename, '') AS thumb, caption
-             FROM photos WHERE couple_id = ? AND activity_id IS NOT NULL
+             FROM photos WHERE couple_id = ? AND activity_id IS NOT NULL AND deleted_at IS NULL
              ORDER BY COALESCE(taken_at, DATE(created_at)), id`,
             [req.user.coupleId]
         );
@@ -71,7 +71,7 @@ router.get('/count', async (req, res) => {
     try {
         if (!req.user.coupleId) return res.json({ count: 0 });
         const [results] = await promisePool.query(
-            'SELECT COUNT(*) AS count FROM activities WHERE couple_id = ?',
+            'SELECT COUNT(*) AS count FROM activities WHERE couple_id = ? AND deleted_at IS NULL',
             [req.user.coupleId]
         );
         res.json(results[0]);
@@ -106,7 +106,7 @@ router.post('/', async (req, res) => {
 });
 
 async function findOwned(req, res) {
-    const [rows] = await promisePool.query('SELECT couple_id FROM activities WHERE id = ?', [req.params.id]);
+    const [rows] = await promisePool.query('SELECT couple_id FROM activities WHERE id = ? AND deleted_at IS NULL', [req.params.id]);
     if (rows.length === 0) {
         res.status(404).json({ error: 'Activité non trouvée.' });
         return false;
@@ -141,9 +141,8 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         if (!(await findOwned(req, res))) return;
-        await promisePool.query('UPDATE photos SET activity_id = NULL WHERE activity_id = ?', [req.params.id]);
-        await promisePool.query('UPDATE wishes SET activity_id = NULL WHERE activity_id = ?', [req.params.id]);
-        await promisePool.query('DELETE FROM activities WHERE id = ?', [req.params.id]);
+        // Corbeille : restaurable pendant 30 jours (les liens avec les photos sont conservés)
+        await promisePool.query('UPDATE activities SET deleted_at = NOW(), deleted_by = ? WHERE id = ?', [req.user.id, req.params.id]);
         realtime.changed(req.user, 'activities');
         res.status(204).send();
     } catch (error) {

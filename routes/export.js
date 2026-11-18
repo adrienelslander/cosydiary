@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const archiver = require('archiver');
 const router = express.Router();
-const { promisePool } = require('../config/db');
+const { promisePool, localDate } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const { UPLOAD_DIR } = require('../lib/images');
 
@@ -22,16 +22,16 @@ router.get('/', async (req, res) => {
         const [users, couple, activities, photos, messages, dates, wishes] = await Promise.all([
             q('SELECT id, username, email, birthday, bio, created_at FROM users WHERE couple_id = ?'),
             q('SELECT couple_start_date, yearly_goal, created_at FROM couples WHERE id = ?'),
-            q('SELECT a.id, a.activite AS titre, a.date, a.heure, a.lieu, a.category AS categorie, a.mood AS coup_de_coeur, a.ressenti, u.username AS auteur, a.created_at FROM activities a LEFT JOIN users u ON u.id = a.user_id WHERE a.couple_id = ? ORDER BY a.date'),
-            q('SELECT p.id, p.filename, p.original_name, p.caption AS legende, p.taken_at AS date_photo, p.created_at AS ajoutee_le, p.is_favorite AS favori, p.activity_id AS souvenir_id, u.username AS auteur FROM photos p LEFT JOIN users u ON u.id = p.user_id WHERE p.couple_id = ? ORDER BY COALESCE(p.taken_at, DATE(p.created_at)), p.id'),
+            q('SELECT a.id, a.activite AS titre, a.date, a.heure, a.lieu, a.category AS categorie, a.mood AS coup_de_coeur, a.ressenti, u.username AS auteur, a.created_at FROM activities a LEFT JOIN users u ON u.id = a.user_id WHERE a.couple_id = ? AND a.deleted_at IS NULL ORDER BY a.date'),
+            q('SELECT p.id, p.filename, p.original_name, p.caption AS legende, p.taken_at AS date_photo, p.created_at AS ajoutee_le, p.is_favorite AS favori, p.activity_id AS souvenir_id, u.username AS auteur FROM photos p LEFT JOIN users u ON u.id = p.user_id WHERE p.couple_id = ? AND p.deleted_at IS NULL ORDER BY COALESCE(p.taken_at, p.created_at), p.id'),
             q('SELECT m.created_at AS date, u.username AS auteur, m.content AS message FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.couple_id = ? ORDER BY m.id'),
-            q('SELECT title AS titre, date, type, recurring AS annuel, notes FROM special_dates WHERE couple_id = ? ORDER BY date'),
-            q('SELECT title AS titre, notes, category AS categorie, done AS realisee, done_at AS realisee_le, created_at FROM wishes WHERE couple_id = ? ORDER BY created_at')
+            q('SELECT title AS titre, date, type, recurring AS annuel, notes FROM special_dates WHERE couple_id = ? AND deleted_at IS NULL ORDER BY date'),
+            q('SELECT title AS titre, notes, category AS categorie, done AS realisee, done_at AS realisee_le, created_at FROM wishes WHERE couple_id = ? AND deleted_at IS NULL ORDER BY created_at')
         ]);
 
-        const stamp = new Date().toISOString().slice(0, 10);
+        const stamp = localDate(new Date());
         const archiveName = (p) => {
-            const day = p.date_photo || (p.ajoutee_le ? new Date(p.ajoutee_le).toISOString().slice(0, 10) : 'sans-date');
+            const day = p.date_photo || (p.ajoutee_le ? localDate(p.ajoutee_le) : 'sans-date');
             return `photos/${day}_${path.basename(p.filename)}`;
         };
         res.setHeader('Content-Type', 'application/zip');

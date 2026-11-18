@@ -4,6 +4,9 @@ const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
 const push = require('../lib/push');
+const { rateLimit } = require('../lib/ratelimit');
+
+const sendLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Doucement 😊 trop de messages d\'un coup.' });
 
 router.use(authenticateToken);
 
@@ -58,7 +61,7 @@ router.get('/messages', async (req, res) => {
 });
 
 // Envoi (secours si le WebSocket n'est pas disponible)
-router.post('/messages', async (req, res) => {
+router.post('/messages', sendLimiter, async (req, res) => {
     try {
         const { id: userId, partnerId, coupleId, username } = req.user;
         const content = String(req.body.content || '').trim().substring(0, 5000);

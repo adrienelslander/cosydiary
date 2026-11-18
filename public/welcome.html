@@ -19,19 +19,20 @@
     <header class="landing-nav">
         <a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a>
         <div class="actions">
-            <a href="/login.html" class="btn btn-ghost">Connexion</a>
-            <a href="/register.html" class="btn btn-primary">Commencer</a>
+            <a href="/register.html" class="btn btn-ghost hidden" data-register-link>Créer un compte</a>
+            <a href="/login.html" class="btn btn-primary">Se connecter</a>
         </div>
     </header>
     <main>
         <section class="landing-hero">
             <div>
-                <span class="eyebrow">Journal intime à deux</span>
+                <span class="eyebrow">Espace privé · rien que vous deux</span>
                 <h1>Gardez chaque moment <em>précieux</em>, ensemble.</h1>
                 <p class="lead">Un espace rien qu'à vous pour noter vos souvenirs, ranger vos photos dans l'ordre de votre histoire, vous écrire et ne jamais oublier une date importante.</p>
+                <p class="muted hidden" data-invite-only style="margin:-1rem 0 1.6rem">🔒 Accès sur invitation : seules les personnes invitées par leur moitié peuvent créer un compte.</p>
                 <div class="cta">
-                    <a href="/register.html" class="btn btn-primary btn-lg">Créer notre journal</a>
-                    <a href="/login.html" class="btn btn-secondary btn-lg">J'ai déjà un compte</a>
+                    <a href="/login.html" class="btn btn-primary btn-lg">Se connecter</a>
+                    <a href="/register.html" class="btn btn-secondary btn-lg hidden" data-register-link>Créer notre journal</a>
                 </div>
             </div>
             <div class="mock" aria-hidden="true">

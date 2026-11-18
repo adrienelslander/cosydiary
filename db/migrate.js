@@ -11,6 +11,10 @@
 require('dotenv').config();
 const { v4: uuidv4 } = require('uuid');
 const { promisePool } = require('../config/db');
+const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
+
+// Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
+const SCHEMA_VERSION = 5;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -171,6 +175,34 @@ async function createTables(conn, log) {
                 name VARCHAR(64) PRIMARY KEY,
                 value TEXT
             ) ${TABLE_OPTS}`,
+        link_requests: `
+            CREATE TABLE link_requests (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                from_user_id INT NOT NULL,
+                to_user_id INT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_link_request (from_user_id, to_user_id),
+                FOREIGN KEY (from_user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (to_user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        invitations: `
+            CREATE TABLE invitations (
+                token CHAR(32) PRIMARY KEY,
+                user_id INT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                expires_at DATETIME NOT NULL,
+                used_at DATETIME DEFAULT NULL,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        password_resets: `
+            CREATE TABLE password_resets (
+                token_hash CHAR(64) PRIMARY KEY,
+                user_id INT NOT NULL,
+                expires_at DATETIME NOT NULL,
+                used_at DATETIME DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
         notification_log: `
             CREATE TABLE notification_log (
                 \`key\` VARCHAR(191) PRIMARY KEY,
@@ -216,6 +248,13 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'photos', 'height', 'INT DEFAULT NULL', log);
     await addColumn(conn, 'photos', 'is_favorite', 'BOOLEAN NOT NULL DEFAULT FALSE', log);
     await addColumn(conn, 'photos', 'activity_id', 'INT DEFAULT NULL', log);
+
+    // v4.2 : sessions révocables, corbeille (suppression réversible pendant 30 jours)
+    await addColumn(conn, 'users', 'token_version', 'INT NOT NULL DEFAULT 0', log);
+    for (const t of ['activities', 'photos', 'wishes', 'special_dates']) {
+        await addColumn(conn, t, 'deleted_at', 'DATETIME DEFAULT NULL', log);
+        await addColumn(conn, t, 'deleted_by', 'INT DEFAULT NULL', log);
+    }
 }
 
 async function repairCouples(conn, log) {
@@ -263,12 +302,47 @@ async function repairCouples(conn, log) {
     for (const p of pairs) {
         const target = Math.min(p.ca, p.cb);
         const source = Math.max(p.ca, p.cb);
-        for (const t of ['activities', 'messages', 'photos', 'special_dates', 'wishes']) {
+        for (const t of COUPLE_TABLES) {
             await conn.query(`UPDATE \`${t}\` SET couple_id = ? WHERE couple_id = ?`, [target, source]);
         }
         await conn.query('UPDATE users SET couple_id = ? WHERE id IN (?, ?)', [target, p.a, p.b]);
         log(`~ couples ${source} → ${target} fusionnés (utilisateurs ${p.a} & ${p.b})`);
     }
+
+    // 2 bis. Source de vérité unique = couple_id.
+    // Des membres d'un même couple qui ne sont PAS liés entre eux (anciennes déliaisons qui
+    // laissaient tout le monde dans le même couple) → chacun repart avec SA COPIE des souvenirs.
+    const [groups] = await conn.query(`
+        SELECT couple_id, GROUP_CONCAT(id ORDER BY id) AS ids, COUNT(*) AS n
+        FROM users WHERE couple_id IS NOT NULL GROUP BY couple_id HAVING n > 1
+    `);
+    for (const g of groups) {
+        const ids = g.ids.split(',').map(Number);
+        const [members] = await conn.query('SELECT id, partner_id, couple_code FROM users WHERE id IN (?)', [ids]);
+        const [[couple]] = await conn.query('SELECT couple_code FROM couples WHERE id = ?', [g.couple_id]);
+        const linked = members.length === 2 &&
+            (members[0].partner_id === members[1].id || members[1].partner_id === members[0].id);
+        if (linked) continue;
+        // Le « propriétaire » garde le couple ; les autres reçoivent un couple avec une copie
+        const owner = members.find(m => m.couple_code === couple?.couple_code) || members[0];
+        for (const m of members.filter(x => x.id !== owner.id)) {
+            const code = m.couple_code;
+            const [taken] = await conn.query('SELECT id FROM couples WHERE couple_code = ?', [code || '']);
+            const [r] = await conn.query('INSERT INTO couples (couple_code) VALUES (?)', [!code || taken.length ? uuidv4().substring(0, 8).toUpperCase() : code]);
+            await copyCoupleData(conn, g.couple_id, r.insertId);
+            await conn.query('UPDATE users SET couple_id = ?, partner_id = NULL WHERE id = ?', [r.insertId, m.id]);
+            log(`~ utilisateur ${m.id} séparé du couple ${g.couple_id} (avec une copie des souvenirs)`);
+        }
+        await conn.query('UPDATE users SET partner_id = NULL WHERE id = ?', [owner.id]);
+    }
+
+    // 2 ter. partner_id (compatibilité) aligné sur le couple réel
+    await conn.query(`
+        UPDATE users u
+        LEFT JOIN users p ON p.couple_id = u.couple_id AND p.id <> u.id
+        SET u.partner_id = p.id
+        WHERE NOT (u.partner_id <=> p.id)
+    `);
 
     // 3. Lignes sans couple_id → couple de leur auteur
     const backfills = [
@@ -297,6 +371,20 @@ async function addIndexes(conn, log) {
     await addIndex(conn, 'special_dates', 'idx_special_dates_couple', 'couple_id', log);
     await addIndex(conn, 'photos', 'idx_photos_activity', 'activity_id', log);
     await addIndex(conn, 'wishes', 'idx_wishes_couple', 'couple_id, done', log);
+    await addIndex(conn, 'photos', 'idx_photos_filename', 'filename', log);
+    await addIndex(conn, 'photos', 'idx_photos_thumb', 'thumb_filename', log);
+}
+
+async function recordVersion(conn, log) {
+    const [rows] = await conn.query("SELECT value FROM app_settings WHERE name = 'schema_version'");
+    const current = Number(rows[0]?.value || 0);
+    if (current !== SCHEMA_VERSION) {
+        await conn.query(
+            "INSERT INTO app_settings (name, value) VALUES ('schema_version', ?) ON DUPLICATE KEY UPDATE value = VALUES(value)",
+            [String(SCHEMA_VERSION)]
+        );
+        log(`= schéma en version ${SCHEMA_VERSION}`);
+    }
 }
 
 async function migrate({ quiet = false } = {}) {
@@ -312,13 +400,14 @@ async function migrate({ quiet = false } = {}) {
         await addMissingColumns(conn, log);
         await repairCouples(conn, log);
         await addIndexes(conn, log);
+        await recordVersion(conn, log);
     } finally {
         conn.release();
     }
     return changes;
 }
 
-module.exports = { migrate };
+module.exports = { migrate, SCHEMA_VERSION };
 
 if (require.main === module) {
     console.log('🛠  Migration de la base Cosy Diary...');

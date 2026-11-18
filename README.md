@@ -17,24 +17,27 @@ Le journal intime des couples : souvenirs, album photo chronologique, messages e
   - photos rattachées à un souvenir du journal.
 - **Nos envies** : la liste des choses à vivre à deux ; une envie réalisée devient un souvenir en un clic.
 - **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour, liens cliquables, suppression de ses messages.
-- **Nous deux** : liaison des comptes par code, durée du couple, dates importantes (anniversaires automatiques + dates personnalisées).
-- **Profil** : photo de profil, informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto, export complet des données (.zip).
+- **Nous deux** : liaison des comptes sur invitation ou par code (à accepter par l'autre), durée du couple, dates importantes (anniversaires automatiques + dates personnalisées).
+- **Profil** : photo de profil, informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto, export complet des données (.zip), déconnexion de tous les appareils.
+- **Corbeille** : tout ce qui est supprimé (photos, souvenirs, envies, dates) reste restaurable 30 jours ; bouton « Annuler » juste après une suppression.
+- **Sauvegardes automatiques** chaque nuit (base + photos), visibles dans le profil.
 - **Synchronisation en temps réel** : ce que l'un ajoute apparaît aussitôt chez l'autre.
 - **Application installable (PWA)** : Android, iPhone (écran d'accueil) et ordinateur ; fonctionne hors ligne (dernières données et photos consultées), mises à jour en un clic, raccourcis, pastille de messages non lus.
-- **Notifications push** : messages, photos, souvenirs, envies, et rappels automatiques des dates importantes (la veille et le jour J). Clés VAPID générées automatiquement. Sur iPhone, l'app doit être installée sur l'écran d'accueil (iOS 16.4+).
+- **Notifications push** : messages, photos, souvenirs, envies, demandes de liaison, et rappels automatiques des dates importantes (la veille et le jour J). Clés VAPID générées automatiquement. Sur iPhone, l'app doit être installée sur l'écran d'accueil (iOS 16.4+).
 - **Ordinateur** : raccourcis clavier (`?` pour l'aide), glisser-déposer de photos partout.
 
 ## 🔧 Outils
 
 - `npm run migrate` : mettre la base à jour (automatique au démarrage).
+- `npm run lint` / `npm test` : vérifications et tests automatisés (unitaires + API sur une base MariaDB de test, voir `tests/api.test.js`). Lancés aussi par GitHub Actions à chaque push.
 - `node scripts/reset-password.js email@exemple.fr` : réinitialiser un mot de passe oublié.
-- `scripts/restore-backup.sh <dossier>` : restaurer une sauvegarde faite par `deploy.sh`.
+- `scripts/restore-backup.sh <dossier>` : restaurer une sauvegarde (automatique ou de déploiement).
 
 La version affichée et les caches (navigateur, application installée) suivent automatiquement le champ `version` de `package.json` : pensez à l'augmenter à chaque mise en production.
 
 ## 🚀 Installation
 
-Prérequis : Node.js 18+, MariaDB 10.5+ (ou MySQL 8), PM2.
+Prérequis : Node.js 18+, MariaDB 10.5+ (ou MySQL 8), PM2, `mysqldump` (pour les sauvegardes).
 
 ```bash
 git clone <repository> cosydiary && cd cosydiary
@@ -43,21 +46,43 @@ cp .env.example .env   # puis compléter
 pm2 start server.js --name cosydiary && pm2 save
 ```
 
-La base est créée / mise à jour **automatiquement au démarrage** (`db/migrate.js`, idempotent, uniquement des ajouts). Pour la lancer à la main : `npm run migrate`.
+La base est créée / mise à jour **automatiquement au démarrage** (`db/migrate.js` : idempotent, uniquement des ajouts, version du schéma enregistrée). Le premier compte créé peut s'inscrire librement ; les suivants s'inscrivent grâce à un lien d'invitation.
 
 ### Configuration (`.env`)
 
 ```env
+# Base de données
 DB_HOST=localhost
 DB_PORT=3306
 DB_USER=cosyuser
 DB_PASSWORD=mot_de_passe
 DB_NAME=CosyDiary
-JWT_SECRET=une_longue_valeur_secrete
-JWT_EXPIRES_IN=30d
+
+# Serveur
 PORT=45000
 NODE_ENV=production
-# COOKIE_SECURE=true   # si le site est servi uniquement en HTTPS
+PUBLIC_URL=https://cosydiary.space      # liens d'invitation / e-mails, origine autorisée
+TZ=Europe/Paris                         # fuseau des dates, rappels et sauvegardes
+
+# Sécurité (si JWT_SECRET est absent, un secret aléatoire est généré et gardé en base)
+JWT_SECRET=une_longue_valeur_secrete
+JWT_EXPIRES_IN=30d
+REGISTRATION=invite                     # invite (défaut) | open | closed
+# ALLOWED_ORIGINS=https://autre-domaine.fr
+# ADMIN_EMAILS=vous@exemple.fr          # sinon : le tout premier compte
+
+# Fichiers et sauvegardes
+# UPLOAD_DIR=/home/vous/cosydiary-data/uploads   # défaut : public/uploads
+# BACKUP_DIR=/home/vous/cosydiary-backups/auto   # défaut : ~/cosydiary-backups/auto
+# BACKUP_HOUR=3
+# BACKUP_KEEP_DAYS=14
+
+# E-mails (facultatif : « mot de passe oublié » par e-mail)
+# SMTP_HOST=smtp.exemple.fr
+# SMTP_PORT=587
+# SMTP_USER=...
+# SMTP_PASS=...
+# SMTP_FROM="Cosy Diary <no-reply@exemple.fr>"
 ```
 
 ## 📦 Déploiement
@@ -70,27 +95,32 @@ Sur le serveur, dans le dossier de l'application :
 
 Le script : sauvegarde la base (mysqldump) et les photos dans `~/cosydiary-backups/<date>`, met à jour le code sans écraser de modification locale, installe les dépendances, migre la base, redémarre PM2 et vérifie `/api/health`. En cas d'échec, il revient automatiquement à la version précédente.
 
-Restaurer une sauvegarde : `scripts/restore-backup.sh ~/cosydiary-backups/<date>`.
+En plus, le serveur fait **une sauvegarde automatique chaque nuit** dans `~/cosydiary-backups/auto/AAAA-MM-JJ` (14 jours + 1 par mois sur 12 mois). Copiez régulièrement ce dossier sur un autre disque ou un autre ordinateur : une sauvegarde sur le même disque ne protège pas d'une panne de disque.
 
 ## 🔌 API
 
 | Domaine | Routes |
 |---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `PUT /api/auth/profile`, `POST /api/auth/change-password`, `POST /api/auth/link-partner`, `POST /api/auth/unlink-partner` |
-| Souvenirs | `GET/POST /api/activities`, `PUT/DELETE /api/activities/:id`, `GET /api/activities/count` |
-| Photos | `GET /api/photos?order=asc\|desc`, `POST /api/photos` (champ `photos` multiple + `meta` JSON `[{caption, takenAt}]`, ou `photo` + `caption` + `takenAt`), `PUT/DELETE /api/photos/:id` |
-| Dates | `GET/POST /api/dates`, `PUT/DELETE /api/dates/:id` |
-| Chat | `GET /api/chat/messages?before=<id>`, `POST /api/chat/messages`, `GET /api/chat/unread`, `POST /api/chat/mark-read` |
-| Divers | `GET /api/stats`, `GET /api/health` |
+| Auth | `GET /api/auth/config`, `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `POST /api/auth/logout-all`, `GET /api/auth/me`, `PUT /api/auth/profile`, `POST/DELETE /api/auth/avatar`, `POST /api/auth/change-password`, `POST /api/auth/forgot`, `POST /api/auth/reset` |
+| Couple | `POST /api/auth/invitations`, `GET /api/auth/invitations/:token`, `GET/POST /api/auth/link-requests`, `POST /api/auth/link-requests/:id/accept`, `DELETE /api/auth/link-requests/:id`, `POST /api/auth/unlink-partner` |
+| Souvenirs | `GET/POST /api/activities`, `PUT/DELETE /api/activities/:id` |
+| Photos | `GET /api/photos`, `POST /api/photos` (`photos` multiple + `meta` JSON `[{caption, takenAt, activityId}]`), `PUT/DELETE /api/photos/:id` |
+| Dates, envies | `GET/POST /api/dates`, `PUT/DELETE /api/dates/:id`, `GET/POST /api/wishes`, `PUT/DELETE /api/wishes/:id`, `POST /api/wishes/:id/complete` |
+| Corbeille | `GET /api/trash`, `POST /api/trash/:type/:id/restore`, `DELETE /api/trash/:type/:id`, `DELETE /api/trash` |
+| Chat | `GET /api/chat/messages?before=<id>`, `POST /api/chat/messages`, `DELETE /api/chat/messages/:id`, `GET /api/chat/unread`, `POST /api/chat/mark-read` |
+| Divers | `GET /api/stats`, `GET /api/export`, `GET /api/push/key`, `POST /api/push/subscribe|unsubscribe|test`, `GET /api/system/status`, `POST /api/system/backup`, `GET /api/health` |
 
-Socket.IO : `authenticate`, `send-message`, `typing` / `stop-typing` → `new-message`, `message-sent`, `messages-read`, `partner-online` / `partner-offline`, `partner-linked`, `photos-added`.
+Les fichiers `/uploads/*` ne sont servis qu'aux membres du couple concerné.
 
-## 🛡️ Sécurité
+## 🛡️ Sécurité et vie privée
 
-- Mots de passe bcrypt, JWT, limitation des tentatives de connexion.
-- Le couple et le partenaire sont toujours relus en base (jamais pris d'un token potentiellement périmé).
-- Photos : type vérifié par signature binaire, extension imposée côté serveur.
-- Helmet (CSP en production), validation des entrées.
+- Session dans un cookie `httpOnly` (jamais lisible par le JavaScript), révocable (changement de mot de passe, « déconnecter tous les appareils »).
+- Protection CSRF (vérification de l'origine + cookies SameSite), pas de CORS ouvert, Socket.IO authentifié dès la connexion.
+- Limitation de débit : connexion, inscription, demandes de liaison, messages, envois de photos.
+- Inscription sur invitation ; une liaison par code doit être acceptée par l'autre.
+- Photos privées, noms de fichiers imprévisibles, **position GPS retirée** à l'envoi (sans perte de qualité), y compris des photos déjà présentes.
+- Couple : une seule source de vérité (`users.couple_id`), le partenaire est l'autre membre du couple.
+- Mots de passe bcrypt, Helmet (CSP stricte en production), validation des entrées.
 
 ## 📝 Licence
 

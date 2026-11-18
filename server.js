@@ -4,48 +4,53 @@
  */
 
 require('dotenv').config();
+const { promisePool } = require('./config/db'); // fixe aussi le fuseau horaire de l'application
 const express = require('express');
 const http = require('http');
+const fs = require('fs');
 const path = require('path');
 const { Server } = require('socket.io');
 const cookieParser = require('cookie-parser');
+const cookie = require('cookie');
 const compression = require('compression');
 const helmet = require('helmet');
-const cors = require('cors');
-const jwt = require('jsonwebtoken');
 
-const { promisePool } = require('./config/db');
 const { migrate } = require('./db/migrate');
-const { JWT_SECRET, loadUser } = require('./middleware/auth');
+const { initSecret, userFromToken, sameOrigin, allowedOrigins } = require('./middleware/auth');
 const realtime = require('./lib/realtime');
 const push = require('./lib/push');
 const reminders = require('./lib/reminders');
 const images = require('./lib/images');
+const backup = require('./lib/backup');
+const trash = require('./lib/trash');
+const { protectedUploads } = require('./lib/uploads-access');
+const { rateLimit } = require('./lib/ratelimit');
 const { notifyMessage } = require('./routes/chat');
 const pkg = require('./package.json');
 
 const app = express();
 const server = http.createServer(app);
-const io = new Server(server, {
-    cors: { origin: true, credentials: true },
-    pingInterval: 25000,
-    pingTimeout: 20000
-});
-app.set('io', io);
-realtime.setIo(io);
-
 const PORT = process.env.PORT || 45000;
 const isProduction = process.env.NODE_ENV === 'production';
 
-if (isProduction && (!process.env.JWT_SECRET || process.env.JWT_SECRET === 'votre_secret_jwt_tres_securise')) {
-    console.warn('⚠️  JWT_SECRET n\'est pas défini dans .env : utilisez une valeur longue et secrète !');
-}
+// Socket.IO : uniquement depuis le site lui-même (pas de CORS ouvert)
+const io = new Server(server, {
+    pingInterval: 25000,
+    pingTimeout: 20000,
+    allowRequest: (req, callback) => {
+        const origin = req.headers.origin;
+        if (!origin) return callback(null, true); // même origine (certains navigateurs n'envoient rien)
+        callback(null, allowedOrigins(req).includes(origin));
+    }
+});
+app.set('io', io);
+realtime.setIo(io);
 
 // ===========================================
 // Middleware
 // ===========================================
 
-// Derrière un reverse proxy local (nginx, Caddy...) : récupérer la vraie IP / le protocole
+// Derrière un reverse proxy local (nginx, Caddy...) : vraie IP et protocole (cookies « secure » en HTTPS)
 app.set('trust proxy', 'loopback');
 app.disable('x-powered-by');
 
@@ -59,12 +64,14 @@ if (isProduction) {
                 workerSrc: ["'self'"],
                 scriptSrc: ["'self'", "'unsafe-inline'"],
                 scriptSrcAttr: ["'unsafe-inline'"],
-                imgSrc: ["'self'", 'data:', 'blob:', 'https:'],
+                imgSrc: ["'self'", 'data:', 'blob:'],
                 connectSrc: ["'self'", 'ws:', 'wss:'],
-                manifestSrc: ["'self'"]
+                manifestSrc: ["'self'"],
+                frameAncestors: ["'none'"]
             }
         },
-        crossOriginEmbedderPolicy: false
+        crossOriginEmbedderPolicy: false,
+        referrerPolicy: { policy: 'same-origin' }
     }));
 } else {
     app.use(helmet({
@@ -77,53 +84,44 @@ if (isProduction) {
 }
 
 app.use(compression());
-app.use(cors({ origin: true, credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 
 // ===========================================
-// Fichiers statiques et pages
+// Fichiers et pages
 // ===========================================
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
-// Photos : noms uniques → cache long
-app.use('/uploads', express.static(path.join(PUBLIC_DIR, 'uploads'), {
-    maxAge: '365d',
-    immutable: true,
-    fallthrough: false
-}));
+// Photos : réservées aux membres du couple (jamais publiques)
+app.use('/uploads', protectedUploads);
 
-// Pages HTML et service worker : la version de package.json est injectée automatiquement
-// (?v=… des fichiers CSS/JS et VERSION du service worker) → chaque déploiement invalide
-// proprement les caches des navigateurs et de l'application installée.
-const PAGE_ALIASES = { '/app': 'index.html', '/login': 'login.html', '/register': 'register.html', '/welcome': 'welcome.html', '/couple': 'couple.html', '/profile': 'profile.html' };
+// Pages HTML et service worker : version de package.json injectée automatiquement
+const PAGE_ALIASES = { '/app': 'index.html', '/login': 'login.html', '/register': 'register.html', '/welcome': 'welcome.html', '/couple': 'couple.html', '/profile': 'profile.html', '/reset': 'reset.html', '/forgot': 'forgot.html' };
 const rendered = new Map();
 function renderVersioned(file) {
     if (isProduction && rendered.has(file)) return rendered.get(file);
-    const raw = require('fs').readFileSync(path.join(PUBLIC_DIR, file), 'utf8');
-    const out = raw
+    const out = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8')
         .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${pkg.version}`)
         .replace(/const VERSION = '[^']*';/, `const VERSION = '${pkg.version}';`);
     rendered.set(file, out);
     return out;
 }
-app.get(['/sw.js', '/app', '/login', '/register', '/welcome', '/couple', '/profile', '/:page.html'], (req, res, next) => {
+app.get(['/sw.js', ...Object.keys(PAGE_ALIASES), '/:page.html'], (req, res, next) => {
     let file = PAGE_ALIASES[req.path] || (req.path === '/sw.js' ? 'sw.js' : null);
     if (!file && /^[\w-]+$/.test(req.params.page || '')) file = `${req.params.page}.html`;
-    if (!file || !require('fs').existsSync(path.join(PUBLIC_DIR, file))) return next();
+    if (!file || !fs.existsSync(path.join(PUBLIC_DIR, file))) return next();
     res.setHeader('Cache-Control', 'no-cache');
     res.type(file.endsWith('.js') ? 'application/javascript' : 'html').send(renderVersioned(file));
 });
 
 app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
-        if (filePath.endsWith('.html') || filePath.endsWith('sw.js') || filePath.endsWith('.webmanifest')) {
+        if (filePath.endsWith('.html') || filePath.endsWith('.webmanifest')) {
             res.setHeader('Cache-Control', 'no-cache');
         } else if (/\.woff2$/.test(filePath)) {
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
         } else if (/\.(css|js)$/.test(filePath)) {
-            // Les liens utilisent ?v=<version> : cache court, rafraîchi à chaque déploiement
             res.setHeader('Cache-Control', 'public, max-age=3600');
         } else {
             res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -137,14 +135,18 @@ app.get('/', (req, res) => res.redirect('/welcome.html'));
 // API
 // ===========================================
 
+// Santé (publique, sans détail)
 app.get('/api/health', async (req, res) => {
     try {
         await promisePool.query('SELECT 1');
-        res.json({ status: 'ok', version: pkg.version });
+        res.json({ status: 'ok' });
     } catch (e) {
-        res.status(503).json({ status: 'error', error: 'Base de données injoignable' });
+        res.status(503).json({ status: 'error' });
     }
 });
+
+app.use('/api', sameOrigin);
+app.use('/api', rateLimit({ windowMs: 60 * 1000, max: 600, key: (req) => req.ip, message: 'Trop de requêtes, ralentissez un peu.' }));
 
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/activities', require('./routes/activities'));
@@ -155,10 +157,12 @@ app.use('/api/stats', require('./routes/stats'));
 app.use('/api/wishes', require('./routes/wishes'));
 app.use('/api/push', require('./routes/push'));
 app.use('/api/export', require('./routes/export'));
+app.use('/api/trash', require('./routes/trash'));
+app.use('/api/system', require('./routes/system'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable.' }));
 
-// Page 404 pour le reste
+// Page 404
 app.use((req, res, next) => {
     if (req.method !== 'GET' || req.path.startsWith('/socket.io')) return next();
     res.status(404).type('html').send(renderVersioned('404.html'));
@@ -166,60 +170,77 @@ app.use((req, res, next) => {
 
 // Gestionnaire d'erreurs global
 app.use((err, req, res, next) => {
-    if (err.status === 404 || err.statusCode === 404) {
-        return res.status(404).send('Introuvable');
-    }
-    if (err.type === 'entity.parse.failed') {
-        return res.status(400).json({ error: 'Requête invalide.' });
-    }
+    if (err.status === 404 || err.statusCode === 404) return res.status(404).send('Introuvable');
+    if (err.type === 'entity.parse.failed' || err instanceof URIError) return res.status(400).json({ error: 'Requête invalide.' });
     console.error('Erreur non gérée:', err);
     res.status(err.status || 500).json({ error: 'Erreur serveur.' });
 });
 
 // ===========================================
-// Socket.IO - temps réel
-// Un "room" par utilisateur : fonctionne avec plusieurs appareils / onglets à la fois
+// Socket.IO - temps réel (authentifié dès la connexion, via le cookie de session)
 // ===========================================
 
 const { room, isOnline } = realtime;
+const messageLimiter = rateLimit({ windowMs: 60 * 1000, max: 60 });
 
-async function refreshSocketUser(socket) {
-    const user = await loadUser(socket.userId);
-    if (!user) return null;
+function applyUser(socket, user) {
+    socket.userId = user.id;
     socket.username = user.username;
     socket.partnerId = user.partnerId;
     socket.coupleId = user.coupleId;
+    socket.tokenVersion = user.tokenVersion;
+}
+
+io.use(async (socket, next) => {
+    try {
+        const cookies = cookie.parse(socket.handshake.headers.cookie || '');
+        const token = cookies.token || socket.handshake.auth?.token;
+        const user = await userFromToken(token);
+        if (!user) return next(new Error('unauthorized'));
+        socket.token = token;
+        applyUser(socket, user);
+        next();
+    } catch (e) {
+        next(new Error('unauthorized'));
+    }
+});
+
+/** Relit l'utilisateur ; déconnecte la socket si la session a été révoquée */
+async function refreshSocketUser(socket) {
+    const user = await userFromToken(socket.token);
+    if (!user) {
+        socket.emit('session-revoked', {});
+        socket.disconnect(true);
+        return null;
+    }
+    applyUser(socket, user);
     return user;
 }
 
-io.on('connection', (socket) => {
-    socket.on('authenticate', async (token) => {
-        try {
-            const decoded = jwt.verify(token, JWT_SECRET);
-            socket.userId = decoded.id;
-            const user = await refreshSocketUser(socket);
-            if (!user) throw new Error('Utilisateur introuvable');
-
-            const wasOnline = isOnline(user.id);
-            socket.visible = true;
-            socket.join(room(user.id));
-
-            const partnerOnline = user.partnerId ? isOnline(user.partnerId) : false;
-            socket.emit('authenticated', {
-                success: true,
-                userId: user.id,
-                partnerId: user.partnerId,
-                coupleId: user.coupleId,
-                isPartnerOnline: partnerOnline
-            });
-
-            if (user.partnerId && !wasOnline) {
-                io.to(room(user.partnerId)).emit('partner-online', { partnerId: user.id, partnerName: user.username });
-            }
-        } catch (error) {
-            socket.emit('authenticated', { success: false, error: 'Token invalide' });
-        }
+function announce(socket) {
+    const wasOnline = isOnline(socket.userId);
+    socket.visible = true;
+    socket.join(room(socket.userId));
+    socket.emit('authenticated', {
+        success: true,
+        userId: socket.userId,
+        partnerId: socket.partnerId,
+        coupleId: socket.coupleId,
+        isPartnerOnline: socket.partnerId ? isOnline(socket.partnerId) : false
     });
+    if (socket.partnerId && !wasOnline) {
+        io.to(room(socket.partnerId)).emit('partner-online', { partnerId: socket.userId, partnerName: socket.username });
+    }
+}
+
+io.on('connection', (socket) => {
+    announce(socket);
+
+    // Compatibilité : anciens clients qui s'authentifient par message
+    socket.on('authenticate', () => socket.emit('authenticated', {
+        success: true, userId: socket.userId, partnerId: socket.partnerId, coupleId: socket.coupleId,
+        isPartnerOnline: socket.partnerId ? isOnline(socket.partnerId) : false
+    }));
 
     // L'application est-elle affichée à l'écran sur cet appareil ? (sinon → notification push)
     socket.on('visibility', (visible) => { socket.visible = visible !== false; });
@@ -227,17 +248,15 @@ io.on('connection', (socket) => {
     socket.on('send-message', async (data, ack) => {
         const reply = typeof ack === 'function' ? ack : () => {};
         try {
-            if (!socket.userId) {
-                socket.emit('message-error', { error: 'Non authentifié' });
+            if (!(await refreshSocketUser(socket))) return reply({ ok: false });
+            if (!messageLimiter.check(socket.userId)) {
+                socket.emit('message-error', { error: 'Doucement 😊 trop de messages d\'un coup.' });
                 return reply({ ok: false });
             }
-            // Toujours relire la base : le couple a pu changer depuis la connexion
-            await refreshSocketUser(socket);
             if (!socket.partnerId || !socket.coupleId) {
                 socket.emit('message-error', { error: 'Pas de partenaire lié' });
                 return reply({ ok: false });
             }
-
             const content = String(data?.content || '').trim().substring(0, 5000);
             if (!content) return reply({ ok: false });
 
@@ -245,7 +264,6 @@ io.on('connection', (socket) => {
                 'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)',
                 [socket.userId, socket.partnerId, content, socket.coupleId]
             );
-
             const message = {
                 id: result.insertId,
                 sender_id: socket.userId,
@@ -257,7 +275,6 @@ io.on('connection', (socket) => {
                 sender_name: socket.username,
                 client_id: data?.clientId || null
             };
-
             io.to(room(socket.partnerId)).emit('new-message', message);
             io.to(room(socket.userId)).emit('message-sent', message);
             notifyMessage(message);
@@ -272,13 +289,12 @@ io.on('connection', (socket) => {
     socket.on('typing', () => {
         if (socket.partnerId) io.to(room(socket.partnerId)).emit('partner-typing', { partnerId: socket.userId });
     });
-
     socket.on('stop-typing', () => {
         if (socket.partnerId) io.to(room(socket.partnerId)).emit('partner-stop-typing', { partnerId: socket.userId });
     });
 
     socket.on('disconnect', () => {
-        if (socket.userId && socket.partnerId && !isOnline(socket.userId)) {
+        if (socket.partnerId && !isOnline(socket.userId)) {
             io.to(room(socket.partnerId)).emit('partner-offline', { partnerId: socket.userId });
         }
     });
@@ -293,6 +309,8 @@ async function start() {
         console.log('🛠  Vérification de la base de données...');
         const changes = await migrate();
         console.log(changes.length ? `✅ Migration : ${changes.length} modification(s)` : '✅ Base de données à jour');
+        const source = await initSecret();
+        if (source !== 'env') console.log(`🔐 Secret de session : ${source === 'db' ? 'conservé en base' : 'nouveau, généré automatiquement'}`);
     } catch (error) {
         console.error('❌ Impossible de préparer la base de données :', error.message);
         process.exit(1);
@@ -300,12 +318,20 @@ async function start() {
 
     await push.init();
     reminders.start();
-    // Miniatures des photos existantes, en arrière-plan
-    setTimeout(() => images.backfillThumbs().catch(e => console.warn('Miniatures :', e.message)), 5000).unref();
+    backup.start();
+
+    // Tâches de fond : localisation GPS retirée des anciennes photos, miniatures, purge de la corbeille
+    setTimeout(async () => {
+        await images.stripExistingLocations().catch(e => console.warn('GPS :', e.message));
+        await images.backfillThumbs().catch(e => console.warn('Miniatures :', e.message));
+        await trash.purgeExpired().catch(e => console.warn('Corbeille :', e.message));
+    }, 5000).unref();
+    setInterval(() => trash.purgeExpired().catch(e => console.warn('Corbeille :', e.message)), 6 * 3600 * 1000).unref();
 
     server.listen(PORT, () => {
         console.log(`\n🚀 Cosy Diary v${pkg.version}`);
         console.log(`   Local: http://localhost:${PORT}`);
+        console.log(`   Fuseau: ${process.env.TZ}`);
         console.log(`   Mode:  ${isProduction ? 'Production' : 'Développement'}\n`);
     });
 }

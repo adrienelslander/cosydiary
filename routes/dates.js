@@ -26,7 +26,7 @@ router.get('/', async (req, res) => {
         const [rows] = await promisePool.query(
             `SELECT d.id, d.title, d.date, d.type, d.recurring, d.notes, d.user_id, u.username AS author_name
              FROM special_dates d LEFT JOIN users u ON u.id = d.user_id
-             WHERE d.couple_id = ?
+             WHERE d.couple_id = ? AND d.deleted_at IS NULL
              ORDER BY MONTH(d.date), DAY(d.date)`,
             [req.user.coupleId]
         );
@@ -56,7 +56,7 @@ router.post('/', async (req, res) => {
 });
 
 async function owned(req, res) {
-    const [rows] = await promisePool.query('SELECT couple_id FROM special_dates WHERE id = ?', [req.params.id]);
+    const [rows] = await promisePool.query('SELECT couple_id FROM special_dates WHERE id = ? AND deleted_at IS NULL', [req.params.id]);
     if (!rows.length) {
         res.status(404).json({ error: 'Date introuvable.' });
         return false;
@@ -88,7 +88,7 @@ router.put('/:id', async (req, res) => {
 router.delete('/:id', async (req, res) => {
     try {
         if (!(await owned(req, res))) return;
-        await promisePool.query('DELETE FROM special_dates WHERE id = ?', [req.params.id]);
+        await promisePool.query('UPDATE special_dates SET deleted_at = NOW(), deleted_by = ? WHERE id = ?', [req.user.id, req.params.id]);
         realtime.changed(req.user, 'dates');
         res.status(204).send();
     } catch (error) {

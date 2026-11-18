@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Connectez-vous à votre journal de couple Cosy Diary.">
+    <meta name="theme-color" content="#FAF5EE">
+    <title>Mot de passe oublié · Cosy Diary</title>
+    <script src="/js/theme.js?v=4.1.0"></script>
+    <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
+    <link rel="stylesheet" href="/css/main.css?v=4.1.0">
+    <link rel="icon" href="/icons/favicon-64.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body>
+    <div class="auth-page">
+        <aside class="auth-art">
+            <a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a>
+            <div>
+                <blockquote>Bon retour <em>parmi vos souvenirs</em>.</blockquote>
+                <p>Votre journal, votre album et vos messages vous attendent.</p>
+            </div>
+            <p style="font-size:.85rem;opacity:.7">Privé · rien que vous deux</p>
+            <svg class="hearts" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width=".8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </aside>
+        <main class="auth-panel">
+            <div class="auth-card">
+                <div class="auth-mobile-brand"><a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a></div>
+                <h1>Mot de passe oublié</h1>
+                <p class="sub">Pas de panique, ça arrive 💛</p>
+                <form id="forgotForm" novalidate>
+                    <div class="field">
+                        <label class="label" for="email">Email de votre compte</label>
+                        <input type="email" class="input" id="email" required autocomplete="email" inputmode="email" placeholder="vous@exemple.fr">
+                    </div>
+                    <p class="form-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Recevoir un lien</button>
+                </form>
+                <div id="forgotManual" class="auth-note warn hidden">
+                    L'envoi d'e-mails n'est pas configuré sur ce site. Demandez à la personne qui gère le serveur de lancer :<br>
+                    <code>node scripts/reset-password.js votre@email.fr</code>
+                </div>
+                <p class="alt"><a href="/login.html">Retour à la connexion</a></p>
+            </div>
+        </main>
+    </div>
+    <script src="/js/pwa.js?v=4.1.0"></script>
+    <script src="/js/auth.js?v=4.1.0"></script>
+</body>
+</html>

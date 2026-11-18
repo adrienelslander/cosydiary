@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="description" content="Connectez-vous à votre journal de couple Cosy Diary.">
+    <meta name="theme-color" content="#FAF5EE">
+    <title>Nouveau mot de passe · Cosy Diary</title>
+    <script src="/js/theme.js?v=4.1.0"></script>
+    <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
+    <link rel="stylesheet" href="/css/main.css?v=4.1.0">
+    <link rel="icon" href="/icons/favicon-64.png" type="image/png">
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+    <link rel="manifest" href="/manifest.webmanifest">
+</head>
+<body>
+    <div class="auth-page">
+        <aside class="auth-art">
+            <a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a>
+            <div>
+                <blockquote>Bon retour <em>parmi vos souvenirs</em>.</blockquote>
+                <p>Votre journal, votre album et vos messages vous attendent.</p>
+            </div>
+            <p style="font-size:.85rem;opacity:.7">Privé · rien que vous deux</p>
+            <svg class="hearts" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width=".8"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>
+        </aside>
+        <main class="auth-panel">
+            <div class="auth-card">
+                <div class="auth-mobile-brand"><a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a></div>
+                <h1>Nouveau mot de passe</h1>
+                <p class="sub">Choisissez-en un que vous n'oublierez pas 😉</p>
+                <form id="resetForm" novalidate>
+                    <div class="field">
+                        <label class="label" for="password">Nouveau mot de passe</label>
+                        <div class="pw-wrap">
+                            <input type="password" class="input" id="password" required minlength="8" autocomplete="new-password">
+                            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Afficher le mot de passe"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                        </div>
+                    </div>
+                    <div class="field">
+                        <label class="label" for="confirmPassword">Confirmation</label>
+                        <div class="pw-wrap">
+                            <input type="password" class="input" id="confirmPassword" required minlength="8" autocomplete="new-password">
+                            <button type="button" class="pw-toggle" data-pw-toggle aria-label="Afficher le mot de passe"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+                        </div>
+                    </div>
+                    <p class="form-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Enregistrer</button>
+                </form>
+                <p class="alt"><a href="/login.html">Retour à la connexion</a></p>
+            </div>
+        </main>
+    </div>
+    <script src="/js/pwa.js?v=4.1.0"></script>
+    <script src="/js/auth.js?v=4.1.0"></script>
+</body>
+</html>

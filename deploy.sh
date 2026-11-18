@@ -44,6 +44,12 @@ DB_USER="$(env_get DB_USER)"; DB_USER="${DB_USER:-cosyuser}"
 DB_PASSWORD="$(env_get DB_PASSWORD)"
 DB_NAME="$(env_get DB_NAME)"; DB_NAME="${DB_NAME:-CosyDiary}"
 PORT="$(env_get PORT)"; PORT="${PORT:-45000}"
+UPLOAD_DIR="$(env_get UPLOAD_DIR)"; UPLOAD_DIR="${UPLOAD_DIR:-public/uploads}"
+JWT_SECRET_VALUE="$(env_get JWT_SECRET)"
+if [ -z "$JWT_SECRET_VALUE" ] || [ "$JWT_SECRET_VALUE" = "votre_secret_jwt_tres_securise" ]; then
+    c_warn "JWT_SECRET absent ou non sûr dans .env : un secret aléatoire sera généré et conservé en base."
+    c_warn "Conséquence unique : chacun devra se reconnecter une fois après ce déploiement."
+fi
 
 # Modifications locales sur des fichiers suivis par git → on s'arrête (rien n'est écrasé)
 if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
@@ -78,10 +84,10 @@ else
     exit 1
 fi
 
-if [ -d public/uploads ]; then
+if [ -d "$UPLOAD_DIR" ]; then
     # Liens physiques : instantané immédiat qui ne prend presque pas de place,
     # et les fichiers restent dans la sauvegarde même s'ils sont supprimés ensuite.
-    if cp -al public/uploads "$BACKUP_DIR/uploads" 2>/dev/null; then :; else cp -a public/uploads "$BACKUP_DIR/uploads"; fi
+    if cp -al "$UPLOAD_DIR" "$BACKUP_DIR/uploads" 2>/dev/null; then :; else cp -a "$UPLOAD_DIR" "$BACKUP_DIR/uploads"; fi
     c_ok "Photos sauvegardées ($(find "$BACKUP_DIR/uploads" -type f | wc -l | tr -d ' ') fichiers)"
 fi
 

@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
             `SELECT w.id, w.title, w.notes, w.category, w.done, w.done_at, w.activity_id, w.created_at,
                     w.user_id, u.username AS author_name
              FROM wishes w LEFT JOIN users u ON u.id = w.user_id
-             WHERE w.couple_id = ?
+             WHERE w.couple_id = ? AND w.deleted_at IS NULL
              ORDER BY w.done ASC, CASE WHEN w.done THEN w.done_at END DESC, w.created_at DESC`,
             [req.user.coupleId]
         );
@@ -59,7 +59,7 @@ router.post('/', async (req, res) => {
 });
 
 async function findOwned(req, res) {
-    const [rows] = await promisePool.query('SELECT * FROM wishes WHERE id = ?', [req.params.id]);
+    const [rows] = await promisePool.query('SELECT * FROM wishes WHERE id = ? AND deleted_at IS NULL', [req.params.id]);
     if (!rows.length) {
         res.status(404).json({ error: 'Envie introuvable.' });
         return null;
@@ -133,7 +133,7 @@ router.delete('/:id', async (req, res) => {
     try {
         const wish = await findOwned(req, res);
         if (!wish) return;
-        await promisePool.query('DELETE FROM wishes WHERE id = ?', [wish.id]);
+        await promisePool.query('UPDATE wishes SET deleted_at = NOW(), deleted_by = ? WHERE id = ?', [req.user.id, wish.id]);
         realtime.changed(req.user, 'wishes');
         res.status(204).send();
     } catch (error) {
