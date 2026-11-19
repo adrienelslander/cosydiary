@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="description" content="Cosy Diary — votre journal intime à deux : souvenirs, album photo, messages et dates importantes.">
     <meta name="theme-color" content="#FAF5EE">
     <meta name="apple-mobile-web-app-capable" content="yes">
@@ -252,12 +252,6 @@
 
             <!-- ============ MESSAGES ============ -->
             <section class="page chat-page hidden" id="page-chat" data-page="chat">
-                <div class="page-head">
-                    <div>
-                        <span class="eyebrow">Messages</span>
-                        <h1 class="page-title">Rien que nous deux</h1>
-                    </div>
-                </div>
                 <div id="chatNoPartner" class="card empty hidden">
                     <div class="empty-art">💌</div>
                     <h3>Liez-vous à votre moitié</h3>
@@ -265,18 +259,25 @@
                     <a href="#nous" data-nav="nous" class="btn btn-primary">Lier nos comptes</a>
                 </div>
                 <div class="chat hidden" id="chatBox">
-                    <div class="chat-head">
-                        <span class="avatar partner" id="chatAvatar">?<span class="dot" id="chatDot"></span></span>
-                        <div>
+                    <header class="chat-head">
+                        <span class="avatar partner" id="chatAvatar"><span class="dot" id="chatDot"></span></span>
+                        <div class="chat-who">
                             <div class="who" id="chatName">Partenaire</div>
                             <div class="status" id="chatStatus">Hors ligne</div>
                         </div>
-                    </div>
-                    <div class="chat-body" id="chatBody"></div>
+                    </header>
+                    <div class="chat-body" id="chatBody" aria-live="polite"></div>
+                    <button class="chat-jump hidden" id="chatJump" type="button"><svg class="ic ic-sm"><use href="#i-right"/></svg><span>Nouveaux messages</span></button>
                     <form class="chat-form" id="chatForm" autocomplete="off">
-                        <textarea class="textarea" id="chatInput" rows="1" placeholder="Un petit mot doux…" aria-label="Message"></textarea>
-                        <button class="send-btn" type="submit" aria-label="Envoyer"><svg class="ic"><use href="#i-send"/></svg></button>
+                        <div class="chat-field">
+                            <textarea id="chatInput" rows="1" maxlength="5000" placeholder="Écrire un message…" aria-label="Message"></textarea>
+                        </div>
+                        <button class="send-btn is-heart" id="chatSend" type="submit" aria-label="Envoyer un cœur" title="Envoyer un cœur">
+                            <span class="send-heart" aria-hidden="true">💛</span>
+                            <svg class="ic send-icon" aria-hidden="true"><use href="#i-send"/></svg>
+                        </button>
                     </form>
+                    <p class="chat-hint" id="chatHint">Entrée pour envoyer · Maj + Entrée pour aller à la ligne</p>
                 </div>
             </section>
 
@@ -721,6 +722,18 @@
                 <button type="submit" class="btn btn-danger-solid btn">Délier</button>
             </div>
         </form>
+    </div>
+
+    <!-- ============ ACTIONS D'UN MESSAGE ============ -->
+    <div class="modal-backdrop" id="msgSheet">
+        <div class="modal modal-sm msg-sheet">
+            <div class="msg-sheet-preview" id="msgSheetPreview"></div>
+            <div class="msg-sheet-actions">
+                <button type="button" id="msgCopy"><svg class="ic"><use href="#i-copy"/></svg>Copier le texte</button>
+                <button type="button" id="msgDelete" class="danger"><svg class="ic"><use href="#i-trash"/></svg>Supprimer pour nous deux</button>
+                <button type="button" data-close>Annuler</button>
+            </div>
+        </div>
     </div>
 
     <!-- ============ CONFIRMATION ============ -->

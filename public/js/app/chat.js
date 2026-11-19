@@ -90,11 +90,15 @@ async function refreshMe() {
 function setPartnerOnline(on) {
     state.partnerOnline = on;
     for (const id of ['#chatDot', '#nousDot']) $(id)?.classList.toggle('on', on);
+    renderChatStatus();
+}
+
+function renderChatStatus() {
     const st = $('#chatStatus');
-    if (st) {
-        st.textContent = on ? 'En ligne' : 'Hors ligne';
-        st.classList.toggle('on', on);
-    }
+    if (!st) return;
+    st.classList.toggle('on', state.partnerOnline && !state.partnerTyping);
+    st.classList.toggle('typing-now', !!state.partnerTyping);
+    st.textContent = state.partnerTyping ? 'est en train d\'écrire…' : state.partnerOnline ? 'En ligne' : 'Hors ligne';
 }
 
 async function refreshUnread() {
@@ -114,6 +118,9 @@ function setUnread(n) {
     else navigator.clearAppBadge?.().catch(() => {});
 }
 
+const QUICK_MESSAGES = ['Je pense à toi 💛', 'Tu me manques', 'Bonne nuit 🌙', 'Bonne journée ☀️', 'Je t\'aime ❤️'];
+const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Emoji_Component}|‍|️|\s){1,12}$/u;
+
 async function loadChat(silent = false) {
     const linked = hasPartner();
     $('#chatNoPartner').classList.toggle('hidden', linked);
@@ -122,15 +129,19 @@ async function loadChat(silent = false) {
 
     const p = state.user.partner || {};
     $('#chatName').textContent = p.username || 'Partenaire';
-    const av = $('#chatAvatar');
-    av.firstChild.nodeValue = initial(p.username);
+    setAvatar($('#chatAvatar'), p);
+    $('#chatInput').placeholder = `Écrire à ${p.username || 'votre moitié'}…`;
     setPartnerOnline(state.partnerOnline);
     setUnread(0);
 
     try {
+        const unreadBefore = state.messages.length ? 0 : await api('/api/chat/unread').then(d => d.unreadCount).catch(() => 0);
         const data = await api('/api/chat/messages');
         state.messages = data.messages;
         state.hasMoreMessages = data.hasMore;
+        // Repère « nouveaux messages » au-dessus du premier message non lu
+        const theirs = state.messages.filter(m => m.sender_id !== state.user.id);
+        state.unreadMarker = unreadBefore > 0 ? theirs[Math.max(0, theirs.length - unreadBefore)]?.id : null;
         renderMessages(true);
     } catch (e) {
         if (!silent) toast(e.message, 'error');
@@ -138,9 +149,11 @@ async function loadChat(silent = false) {
     if (!silent && window.matchMedia('(min-width: 901px)').matches) $('#chatInput').focus();
 }
 
+let loadingOlder = false;
 async function loadOlderMessages() {
     const first = state.messages[0];
-    if (!first) return;
+    if (!first || loadingOlder || !state.hasMoreMessages) return;
+    loadingOlder = true;
     const body = $('#chatBody');
     const prevHeight = body.scrollHeight;
     try {
@@ -149,7 +162,11 @@ async function loadOlderMessages() {
         state.hasMoreMessages = data.hasMore;
         renderMessages();
         body.scrollTop = body.scrollHeight - prevHeight;
-    } catch (e) { toast(e.message, 'error'); }
+    } catch (e) {
+        toast(e.message, 'error');
+    } finally {
+        loadingOlder = false;
+    }
 }
 
 function pushMessage(m) {
@@ -158,110 +175,254 @@ function pushMessage(m) {
         if (pending) Object.assign(pending, m, { pending: false });
     }
     if (!state.messages.some(x => x.id === m.id)) state.messages.push(m);
-    if (state.page === 'chat') renderMessages(true);
+    if (state.page !== 'chat') return;
+    const body = $('#chatBody');
+    const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 140;
+    const mine = m.sender_id === state.user.id;
+    renderMessages(mine || nearBottom);
+    if (!mine && !nearBottom) {
+        state.missed = (state.missed || 0) + 1;
+        $('#chatJump span').textContent = state.missed > 1 ? `${state.missed} nouveaux messages` : 'Nouveau message';
+        $('#chatJump').classList.remove('hidden');
+    }
+}
+
+function dayLabel(d) {
+    const diff = daysBetween(d, today());
+    if (diff === 0) return 'Aujourd\'hui';
+    if (diff === 1) return 'Hier';
+    if (diff < 7) return d.toLocaleDateString('fr-FR', { weekday: 'long' });
+    return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: d.getFullYear() === today().getFullYear() ? undefined : 'numeric' });
 }
 
 function renderMessages(stickToBottom = false) {
     const body = $('#chatBody');
-    const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 120;
+    const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 140;
     const me = state.user.id;
     const msgs = state.messages;
+    const partner = state.user.partner || {};
 
     if (!msgs.length) {
-        body.innerHTML = `<div class="chat-empty"><div class="big">💌</div>Écrivez le premier message à ${esc(partnerName())}</div>`;
+        body.innerHTML = `<div class="chat-empty">
+            <div class="chat-empty-art">💌</div>
+            <h3>Votre conversation commence ici</h3>
+            <p>Un petit mot pour ${esc(partner.username || 'votre moitié')} ?</p>
+            <div class="chat-quick">${QUICK_MESSAGES.map(q => `<button type="button" class="chip" data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        </div>`;
         return;
     }
 
-    let html = state.hasMoreMessages ? '<button class="btn btn-secondary btn-sm load-older" data-action="load-older">Messages précédents</button>' : '';
+    let html = state.hasMoreMessages ? '<div class="chat-older"><span class="chat-older-spinner"></span>Messages plus anciens…</div>' : '';
     let lastDay = '';
-    const lastMineRead = [...msgs].reverse().find(m => m.sender_id === me);
+    const lastMine = [...msgs].reverse().find(m => m.sender_id === me && !m.pending);
+    const lastMsg = msgs[msgs.length - 1];
 
     msgs.forEach((m, i) => {
         const d = new Date(m.created_at);
         const day = d.toDateString();
         if (day !== lastDay) {
-            const diff = daysBetween(d, today());
-            const label = diff === 0 ? 'Aujourd\'hui' : diff === 1 ? 'Hier' : d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: d.getFullYear() === today().getFullYear() ? undefined : 'numeric' });
-            html += `<div class="chat-day">${label}</div>`;
+            html += `<div class="chat-day"><span>${dayLabel(d)}</span></div>`;
             lastDay = day;
         }
+        if (state.unreadMarker && m.id === state.unreadMarker) {
+            html += '<div class="chat-unread"><span>Nouveaux messages</span></div>';
+        }
+        const prev = msgs[i - 1];
         const next = msgs[i + 1];
-        const grouped = next && next.sender_id === m.sender_id && new Date(next.created_at) - d < 120000 && new Date(next.created_at).toDateString() === day;
+        const close = (a, b) => a && b && a.sender_id === b.sender_id && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60000 &&
+            new Date(a.created_at).toDateString() === new Date(b.created_at).toDateString();
+        const first = !close(prev, m);
+        const last = !close(m, next);
         const mine = m.sender_id === me;
         const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        const seen = mine && m === lastMineRead && m.is_read ? ' · Vu' : '';
-        const del = mine && !m.pending ? `<button class="msg-del" data-action="delete-message" data-id="${m.id}" aria-label="Supprimer le message">${icon('trash', 'ic-sm')}</button>` : '';
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${grouped && !seen ? 'grouped' : ''} ${m.pending ? 'pending' : ''}" data-msg="${m.id}">
-            ${del}<div class="bubble ${m.content.length > 600 ? 'clamp' : ''}">${linkify(esc(m.content))}</div>${m.content.length > 600 ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}<span class="time">${m.pending ? 'Envoi…' : time + seen}</span></div>`;
+        const emoji = EMOJI_ONLY.test(m.content.trim());
+        const long = m.content.length > 600;
+
+        let status = '';
+        if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
+        else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
+
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''}" data-msg="${m.id}">
+            ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
+            <div class="msg-main">
+                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${linkify(esc(m.content))}</div>
+                ${long ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}
+                ${last ? `<div class="msg-meta"><time>${time}</time>${status}</div>` : (status ? `<div class="msg-meta">${status}</div>` : '')}
+            </div>
+            ${!m.pending ? `<button class="msg-actions-btn" data-action="msg-actions" data-id="${m.id}" aria-label="Actions du message">${icon('more', 'ic-sm')}</button>` : ''}
+        </div>`;
     });
 
-    if ($('#chatBody .typing')) html += '<div class="typing"><span></span><span></span><span></span></div>';
+    if (state.partnerTyping) html += typingHtml();
     body.innerHTML = html;
-    if (stickToBottom || nearBottom) body.scrollTop = body.scrollHeight;
+    $$('[data-msg-avatar]', body).forEach(el => setAvatar(el, partner));
+    if (stickToBottom || nearBottom) scrollChatToBottom();
+}
+
+const typingHtml = () => `<div class="msg them first last typing-row"><span class="msg-avatar"></span><div class="typing" aria-label="En train d'écrire"><span></span><span></span><span></span></div></div>`;
+
+function scrollChatToBottom(smooth = false) {
+    const body = $('#chatBody');
+    body.scrollTo({ top: body.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
+    state.missed = 0;
+    $('#chatJump').classList.add('hidden');
 }
 
 function linkify(html) {
     return html.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
 
+// ---------- Actions d'un message (copier, supprimer) ----------
+function openMessageActions(id) {
+    const m = state.messages.find(x => String(x.id) === String(id));
+    if (!m || m.pending) return;
+    const mine = m.sender_id === state.user.id;
+    $('#msgSheetPreview').textContent = m.content.length > 160 ? `${m.content.slice(0, 160)}…` : m.content;
+    $('#msgDelete').classList.toggle('hidden', !mine);
+    $('#msgSheet').dataset.id = m.id;
+    openModal('msgSheet');
+}
+
 async function deleteMessage(id) {
-    if (!(await confirmDialog({ title: 'Supprimer ce message ?', text: 'Il disparaîtra aussi chez votre moitié.' }))) return;
     try {
         await api(`/api/chat/messages/${id}`, { method: 'DELETE' });
         state.messages = state.messages.filter(m => m.id !== id);
         renderMessages();
+        toast('Message supprimé');
     } catch (err) { toast(err.message, 'error'); }
 }
 
 let typingTimer = null;
 function showTyping(on) {
-    const body = $('#chatBody');
-    const el = $('#chatBody .typing');
     clearTimeout(typingTimer);
-    if (on && !el) {
-        body.insertAdjacentHTML('beforeend', '<div class="typing"><span></span><span></span><span></span></div>');
-        body.scrollTop = body.scrollHeight;
+    state.partnerTyping = on;
+    renderChatStatus();
+    const body = $('#chatBody');
+    const el = $('#chatBody .typing-row');
+    if (on && !el && state.page === 'chat') {
+        const nearBottom = body.scrollHeight - body.scrollTop - body.clientHeight < 140;
+        body.insertAdjacentHTML('beforeend', typingHtml());
+        if (nearBottom) body.scrollTop = body.scrollHeight;
     }
     if (!on && el) el.remove();
     if (on) typingTimer = setTimeout(() => showTyping(false), 6000);
 }
 
+function updateSendButton() {
+    const empty = !$('#chatInput').value.trim();
+    const btn = $('#chatSend');
+    btn.classList.toggle('is-heart', empty);
+    btn.setAttribute('aria-label', empty ? 'Envoyer un cœur' : 'Envoyer');
+    btn.title = empty ? 'Envoyer un cœur' : 'Envoyer';
+}
+
+function autoGrow() {
+    const input = $('#chatInput');
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, 150)}px`;
+}
+
 function bindChatInput() {
     const input = $('#chatInput');
+    const body = $('#chatBody');
     let typing = false;
     let stopTimer;
+
     input.addEventListener('input', () => {
-        input.style.height = 'auto';
-        input.style.height = Math.min(input.scrollHeight, 140) + 'px';
+        autoGrow();
+        updateSendButton();
         if (!state.socket) return;
         if (!typing) { state.socket.emit('typing'); typing = true; }
         clearTimeout(stopTimer);
         stopTimer = setTimeout(() => { state.socket.emit('stop-typing'); typing = false; }, 1500);
     });
-    // Appui long sur un de ses messages (mobile) → supprimer
-    let pressTimer = null;
-    $('#chatBody').addEventListener('touchstart', (e) => {
-        const msg = e.target.closest('.msg.me:not(.pending)');
-        if (!msg) return;
-        pressTimer = setTimeout(() => { navigator.vibrate?.(15); deleteMessage(Number(msg.dataset.msg)); }, 600);
-    }, { passive: true });
-    ['touchend', 'touchmove', 'touchcancel'].forEach(ev => $('#chatBody').addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
 
+    // Ordinateur : Entrée envoie, Maj + Entrée va à la ligne. Téléphone : Entrée va à la ligne.
     input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(hover: hover)').matches) {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
             e.preventDefault();
             sendMessage();
         }
     });
+
+    // Charger l'historique en remontant ; masquer le bouton « nouveaux messages » en bas
+    body.addEventListener('scroll', () => {
+        if (body.scrollTop < 60) loadOlderMessages();
+        if (body.scrollHeight - body.scrollTop - body.clientHeight < 60) {
+            state.missed = 0;
+            $('#chatJump').classList.add('hidden');
+        }
+    }, { passive: true });
+    $('#chatJump').addEventListener('click', () => scrollChatToBottom(true));
+
+    // Messages rapides (conversation vide)
+    body.addEventListener('click', (e) => {
+        const q = e.target.closest('[data-quick]');
+        if (!q) return;
+        input.value = q.dataset.quick;
+        sendMessage();
+    });
+
+    // Appui long sur un message (téléphone) → actions
+    let pressTimer = null;
+    body.addEventListener('touchstart', (e) => {
+        const msg = e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row)');
+        if (!msg || e.target.closest('a')) return;
+        pressTimer = setTimeout(() => { navigator.vibrate?.(12); openMessageActions(msg.dataset.msg); }, 450);
+    }, { passive: true });
+    ['touchend', 'touchmove', 'touchcancel'].forEach(ev => body.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
+    body.addEventListener('contextmenu', (e) => {
+        const msg = e.target.closest('.msg[data-msg]:not(.pending)');
+        if (!msg || e.target.closest('a')) return;
+        e.preventDefault();
+        openMessageActions(msg.dataset.msg);
+    });
+
+    $('#msgCopy').addEventListener('click', async () => {
+        const m = state.messages.find(x => String(x.id) === $('#msgSheet').dataset.id);
+        closeModal('msgSheet');
+        if (m) await copyText(m.content, 'Message copié');
+    });
+    $('#msgDelete').addEventListener('click', async () => {
+        const id = Number($('#msgSheet').dataset.id);
+        closeModal('msgSheet');
+        const ok = await confirmDialog({ title: 'Supprimer ce message ?', text: 'Il disparaîtra aussi chez votre moitié.', ok: 'Supprimer' });
+        if (ok) deleteMessage(id);
+    });
+
+    bindChatViewport();
+    updateSendButton();
+}
+
+/**
+ * Téléphone : quand le clavier s'ouvre, la conversation s'ajuste à la zone visible
+ * (iOS ne redimensionne pas la page) et la barre d'onglets se masque.
+ */
+function bindChatViewport() {
+    const vv = window.visualViewport;
+    const input = $('#chatInput');
+    const apply = () => {
+        const mobile = window.matchMedia('(max-width: 900px)').matches;
+        const typing = mobile && document.activeElement === input;
+        document.body.classList.toggle('keyboard-open', typing);
+        if (vv && mobile) document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
+        if (typing) requestAnimationFrame(() => scrollChatToBottom());
+    };
+    input.addEventListener('focus', () => { apply(); setTimeout(apply, 300); });
+    input.addEventListener('blur', () => setTimeout(apply, 50));
+    vv?.addEventListener('resize', apply);
+    vv?.addEventListener('scroll', () => { if (document.body.classList.contains('keyboard-open')) window.scrollTo(0, 0); });
+    apply();
 }
 
 async function sendMessage() {
     const input = $('#chatInput');
-    const content = input.value.trim();
-    if (!content) return;
+    const content = input.value.trim() || '💛';
     input.value = '';
-    input.style.height = 'auto';
+    autoGrow();
+    updateSendButton();
     state.socket?.emit('stop-typing');
+    state.unreadMarker = null;
 
     const clientId = `c${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
     const pending = { id: clientId, client_id: clientId, pending: true, sender_id: state.user.id, content, created_at: new Date().toISOString() };
@@ -276,7 +437,8 @@ async function sendMessage() {
         } catch (err) {
             state.messages = state.messages.filter(x => x !== pending);
             renderMessages();
-            input.value = content;
+            if (content !== '💛') input.value = content;
+            updateSendButton();
             toast(err.message, 'error');
         }
     };

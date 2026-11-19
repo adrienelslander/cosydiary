@@ -465,6 +465,7 @@ function bindGlobalEvents() {
             'logout': () => logout(true),
             'load-older': loadOlderMessages,
             'delete-message': () => deleteMessage(Number(id)),
+            'msg-actions': () => openMessageActions(id),
             'toggle-wish': () => toggleWish(Number(id)),
             'edit-wish': () => editWish(Number(id)),
             'delete-wish': () => deleteWish(Number(id)),
