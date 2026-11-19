@@ -1,34 +1,54 @@
 name: CI
 
+# Aucune action externe ni conteneur : uniquement ce qui est déjà installé sur
+# la machine GitHub (git, Node.js, MySQL). La CI démarre donc quelle que soit la
+# politique « actions autorisées » du compte.
 on:
   push:
+    branches: [main, 'claude/**']
   pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      mariadb:
-        image: mariadb:10.11
-        env:
-          MARIADB_ROOT_PASSWORD: root
-        ports:
-          - 3306:3306
-        options: >-
-          --health-cmd="healthcheck.sh --connect --innodb_initialized"
-          --health-interval=5s --health-timeout=5s --health-retries=20
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      - name: Récupération du code
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git init -q .
+          git remote add origin "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch -q --depth 1 origin "$GITHUB_SHA"
+          git checkout -q FETCH_HEAD
+          git log -1 --format='%h %s'
+
+      - name: Base de données (MySQL préinstallé)
+        run: |
+          sudo systemctl start mysql.service
+          for i in $(seq 1 30); do mysqladmin -uroot -proot ping --silent && break; sleep 1; done
+          mysql -uroot -proot -e "SELECT VERSION();"
+
       - name: Dépendances
-        run: npm install --no-audit --no-fund
+        run: |
+          node --version
+          npm install --no-audit --no-fund
+
       - name: Lint
         run: npm run lint
+
       - name: Vérification de la syntaxe des scripts shell
-        run: bash -n deploy.sh && bash -n scripts/restore-backup.sh
-      - name: Tests (unitaires + API sur MariaDB)
+        run: bash -n deploy.sh && bash -n scripts/restore-backup.sh && bash -n scripts/auto-update.sh
+
+      - name: Tests (unitaires + API)
         run: npm test
         env:
           TEST_DB_HOST: 127.0.0.1

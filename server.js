@@ -22,6 +22,7 @@ const push = require('./lib/push');
 const reminders = require('./lib/reminders');
 const images = require('./lib/images');
 const backup = require('./lib/backup');
+const release = require('./lib/release');
 const trash = require('./lib/trash');
 const { protectedUploads } = require('./lib/uploads-access');
 const { rateLimit } = require('./lib/ratelimit');
@@ -143,6 +144,12 @@ app.get('/api/health', async (req, res) => {
     } catch (e) {
         res.status(503).json({ status: 'error' });
     }
+});
+
+// Version en ligne : l'application la compare à la sienne pour se mettre à jour
+app.get('/api/version', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({ version: pkg.version });
 });
 
 app.use('/api', sameOrigin);
@@ -319,6 +326,7 @@ async function start() {
     await push.init();
     reminders.start();
     backup.start();
+    release.start();
 
     // Tâches de fond : localisation GPS retirée des anciennes photos, miniatures, purge de la corbeille
     setTimeout(async () => {

@@ -1320,3 +1320,10 @@ input[type="date"].input, input[type="time"].input { min-height: var(--h-ctl); }
         -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
     }
 }
+
+/* Mise à jour automatique : voile pendant le rechargement */
+html.app-updating body::after {
+    content: "Mise à jour…"; position: fixed; inset: 0; z-index: 9999;
+    display: grid; place-items: center; background: var(--bg); color: var(--ink-2);
+    font-weight: 600; font-size: 1rem; animation: fade .2s;
+}

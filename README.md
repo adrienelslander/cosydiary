@@ -95,6 +95,18 @@ Sur le serveur, dans le dossier de l'application :
 
 Le script : sauvegarde la base (mysqldump) et les photos dans `~/cosydiary-backups/<date>`, met à jour le code sans écraser de modification locale, installe les dépendances, migre la base, redémarre PM2 et vérifie `/api/health`. En cas d'échec, il revient automatiquement à la version précédente.
 
+### Mise à jour automatique
+
+```bash
+scripts/auto-update.sh --install     # une seule fois
+scripts/auto-update.sh --status      # état et journal
+scripts/auto-update.sh --uninstall   # pour arrêter
+```
+
+Toutes les 5 minutes, le serveur regarde si `main` a reçu de nouveaux commits sur GitHub et lance alors `./deploy.sh`. Si un déploiement échoue, la version précédente est remise en place et ce commit n'est pas retenté. Le commit suivant sera essayé normalement.
+
+Une minute après le démarrage d'une nouvelle version, chaque téléphone abonné aux notifications reçoit « Cosy Diary a été mis à jour ». À l'ouverture (ou au retour au premier plan), l'application compare sa version à celle du serveur et se recharge toute seule. Si vous êtes en train d'écrire ou d'envoyer des photos, elle propose plutôt un bouton « Mettre à jour ». Pour ne pas envoyer cette notification : `RELEASE_NOTIFY=false` dans `.env`.
+
 En plus, le serveur fait **une sauvegarde automatique chaque nuit** dans `~/cosydiary-backups/auto/AAAA-MM-JJ` (14 jours + 1 par mois sur 12 mois). Copiez régulièrement ce dossier sur un autre disque ou un autre ordinateur : une sauvegarde sur le même disque ne protège pas d'une panne de disque.
 
 ## 🔌 API
