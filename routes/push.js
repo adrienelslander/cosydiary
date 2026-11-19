@@ -33,7 +33,7 @@ router.post('/unsubscribe', async (req, res) => {
 
 router.post('/test', async (req, res) => {
     const sent = await push.notifyUser(req.user.id, {
-        title: 'Cosy Diary 💛',
+        title: 'Cosy Diary',
         body: 'Les notifications fonctionnent sur cet appareil !',
         url: '/app#profile',
         tag: 'test'

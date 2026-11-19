@@ -6,7 +6,7 @@ const realtime = require('../lib/realtime');
 const push = require('../lib/push');
 const { rateLimit } = require('../lib/ratelimit');
 
-const sendLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Doucement 😊 trop de messages d\'un coup.' });
+const sendLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Doucement : trop de messages d\'un coup.' });
 
 router.use(authenticateToken);
 
@@ -153,7 +153,7 @@ function notifyMessage(message) {
     if (realtime.isActive(message.receiver_id)) return;
     const body = message.content.length > 140 ? `${message.content.slice(0, 140)}…` : message.content;
     push.notifyUser(message.receiver_id, {
-        title: `💬 ${message.sender_name}`,
+        title: message.sender_name,
         body,
         url: '/app#chat',
         tag: 'chat'

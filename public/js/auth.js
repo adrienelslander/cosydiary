@@ -57,7 +57,7 @@
             const data = await post(url, body);
             if (onDone) return onDone(data, button, label);
             remember(data.user);
-            button.textContent = 'Bienvenue 💛';
+            button.textContent = 'Bienvenue';
             location.href = destination(data.user);
         } catch (e) {
             err.textContent = e.message === 'Failed to fetch' ? 'Connexion impossible. Vérifiez votre réseau.' : e.message;
@@ -96,7 +96,7 @@
         Promise.all([configPromise, invite ? fetch(`/api/auth/invitations/${encodeURIComponent(invite)}`).then(r => r.json().then(d => ({ ok: r.ok, ...d }))) : null])
             .then(([cfg, inv]) => {
                 if (inv && inv.ok) {
-                    note.textContent = `💌 ${inv.inviterName} vous invite à partager votre journal à deux. Votre compte sera relié au sien dès l'inscription.`;
+                    note.textContent = `${inv.inviterName} vous invite à partager votre journal à deux. Votre compte sera relié au sien dès l'inscription.`;
                     note.classList.remove('hidden');
                 } else if (inv && !inv.ok) {
                     note.textContent = 'Ce lien d\'invitation est invalide ou a expiré. Demandez-en un nouveau.';
@@ -158,7 +158,7 @@
         forgot.addEventListener('submit', (e) => {
             e.preventDefault();
             submit(forgot, '/api/auth/forgot', { email: $('#email').value.trim() }, forgot.querySelector('button[type=submit]'), (data, button) => {
-                forgot.innerHTML = `<p class="auth-note">📬 ${data.message}</p>`;
+                forgot.innerHTML = `<p class="auth-note">${data.message}</p>`;
                 button.disabled = false;
             });
         });

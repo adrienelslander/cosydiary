@@ -29,7 +29,7 @@ function renderJournal() {
     // Catégories utilisées
     const used = new Set(all.map(a => a.category).filter(Boolean));
     $('#journalCats').innerHTML = CATEGORIES.filter(c => used.has(c.id))
-        .map(c => `<button class="chip ${cat === c.id ? 'active' : ''}" data-cat="${c.id}">${c.emoji} ${c.label}</button>`).join('');
+        .map(c => `<button class="chip ${cat === c.id ? 'active' : ''}" data-cat="${c.id}">${catLabel(c)}</button>`).join('');
 
     const needle = q.trim().toLowerCase();
     const list = all.filter(a =>
@@ -43,11 +43,11 @@ function renderJournal() {
         : 'Tous les moments partagés ensemble';
 
     if (!all.length) {
-        $('#journalList').innerHTML = `<div class="card">${emptyBlock('📖', 'Votre journal est vierge', 'Un dîner, une balade, un fou rire… notez-le ici.', '<button class="btn btn-primary" data-action="new-activity">Écrire le premier souvenir</button>')}</div>`;
+        $('#journalList').innerHTML = `<div class="card">${emptyBlock('book', 'Votre journal est vierge', 'Un dîner, une balade, un fou rire… notez-le ici.', '<button class="btn btn-primary" data-action="new-activity">Écrire le premier souvenir</button>')}</div>`;
         return;
     }
     if (!list.length) {
-        $('#journalList').innerHTML = emptyBlock('🔍', 'Aucun résultat', 'Essayez une autre recherche.');
+        $('#journalList').innerHTML = emptyBlock('search', 'Aucun résultat', 'Essayez une autre recherche.');
         return;
     }
 
@@ -69,7 +69,7 @@ function renderJournal() {
 function activityCard(a, { menu = true } = {}) {
     const d = parseDate(dateOnly(a.date));
     const c = CAT[a.category];
-    const mood = a.mood ? '❤️'.repeat(a.mood) : '';
+    const mood = moodHearts(a.mood);
     const meta = [
         a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
         a.lieu ? `<span class="meta-place" title="${esc(a.lieu)}">${icon('pin', 'ic-sm')}<span>${esc(a.lieu)}</span></span>` : ''
@@ -96,7 +96,7 @@ function activityCard(a, { menu = true } = {}) {
                     <img src="${thumbUrl(ph)}" alt="" loading="lazy">${i === 5 && a.photos.length > 6 ? `<span class="more">+${a.photos.length - 5}</span>` : ''}
                 </button>`).join('')}</div>` : ''}
             <div class="activity-foot">
-                <span>${c ? `<span class="tag">${c.emoji} ${c.label}</span>` : ''} <span class="mood" title="Coup de cœur">${mood}</span></span>
+                <span>${c ? `<span class="tag">${catLabel(c)}</span>` : ''}${mood}</span>
                 ${a.author_name ? `<span class="by">par ${esc(a.author_name)}</span>` : ''}
             </div>
         </div>
@@ -113,8 +113,8 @@ function openActivityView(id) {
     $('#avMeta').innerHTML = [
         a.heure ? `<span>${icon('clock', 'ic-sm')}${fmtTime(a.heure)}</span>` : '',
         a.lieu ? `<span>${icon('pin', 'ic-sm')}${esc(a.lieu)}</span>` : '',
-        c ? `<span class="tag">${c.emoji} ${c.label}</span>` : '',
-        a.mood ? `<span class="mood">${'❤️'.repeat(a.mood)}</span>` : ''
+        c ? `<span class="tag">${catLabel(c)}</span>` : '',
+        moodHearts(a.mood)
     ].join('');
     $('#avText').textContent = a.ressenti || '';
     $('#avText').classList.toggle('hidden', !a.ressenti);
@@ -143,13 +143,13 @@ $('#avDelete')?.addEventListener('click', () => {
 
 function renderMoodPicker(value) {
     $('#acMood').innerHTML = [1, 2, 3, 4, 5].map(n =>
-        `<button type="button" data-mood="${n}" class="${value >= n ? 'on' : ''}" aria-label="${n} cœur${n > 1 ? 's' : ''}">❤️</button>`).join('');
+        `<button type="button" data-mood="${n}" class="${value >= n ? 'on' : ''}" aria-label="${n} cœur${n > 1 ? 's' : ''}">${icon('heart-fill')}</button>`).join('');
     $('#acMood').dataset.value = value || '';
 }
 
 function renderCatPicker(value) {
     $('#acCats').innerHTML = CATEGORIES.map(c =>
-        `<button type="button" class="chip ${value === c.id ? 'active' : ''}" data-cat="${c.id}">${c.emoji} ${c.label}</button>`).join('');
+        `<button type="button" class="chip ${value === c.id ? 'active' : ''}" data-cat="${c.id}">${catLabel(c)}</button>`).join('');
     $('#acCats').dataset.value = value || '';
 }
 
@@ -230,7 +230,7 @@ async function saveActivity(e) {
     try {
         await api(id ? `/api/activities/${id}` : '/api/activities', { method: id ? 'PUT' : 'POST', body });
         closeModal('activityModal');
-        toast(id ? 'Souvenir modifié' : 'Souvenir ajouté 💛');
+        toast(id ? 'Souvenir modifié' : 'Souvenir ajouté');
         await ensureActivities(true);
         state.stats = null;
         if (state.page === 'journal') renderJournal();

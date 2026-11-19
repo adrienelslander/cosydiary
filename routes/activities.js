@@ -96,7 +96,7 @@ router.post('/', async (req, res) => {
         );
 
         realtime.changed(req.user, 'activities', {
-            pushPayload: { title: `📖 ${req.user.username}`, body: `a ajouté un souvenir : ${a.activite}`, url: '/app#journal', tag: 'activities' }
+            pushPayload: { title: req.user.username, body: `a ajouté un souvenir : ${a.activite}`, url: '/app#journal', tag: 'activities' }
         });
         res.status(201).json({ id: result.insertId, ...a, user_id: req.user.id, couple_id: req.user.coupleId, author_name: req.user.username, photos: [] });
     } catch (error) {

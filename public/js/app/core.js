@@ -29,15 +29,15 @@ const PAGES = ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile', 
 const PAGE_ALIASES = { dashboard: 'home', activities: 'journal', photos: 'album', partner: 'nous' };
 
 const CATEGORIES = [
-    { id: 'sortie', label: 'Sortie', emoji: '🎟️' },
-    { id: 'restaurant', label: 'Resto', emoji: '🍽️' },
-    { id: 'voyage', label: 'Voyage', emoji: '✈️' },
-    { id: 'maison', label: 'Cocooning', emoji: '🏡' },
-    { id: 'culture', label: 'Culture', emoji: '🎭' },
-    { id: 'sport', label: 'Sport', emoji: '🚴' },
-    { id: 'nature', label: 'Nature', emoji: '🌿' },
-    { id: 'fete', label: 'Fête', emoji: '🎉' },
-    { id: 'autre', label: 'Autre', emoji: '✨' }
+    { id: 'sortie', label: 'Sortie', icon: 'ticket' },
+    { id: 'restaurant', label: 'Resto', icon: 'utensils' },
+    { id: 'voyage', label: 'Voyage', icon: 'plane' },
+    { id: 'maison', label: 'Cocooning', icon: 'home' },
+    { id: 'culture', label: 'Culture', icon: 'palette' },
+    { id: 'sport', label: 'Sport', icon: 'bike' },
+    { id: 'nature', label: 'Nature', icon: 'leaf' },
+    { id: 'fete', label: 'Fête', icon: 'party' },
+    { id: 'autre', label: 'Autre', icon: 'sparkle' }
 ];
 const CAT = Object.fromEntries(CATEGORIES.map(c => [c.id, c]));
 
@@ -51,7 +51,13 @@ function esc(value) {
     return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-const icon = (name, cls = '') => `<svg class="ic ${cls}"><use href="#i-${name}"/></svg>`;
+const icon = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+
+/** Libellé d'une catégorie : icône + texte (jamais d'émoji) */
+const catLabel = (c) => (c ? `${icon(c.icon, 'ic-sm')}<span>${c.label}</span>` : '');
+
+/** Coup de cœur : n cœurs pleins (icônes) */
+const moodHearts = (n) => (n ? `<span class="mood" title="Coup de cœur : ${n}/5" aria-label="Coup de cœur : ${n} sur 5">${icon('heart-fill', 'ic-xs').repeat(n)}</span>` : '');
 
 /** "2026-02-14" → Date locale (sans décalage de fuseau) */
 function parseDate(value) {
@@ -225,7 +231,7 @@ function trashedToast(label, type, id, after) {
         onClick: async () => {
             try {
                 await api(`/api/trash/${type}/${id}/restore`, { method: 'POST' });
-                toast('Restauré ✨');
+                toast('Restauré');
                 after?.();
             } catch (err) { toast(err.message, 'error'); }
         }
@@ -518,6 +524,8 @@ function bindGlobalEvents() {
     $('#backupNow').addEventListener('click', backupNow);
     $('#albumUndated').addEventListener('click', () => { state.album.undated = !state.album.undated; renderAlbum(); });
     $('#lbQuickDate').addEventListener('submit', quickDatePhoto);
+    // Choisir une date suffit : enregistrement immédiat, sans bouton à presser
+    $('#lbDateInput').addEventListener('change', (e) => { if (e.target.value) quickDatePhoto(e); });
     $('#chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendMessage(); });
 
     // Thème

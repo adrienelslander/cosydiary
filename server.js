@@ -250,7 +250,7 @@ io.on('connection', (socket) => {
         try {
             if (!(await refreshSocketUser(socket))) return reply({ ok: false });
             if (!messageLimiter.check(socket.userId)) {
-                socket.emit('message-error', { error: 'Doucement 😊 trop de messages d\'un coup.' });
+                socket.emit('message-error', { error: 'Doucement : trop de messages d\'un coup.' });
                 return reply({ ok: false });
             }
             if (!socket.partnerId || !socket.coupleId) {

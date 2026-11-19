@@ -45,7 +45,7 @@ async function loadNous() {
 function onLinked(data) {
     saveSession(data);
     state.activities = state.photos = state.dates = state.stats = state.wishes = null;
-    toast('💞 Vous êtes maintenant liés !');
+    toast('Vous êtes maintenant liés');
     refreshMe();
 }
 
@@ -83,7 +83,7 @@ async function loadLinkRequests() {
             </div>`).join('');
         incoming.forEach(r => setAvatar($(`[data-req-avatar="${r.id}"]`), r));
         $('#outgoingList').innerHTML = outgoing.map(r => `
-            <div class="outgoing-item">⏳ Demande envoyée à <strong>${esc(r.username)}</strong>, en attente de sa réponse
+            <div class="outgoing-item">${icon('hourglass', 'ic-sm')}<span>Demande envoyée à <strong>${esc(r.username)}</strong>, en attente de sa réponse
                 <button class="link-btn" data-action="cancel-request" data-id="${r.id}">Annuler</button></div>`).join('');
     } catch (e) { /* hors ligne */ }
 }
@@ -110,7 +110,7 @@ async function createInvite() {
 
 async function shareInvite() {
     try {
-        await navigator.share({ title: 'Cosy Diary', text: 'Rejoins-moi sur notre journal à deux 💛', url: $('#inviteUrl').value });
+        await navigator.share({ title: 'Cosy Diary', text: 'Rejoins-moi sur notre journal à deux', url: $('#inviteUrl').value });
     } catch (e) { /* annulé */ }
 }
 

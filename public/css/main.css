@@ -711,7 +711,7 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 .install-actions { display: flex; align-items: center; gap: .3rem; }
 
 .chip .ic { width: 15px; height: 15px; }
-.chip.active .ic { fill: currentColor; }
+#albumFav.active .ic, #albumFav[aria-pressed="true"] .ic { fill: currentColor; }
 
 /* Interrupteur */
 .switch { position: relative; display: inline-flex; width: 46px; height: 28px; flex-shrink: 0; cursor: pointer; }
@@ -827,9 +827,6 @@ kbd { display: inline-block; min-width: 24px; padding: .12rem .45rem; border-rad
 .check-row { display: flex; gap: .7rem; align-items: flex-start; font-size: .92rem; cursor: pointer; padding: .8rem; border-radius: var(--r-md); background: var(--card-2); }
 .check-row input { margin-top: .25rem; width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
 .trash-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; background: var(--card); }
-.lb-quickdate { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .5rem; margin-top: .8rem; padding: .5rem .7rem; border-radius: var(--r-md); background: rgba(255, 255, 255, .1); }
-.lb-quickdate label { font-size: .85rem; opacity: .85; }
-.lb-quickdate .input { width: auto; min-height: 38px; padding: .4rem .6rem; background: rgba(255, 255, 255, .92); color: #2E211B; }
 .auth-note { padding: .9rem 1rem; border-radius: var(--r-md); background: var(--accent-soft); color: var(--ink); font-size: .92rem; margin-bottom: 1.2rem; }
 .auth-note.warn { background: var(--honey-soft); }
 .auth-art .brand-name em { color: #FFE1D3; }
@@ -1167,3 +1164,147 @@ img.img-broken { opacity: 0; }
 @media (max-width: 900px) {
     .input, .textarea, .select, input, textarea, select { font-size: 16px !important; }
 }
+
+/* ============================================================
+   v4.5 — Système visuel unifié
+   Hauteurs : 44 px (champs, boutons) · 36 px (pastilles, petits
+   boutons) · 52 px (grands boutons). Rayons : pilule pour tout ce
+   qui se clique, 14 px pour les champs, 20 px pour les cartes.
+   ============================================================ */
+:root { --h-ctl: 44px; --h-ctl-sm: 36px; --h-ctl-lg: 52px; --r-ctl: 14px; --r-ctl-sm: 12px; --r-pill: 999px; }
+
+/* Boutons */
+.btn { min-height: var(--h-ctl); padding: 0 1.15rem; border-radius: var(--r-pill); font-size: .925rem; }
+.btn-sm { min-height: var(--h-ctl-sm); padding: 0 .95rem; font-size: .85rem; gap: .4rem; }
+.btn-lg { min-height: var(--h-ctl-lg); padding: 0 1.6rem; font-size: 1rem; }
+.btn .ic { width: 18px; height: 18px; }
+.btn-sm .ic { width: 16px; height: 16px; }
+.icon-btn { width: 40px; height: 40px; border-radius: var(--r-pill); }
+
+/* Champs */
+.input, .select { min-height: var(--h-ctl); padding-top: .55rem; padding-bottom: .55rem; border-radius: var(--r-ctl); }
+.textarea { border-radius: var(--r-ctl); }
+.input-sm, .upload-item .input, .upload-bulk .input { min-height: var(--h-ctl-sm); padding: .4rem .8rem; border-radius: var(--r-ctl-sm); font-size: .875rem; }
+input[type="date"].input, input[type="time"].input { min-height: var(--h-ctl); }
+.check-inline { display: flex; gap: .55rem; align-items: center; font-size: .9rem; cursor: pointer; }
+.check-inline input { width: 18px; height: 18px; accent-color: var(--accent); flex-shrink: 0; }
+
+/* Pastilles : même hauteur partout */
+.chip { min-height: var(--h-ctl-sm); padding: 0 .9rem; border-radius: var(--r-pill); font-size: .85rem; gap: .4rem; white-space: nowrap; }
+.chip .ic { width: 16px; height: 16px; }
+.segmented { padding: 3px; border-radius: var(--r-pill); height: var(--h-ctl-sm); align-items: stretch; flex-shrink: 0; }
+.segmented button { display: inline-flex; align-items: center; padding: 0 .85rem; border-radius: var(--r-pill); font-size: .82rem; white-space: nowrap; }
+.tag { min-height: 24px; padding: 0 .6rem; border-radius: var(--r-pill); gap: .3rem; }
+.tag .ic { width: 13px; height: 13px; }
+
+/* Barres d’outils : recherche et année à 44 px, filtres (pastilles) à 36 px */
+.toolbar .select, .filter-row .select { padding-top: 0; padding-bottom: 0; border-radius: var(--r-pill); }
+.toolbar > .select, .toolbar .search .input { min-height: var(--h-ctl); height: var(--h-ctl); }
+.filter-row .select { min-height: var(--h-ctl-sm); height: var(--h-ctl-sm); font-size: .85rem; }
+.search .input { border-radius: var(--r-pill); }
+.filter-row { display: flex; gap: .45rem; align-items: center; }
+@media (min-width: 901px) {
+    .filter-row { flex-wrap: wrap; }
+    /* Sur ordinateur, recherche et filtres partagent la même ligne : une seule hauteur (40 px) */
+    .toolbar .search .input, .toolbar > .select, .filter-row .chip, .filter-row .select, .filter-row .segmented { min-height: 40px; height: 40px; }
+}
+@media (max-width: 900px) { .date-field, .date-field-sm { font-size: 16px; } .date-field-glass { font-size: .95rem; } }
+
+/* Vignettes d'icônes */
+.event-ic { border-radius: var(--r-ctl-sm); color: var(--accent); }
+.event-ic .ic { width: 20px; height: 20px; }
+.event-ic.ic-heart { color: var(--heart); }
+.event-ic.ic-cake { color: var(--honey); }
+.memory .m-ic { border-radius: var(--r-ctl-sm); color: var(--honey); }
+.memory .m-ic .ic { width: 24px; height: 24px; }
+.home-wish-ic { display: inline-grid; place-items: center; color: var(--accent); }
+
+/* États vides : icône dans un rond doux, plus d'émoji */
+.empty-art, .chat-empty-art {
+    width: 64px; height: 64px; border-radius: 50%; margin: 0 auto .9rem;
+    display: grid; place-items: center; font-size: 0;
+    background: var(--accent-soft); color: var(--accent);
+}
+.empty-art .ic, .chat-empty-art .ic { width: 28px; height: 28px; }
+.empty.small .empty-art { width: 48px; height: 48px; margin-bottom: .6rem; }
+.empty.small .empty-art .ic { width: 22px; height: 22px; }
+.page-art { width: 84px; height: 84px; border-radius: 50%; margin: 0 auto 1.1rem; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.page-art .ic { width: 38px; height: 38px; }
+
+/* Coup de cœur */
+.mood { display: inline-flex; align-items: center; gap: 1px; color: var(--heart); vertical-align: middle; }
+.mood .ic-xs { width: 13px; height: 13px; }
+.mood-picker { gap: .15rem; }
+.mood-picker button { width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border-radius: var(--r-pill); color: var(--line-strong); filter: none; opacity: 1; }
+.mood-picker button .ic { width: 26px; height: 26px; }
+.mood-picker button.on { color: var(--heart); }
+.mood-picker button:hover { background: var(--card-2); transform: none; }
+
+/* Divers */
+.hero-greet { display: inline-flex; align-items: center; gap: .45rem; }
+.couple-hero .names em { display: inline-flex; vertical-align: middle; }
+.couple-hero .names em .ic { width: 22px; height: 22px; }
+.card-title .ic-sm { color: var(--accent); }
+.hint-ic { display: flex; gap: .5rem; align-items: flex-start; margin-top: .9rem; }
+.hint-ic .ic { margin-top: 1px; color: var(--accent); }
+.banner .ic { flex-shrink: 0; }
+.state-ok, .state-warn { display: inline-flex; vertical-align: -3px; margin-right: .35rem; }
+.state-ok { color: var(--sage); }
+.state-warn { color: var(--error); }
+.upload-item .exif { display: inline-flex; align-items: center; gap: .3rem; }
+.wish-cat { display: inline-flex; align-items: center; gap: .3rem; }
+.outgoing-item .ic { color: var(--ink-3); }
+.send-btn .send-heart { width: 22px; height: 22px; color: var(--heart); }
+.msg.heart .bubble { background: none !important; box-shadow: none !important; padding: .1rem .2rem; color: var(--heart); }
+.msg.heart .bubble .ic { width: 46px; height: 46px; animation: heartPop .45s var(--ease); }
+@keyframes heartPop { 0% { transform: scale(.3); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+
+/* ---------- Champ date stylisé ---------- */
+.date-field {
+    position: relative; display: flex; align-items: center; gap: .55rem; width: 100%;
+    min-height: var(--h-ctl); padding: 0 .95rem;
+    background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--r-ctl);
+    color: var(--ink); font-size: .95rem; cursor: pointer;
+    transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.date-field:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong)); }
+.date-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.date-field-ic { color: var(--accent); }
+.date-field-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; line-height: 1.2; }
+.date-field.is-empty .date-field-text { color: var(--ink-3); }
+.date-field.is-disabled { opacity: .55; cursor: not-allowed; }
+.date-field input[type="date"], .date-field input[type="time"] {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; min-height: 0;
+    margin: 0; padding: 0; border: 0; opacity: 0; cursor: pointer; color: transparent; background: transparent;
+    -webkit-appearance: none; appearance: none; font-size: 16px;
+}
+.date-field input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; opacity: 0; cursor: pointer; }
+.date-field-clear {
+    position: relative; z-index: 2; flex-shrink: 0; width: 26px; height: 26px; margin-right: -.35rem;
+    display: grid; place-items: center; border-radius: 50%; color: var(--ink-3); background: var(--card-2);
+}
+.date-field-clear:hover { color: var(--ink); background: var(--card-3); }
+.date-field.is-empty .date-field-clear { display: none; }
+.date-field-sm { min-height: var(--h-ctl-sm); padding: 0 .75rem; border-radius: var(--r-ctl-sm); font-size: .875rem; gap: .45rem; }
+.date-field-sm .date-field-clear { width: 22px; height: 22px; }
+.upload-bulk .date-field { width: auto; flex: 1 1 170px; }
+
+/* ---------- Îlot « dater cette photo » (visionneuse) ---------- */
+.lb-quickdate {
+    display: inline-flex; flex-wrap: nowrap; align-items: center; gap: .6rem; max-width: 100%;
+    margin-top: .8rem; padding: 4px 4px 4px .95rem; border-radius: var(--r-pill);
+    background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .16);
+    -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+.lb-quickdate.hidden { display: none; }
+.lbq-label { font-size: .82rem; font-weight: 600; color: rgba(255, 255, 255, .72); white-space: nowrap; }
+.date-field-glass {
+    width: auto; min-height: var(--h-ctl-sm); padding: 0 1rem 0 .8rem; gap: .45rem;
+    border: 0; border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink);
+    font-size: .875rem; font-weight: 600; box-shadow: 0 6px 16px -8px rgba(0, 0, 0, .6);
+}
+.date-field-glass:hover { background: var(--accent-hover); }
+.date-field-glass:focus-within { box-shadow: 0 0 0 3px rgba(255, 255, 255, .35); }
+.date-field-glass .date-field-ic { color: inherit; }
+.date-field-glass.is-empty .date-field-text { color: inherit; }
+.date-field-glass .date-field-clear { display: none; }

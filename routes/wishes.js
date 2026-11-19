@@ -49,7 +49,7 @@ router.post('/', async (req, res) => {
             [req.user.coupleId, req.user.id, w.title, w.notes, w.category]
         );
         realtime.changed(req.user, 'wishes', {
-            pushPayload: { title: `✨ ${req.user.username}`, body: `a une nouvelle envie : ${w.title}`, url: '/app#envies', tag: 'wishes' }
+            pushPayload: { title: req.user.username, body: `a une nouvelle envie : ${w.title}`, url: '/app#envies', tag: 'wishes' }
         });
         res.status(201).json({ id: r.insertId, ...w, done: false });
     } catch (error) {
@@ -116,7 +116,7 @@ router.post('/:id/complete', async (req, res) => {
         await conn.commit();
 
         realtime.changed(req.user, 'wishes', {
-            pushPayload: { title: '🎉 Envie réalisée !', body: wish.title, url: '/app#envies', tag: 'wishes' }
+            pushPayload: { title: 'Envie réalisée !', body: wish.title, url: '/app#envies', tag: 'wishes' }
         });
         if (activityId !== wish.activity_id) realtime.changed(req.user, 'activities');
         res.json({ id: wish.id, done: true, done_at: date, activity_id: activityId });

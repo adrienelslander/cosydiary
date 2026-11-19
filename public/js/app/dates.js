@@ -18,23 +18,23 @@ function allEvents() {
     if (u.coupleStartDate) {
         const next = nextOccurrence(u.coupleStartDate);
         const years = next.getFullYear() - parseDate(u.coupleStartDate).getFullYear();
-        list.push({ auto: true, past: false, emoji: '💕', title: years > 0 ? `Nos ${plural(years, 'an')} ensemble` : 'Le début de notre histoire', date: u.coupleStartDate, next });
+        list.push({ auto: true, past: false, icon: 'heart', title: years > 0 ? `Nos ${plural(years, 'an')} ensemble` : 'Le début de notre histoire', date: u.coupleStartDate, next });
     }
     if (u.birthday) {
         const next = nextOccurrence(u.birthday);
-        list.push({ auto: true, past: false, emoji: '🎂', title: `Anniversaire de ${u.username}`, date: u.birthday, next, age: next.getFullYear() - parseDate(u.birthday).getFullYear() });
+        list.push({ auto: true, past: false, icon: 'cake', title: `Anniversaire de ${u.username}`, date: u.birthday, next, age: next.getFullYear() - parseDate(u.birthday).getFullYear() });
     }
     if (u.partner?.birthday) {
         const next = nextOccurrence(dateOnly(u.partner.birthday));
-        list.push({ auto: true, past: false, emoji: '🎂', title: `Anniversaire de ${u.partner.username}`, date: dateOnly(u.partner.birthday), next, age: next.getFullYear() - parseDate(dateOnly(u.partner.birthday)).getFullYear() });
+        list.push({ auto: true, past: false, icon: 'cake', title: `Anniversaire de ${u.partner.username}`, date: dateOnly(u.partner.birthday), next, age: next.getFullYear() - parseDate(dateOnly(u.partner.birthday)).getFullYear() });
     }
-    const autoDays = new Set(list.filter(e => e.emoji === '🎂').map(e => dateOnly(e.date).slice(5)));
+    const autoDays = new Set(list.filter(e => e.icon === 'cake').map(e => dateOnly(e.date).slice(5)));
     for (const d of state.dates || []) {
         // Une date « anniversaire » identique à celle d'un profil ferait doublon
         if (d.type === 'birthday' && autoDays.has(dateOnly(d.date).slice(5))) continue;
-        const emoji = d.type === 'birthday' ? '🎂' : d.type === 'anniversary' ? '💕' : '📅';
+        const ic = d.type === 'birthday' ? 'cake' : d.type === 'anniversary' ? 'heart' : 'calendar';
         const next = d.recurring ? nextOccurrence(d.date) : parseDate(d.date);
-        list.push({ ...d, emoji, next, past: next < t });
+        list.push({ ...d, icon: ic, next, past: next < t });
     }
     return list.sort((a, b) => (a.past - b.past) || (a.past ? b.next - a.next : a.next - b.next));
 }
@@ -47,7 +47,7 @@ function eventRow(e, withActions = false) {
     const days = daysBetween(today(), e.next);
     let count;
     if (e.past) count = `<div class="event-count"><span class="u">passé</span></div>`;
-    else if (days === 0) count = `<div class="event-count today"><span class="n">Aujourd'hui</span><span class="u">🎉</span></div>`;
+    else if (days === 0) count = `<div class="event-count today"><span class="n">Aujourd'hui</span></div>`;
     else count = `<div class="event-count"><span class="n">${days}</span><span class="u">jour${days > 1 ? 's' : ''}</span></div>`;
 
     const sub = e.recurring === false || e.past
@@ -62,7 +62,7 @@ function eventRow(e, withActions = false) {
             <div class="menu"><button data-action="edit-date" data-id="${e.id}">${icon('edit', 'ic-sm')}Modifier</button><button class="danger" data-action="delete-date" data-id="${e.id}">${icon('trash', 'ic-sm')}Mettre à la corbeille</button></div></div>`;
     }
     return `<div class="event">
-        <div class="event-ic">${e.emoji}</div>
+        <div class="event-ic ic-${e.icon}">${icon(e.icon)}</div>
         <div class="event-body"><div class="event-title">${esc(e.title)}</div><div class="event-date">${sub}</div></div>
         ${count}${actions}
     </div>`;
@@ -87,7 +87,7 @@ async function saveDate(e) {
     try {
         await api(id ? `/api/dates/${id}` : '/api/dates', { method: id ? 'PUT' : 'POST', body });
         closeModal('dateModal');
-        toast(id ? 'Date modifiée' : 'Date ajoutée 📅');
+        toast(id ? 'Date modifiée' : 'Date ajoutée');
         await ensureDates(true);
         renderDates();
     } catch (err) { toast(err.message, 'error'); }
@@ -106,7 +106,7 @@ const DATES_SHOWN = 5;
 function renderDates() {
     const events = allEvents();
     if (!events.length) {
-        $('#allDates').innerHTML = emptyBlock('📅', 'Aucune date', 'Anniversaires, premier rendez-vous, voyages prévus…', '', true);
+        $('#allDates').innerHTML = emptyBlock('calendar', 'Aucune date', 'Anniversaires, premier rendez-vous, voyages prévus…', '', true);
         return;
     }
     const upcoming = events.filter(e => !e.past);

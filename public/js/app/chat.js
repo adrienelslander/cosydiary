@@ -14,7 +14,7 @@ function initSocket() {
     });
     socket.on('session-revoked', () => refreshMe());
     socket.on('link-request', (d) => {
-        toast(`💌 ${d.from} souhaite relier son compte au vôtre`);
+        toast(`${d.from} souhaite relier son compte au vôtre`);
         if (state.page === 'nous') loadNous();
     });
     socket.on('authenticated', (data) => {
@@ -35,7 +35,7 @@ function initSocket() {
         if (state.page === 'chat' && document.visibilityState === 'visible') {
             api('/api/chat/mark-read', { method: 'POST' }).catch(() => {});
         } else {
-            toast(`💬 ${m.sender_name} : ${m.content.length > 60 ? m.content.slice(0, 60) + '…' : m.content}`);
+            toast(`${m.sender_name} : ${m.content.length > 60 ? m.content.slice(0, 60) + '…' : m.content}`);
             refreshUnread();
         }
     });
@@ -45,7 +45,7 @@ function initSocket() {
         if (state.page === 'chat') renderMessages();
     });
     socket.on('message-error', (d) => toast(d.error || 'Message non envoyé', 'error'));
-    socket.on('partner-linked', () => { toast('💞 Vos comptes sont maintenant liés !'); refreshMe(); });
+    socket.on('partner-linked', () => { toast('Vos comptes sont maintenant liés'); refreshMe(); });
     socket.on('partner-unlinked', () => refreshMe());
     socket.on('message-deleted', ({ id }) => {
         state.messages = state.messages.filter(m => m.id !== id);
@@ -65,7 +65,7 @@ function initSocket() {
         deps.forEach(k => { state[k] = null; });
         if (d.type === 'profile') { refreshMe(); return; }
         if (d.by !== state.user?.id && d.type === 'photos' && state.page !== 'album') {
-            toast(`📸 ${d.byName} a mis à jour l'album`);
+            toast(`${d.byName} a mis à jour l'album`);
         }
         refreshCurrentPage();
     });
@@ -118,7 +118,10 @@ function setUnread(n) {
     else navigator.clearAppBadge?.().catch(() => {});
 }
 
-const QUICK_MESSAGES = ['Je pense à toi 💛', 'Tu me manques', 'Bonne nuit 🌙', 'Bonne journée ☀️', 'Je t\'aime ❤️'];
+const QUICK_MESSAGES = ['Je pense à toi', 'Tu me manques', 'Bonne nuit', 'Bonne journée', 'Je t\'aime'];
+/** Message « cœur » envoyé par le bouton d'envoi quand le champ est vide (affiché comme une icône) */
+const HEART_MESSAGE = '\u2665';
+const isHeartMessage = (c) => ['\u2665', '\u2665\ufe0f', '\u2764\ufe0f', '\u2764', '\ud83d\udc9b'].includes(String(c).trim());
 const EMOJI_ONLY = /^(?:\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Emoji_Component}|‍|️|\s){1,12}$/u;
 
 async function loadChat(silent = false) {
@@ -204,7 +207,7 @@ function renderMessages(stickToBottom = false) {
 
     if (!msgs.length) {
         body.innerHTML = `<div class="chat-empty">
-            <div class="chat-empty-art">💌</div>
+            <div class="chat-empty-art">${icon('mail')}</div>
             <h3>Votre conversation commence ici</h3>
             <p>Un petit mot pour ${esc(partner.username || 'votre moitié')} ?</p>
             <div class="chat-quick">${QUICK_MESSAGES.map(q => `<button type="button" class="chip" data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
@@ -235,17 +238,18 @@ function renderMessages(stickToBottom = false) {
         const last = !close(m, next);
         const mine = m.sender_id === me;
         const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        const emoji = EMOJI_ONLY.test(m.content.trim());
+        const heart = isHeartMessage(m.content);
+        const emoji = !heart && EMOJI_ONLY.test(m.content.trim());
         const long = m.content.length > 600;
 
         let status = '';
         if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
         else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
 
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''}" data-msg="${m.id}">
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''}" data-msg="${m.id}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
-                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${linkify(esc(m.content))}</div>
+                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${heart ? `${icon('heart-fill')}<span class="sr-only">Cœur</span>` : linkify(esc(m.content))}</div>
                 ${long ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}
                 ${last ? `<div class="msg-meta"><time>${time}</time>${status}</div>` : (status ? `<div class="msg-meta">${status}</div>` : '')}
             </div>
@@ -417,7 +421,7 @@ function bindChatViewport() {
 
 async function sendMessage() {
     const input = $('#chatInput');
-    const content = input.value.trim() || '💛';
+    const content = input.value.trim() || HEART_MESSAGE;
     input.value = '';
     autoGrow();
     updateSendButton();
@@ -437,7 +441,7 @@ async function sendMessage() {
         } catch (err) {
             state.messages = state.messages.filter(x => x !== pending);
             renderMessages();
-            if (content !== '💛') input.value = content;
+            if (content !== HEART_MESSAGE) input.value = content;
             updateSendButton();
             toast(err.message, 'error');
         }

@@ -20,6 +20,7 @@ const PRECACHE = [
     `/css/fonts.css?v=${VERSION}`,
     `/js/theme.js?v=${VERSION}`,
     `/js/app/core.js?v=${VERSION}`,
+    `/js/app/datefield.js?v=${VERSION}`,
     `/js/app/home.js?v=${VERSION}`,
     `/js/app/dates.js?v=${VERSION}`,
     `/js/app/journal.js?v=${VERSION}`,

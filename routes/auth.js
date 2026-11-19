@@ -341,7 +341,7 @@ async function createLinkRequest(req, res) {
         await promisePool.query('INSERT IGNORE INTO link_requests (from_user_id, to_user_id) VALUES (?, ?)', [req.user.id, target.id]);
         realtime.emitTo(target.id, 'link-request', { from: req.user.username });
         push.notifyUser(target.id, {
-            title: '💞 Demande de liaison',
+            title: 'Demande de liaison',
             body: `${req.user.username} souhaite relier son compte au vôtre`,
             url: '/app#nous',
             tag: 'link'
@@ -367,7 +367,7 @@ router.post('/link-requests/:id/accept', authenticateToken, async (req, res) => 
         await joinCouples(conn, rows[0].from_user_id, req.user.id);
         await conn.commit();
         notifyLinked(rows[0].from_user_id, req.user.id);
-        push.notifyUser(rows[0].from_user_id, { title: '💞 C\'est fait !', body: `${req.user.username} a accepté : vos comptes sont liés`, url: '/app', tag: 'link' }).catch(() => {});
+        push.notifyUser(rows[0].from_user_id, { title: 'C\'est fait !', body: `${req.user.username} a accepté : vos comptes sont liés`, url: '/app', tag: 'link' }).catch(() => {});
         await sendSession(req, res, req.user.id, 200, 'Vous êtes maintenant liés !');
     } catch (error) {
         await conn.rollback().catch(() => {});
@@ -559,7 +559,7 @@ router.post('/forgot', forgotLimiter, async (req, res) => {
             to: email,
             subject: 'Cosy Diary — réinitialisation du mot de passe',
             text: `Bonjour ${users[0].username},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\nCosy Diary`,
-            html: `<p>Bonjour ${users[0].username.replace(/[<>&]/g, '')},</p><p>Pour choisir un nouveau mot de passe, cliquez ici (lien valable 1 heure) :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p><p>Cosy Diary 💛</p>`
+            html: `<p>Bonjour ${users[0].username.replace(/[<>&]/g, '')},</p><p>Pour choisir un nouveau mot de passe, cliquez ici (lien valable 1 heure) :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p><p>Cosy Diary</p>`
         });
         res.json(generic);
     } catch (error) {

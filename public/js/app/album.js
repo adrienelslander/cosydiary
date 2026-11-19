@@ -40,7 +40,7 @@ function renderAlbum() {
     $('#albumSub').textContent = all.length ? `${plural(all.length, 'photo')} · classées par date` : 'Vos souvenirs en images, dans l\'ordre chronologique';
 
     if (!all.length) {
-        $('#albumList').innerHTML = `<div class="card">${emptyBlock('📷', 'Votre album est vide', 'Ajoutez vos photos : elles se rangeront toutes seules par date.', '<button class="btn btn-primary" data-action="upload-photos">Ajouter des photos</button>')}</div>`;
+        $('#albumList').innerHTML = `<div class="card">${emptyBlock('image', 'Votre album est vide', 'Ajoutez vos photos : elles se rangeront toutes seules par date.', '<button class="btn btn-primary" data-action="upload-photos">Ajouter des photos</button>')}</div>`;
         return;
     }
 
@@ -64,7 +64,7 @@ function renderAlbum() {
     state.lightbox.album = list;
 
     if (!list.length) {
-        $('#albumList').innerHTML = emptyBlock(state.album.fav ? '💛' : '🔍',
+        $('#albumList').innerHTML = emptyBlock(state.album.fav ? 'heart' : 'search',
             state.album.fav ? 'Aucune photo favorite' : 'Aucune photo trouvée',
             state.album.fav ? 'Touchez le cœur d\'une photo dans la visionneuse pour l\'ajouter ici.' : 'Essayez une autre recherche.');
         return;
@@ -142,7 +142,7 @@ function showLightboxPhoto() {
     const act = p.activity_id && state.activities?.find(a => a.id === p.activity_id);
     $('#lbActivity').classList.toggle('hidden', !act);
     if (act) {
-        $('#lbActivity').innerHTML = `📖 ${esc(act.activite)}`;
+        $('#lbActivity').innerHTML = `${icon('book', 'ic-sm')}<span>${esc(act.activite)}</span>`;
         $('#lbActivity').dataset.activity = act.id;
     }
     $('#lbDownload').href = `/uploads/${p.filename}`;
@@ -253,7 +253,7 @@ async function quickDatePhoto(e) {
     try {
         const res = await api(`/api/photos/${p.id}`, { method: 'PUT', body: { takenAt: value } });
         updateLocalPhoto(p.id, { taken_at: res.taken_at, display_date: res.display_date || res.taken_at });
-        toast('Photo datée 📅 elle a rejoint sa place dans l\'album');
+        toast('Photo datée : elle a rejoint sa place dans l\'album');
         if (state.page === 'album') renderAlbum();
         // Enchaîner sur la photo suivante à dater
         const next = state.lightbox.list.findIndex((x, i) => i > state.lightbox.index && !x.taken_at);
@@ -282,7 +282,7 @@ async function toggleFavorite() {
     showLightboxPhoto();
     try {
         await api(`/api/photos/${p.id}`, { method: 'PUT', body: { isFavorite: next } });
-        if (next) toast('Ajoutée aux favorites 💛');
+        if (next) toast('Ajoutée aux favorites');
         if (state.page === 'album') renderAlbum();
     } catch (err) {
         updateLocalPhoto(p.id, { is_favorite: next ? 0 : 1 });
@@ -388,8 +388,8 @@ function renderUploads() {
             <img src="${u.preview}" alt="">
             <div class="fields">
                 <input class="input" name="caption" placeholder="Légende (facultatif)" maxlength="1000" value="${esc(u.caption)}" aria-label="Légende">
-                <input class="input" type="date" name="date" value="${esc(u.date)}" aria-label="Date de la photo (facultatif)" max="${isoDate(today())}">
-                ${u.exif ? '<span class="exif">✓ Date lue dans la photo</span>' : ''}
+                <input class="input input-sm" type="date" name="date" data-placeholder="Date (facultatif)" value="${esc(u.date)}" aria-label="Date de la photo (facultatif)" max="${isoDate(today())}">
+                ${u.exif ? `<span class="exif">${icon('check', 'ic-xs')}Date lue dans la photo</span>` : ''}
             </div>
             <button type="button" class="icon-btn" data-remove="${i}" aria-label="Retirer">${icon('x', 'ic-sm')}</button>
         </div>`).join('');
@@ -480,7 +480,7 @@ async function sendUploads() {
         closeModal('uploadModal');
         bar.classList.add('hidden');
         bar.firstElementChild.style.width = '0';
-        toast(ok > 1 ? `${ok} photos ajoutées 📸` : 'Photo ajoutée 📸');
+        toast(ok > 1 ? `${ok} photos ajoutées` : 'Photo ajoutée');
         if (Number($('#uploadActivity').value)) {
             await ensureActivities(true).catch(() => {});
             if (state.page === 'journal') renderJournal(); else navigate('journal');

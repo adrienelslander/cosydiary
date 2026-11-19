@@ -64,7 +64,7 @@ async function changePassword(e) {
         const data = await api('/api/auth/change-password', { method: 'POST', body: { currentPassword: cur, newPassword: next } });
         e.target.reset();
         $('#pwUser').value = state.user?.email || '';
-        toast(data.message || 'Mot de passe modifié 🔒');
+        toast(data.message || 'Mot de passe modifié');
     } catch (err) {
         $('#pwError').textContent = err.message;
     }
@@ -127,10 +127,10 @@ async function renderBackupState() {
             $('#backupHint').textContent = 'La première est faite automatiquement dans les minutes qui suivent le démarrage.';
         } else if (backup.ok) {
             const d = new Date(backup.at);
-            $('#backupState').textContent = `✓ Dernière sauvegarde : ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+            $('#backupState').innerHTML = `<span class="state-ok">${icon('check', 'ic-sm')}</span>Dernière sauvegarde : ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
             $('#backupHint').textContent = `Chaque nuit, base + ${backup.photos ?? 0} fichiers photo${admin && backup.dir ? ` · ${backup.dir}` : ''}`;
         } else {
-            $('#backupState').textContent = '⚠️ La dernière sauvegarde a échoué';
+            $('#backupState').innerHTML = `<span class="state-warn">${icon('alert', 'ic-sm')}</span>La dernière sauvegarde a échoué`;
             $('#backupHint').textContent = backup.error || 'Consultez les journaux du serveur.';
         }
     } catch (e) { $('#backupCard').classList.add('hidden'); }
@@ -142,14 +142,15 @@ async function backupNow() {
     btn.textContent = 'Sauvegarde…';
     try {
         await api('/api/system/backup', { method: 'POST' });
-        toast('Sauvegarde terminée 💾');
+        toast('Sauvegarde terminée');
     } catch (err) { toast(err.message, 'error'); }
     btn.disabled = false;
     btn.textContent = 'Sauvegarder maintenant';
     renderBackupState();
 }
 
-const TRASH_LABEL = { photo: '📷 Photo', activity: '📖 Souvenir', wish: '✨ Envie', date: '📅 Date' };
+const TRASH_LABEL = { photo: 'Photo', activity: 'Souvenir', wish: 'Envie', date: 'Date' };
+const TRASH_ICON = { photo: 'image', activity: 'book', wish: 'sparkle', date: 'calendar' };
 
 async function loadTrash() {
     $('#trashList').innerHTML = '<div class="skeleton" style="height:120px"></div>';
@@ -157,14 +158,14 @@ async function loadTrash() {
         const { items } = await api('/api/trash');
         $('#emptyTrashBtn').classList.toggle('hidden', !items.length);
         if (!items.length) {
-            $('#trashList').innerHTML = `<div class="card">${emptyBlock('🗑️', 'La corbeille est vide', 'Ce que vous supprimez y reste 30 jours avant d\'être effacé.')}</div>`;
+            $('#trashList').innerHTML = `<div class="card">${emptyBlock('trash', 'La corbeille est vide', 'Ce que vous supprimez y reste 30 jours avant d\'être effacé.')}</div>`;
             return;
         }
         $('#trashList').innerHTML = `<div class="card"><div class="event-list">${items.map(i => {
             const left = Math.max(0, Math.ceil((new Date(i.purge_at) - Date.now()) / DAY));
             const visual = i.type === 'photo'
                 ? `<img class="trash-thumb" src="/uploads/${esc(i.thumb || i.filename)}" alt="" loading="lazy">`
-                : `<div class="event-ic">${TRASH_LABEL[i.type].split(' ')[0]}</div>`;
+                : `<div class="event-ic">${icon(TRASH_ICON[i.type])}</div>`;
             return `<div class="event">
                 ${visual}
                 <div class="event-body">
@@ -184,7 +185,7 @@ async function restoreItem(type, id) {
     try {
         await api(`/api/trash/${type}/${id}/restore`, { method: 'POST' });
         state.activities = state.photos = state.dates = state.wishes = state.stats = null;
-        toast('Restauré ✨');
+        toast('Restauré');
         loadTrash();
     } catch (err) { toast(err.message, 'error'); }
 }

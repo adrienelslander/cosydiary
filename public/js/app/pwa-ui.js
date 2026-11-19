@@ -30,7 +30,7 @@ function renderInstallRow() {
     const pwa = PWA();
     const btn = $('#installBtn2');
     if (pwa.isStandalone) {
-        $('#installRowHint').textContent = 'Application installée ✓';
+        $('#installRowHint').textContent = 'Application installée sur cet appareil';
         btn.classList.add('hidden');
     } else if (canOfferInstall()) {
         $('#installRowHint').textContent = 'Plein écran, accès depuis l\'écran d\'accueil';
@@ -45,7 +45,7 @@ async function installApp() {
     const pwa = PWA();
     if (pwa.canInstall) {
         const ok = await pwa.install();
-        if (ok) toast('Cosy Diary est installée 💛');
+        if (ok) toast('Cosy Diary est installée');
     } else if (pwa.isIOS) {
         openModal('iosInstallModal');
     }
@@ -66,7 +66,7 @@ function bindPWA() {
     $('#updateBtn').addEventListener('click', () => window.CosyPWA?.applyUpdate());
 
     const setOffline = () => $('#offlineBanner').classList.toggle('hidden', navigator.onLine);
-    window.addEventListener('online', () => { setOffline(); toast('De retour en ligne ✨'); refreshCurrentPage(); });
+    window.addEventListener('online', () => { setOffline(); toast('De retour en ligne'); refreshCurrentPage(); });
     window.addEventListener('offline', setOffline);
     setOffline();
 
@@ -74,7 +74,7 @@ function bindPWA() {
     $('#pushTest').addEventListener('click', async () => {
         try {
             await api('/api/push/test', { method: 'POST' });
-            toast('Notification envoyée 🔔');
+            toast('Notification envoyée');
         } catch (err) { toast(err.message, 'error'); }
     });
 }
@@ -131,7 +131,7 @@ async function enablePush() {
         let sub = await reg.pushManager.getSubscription();
         if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToUint8(publicKey) });
         await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
-        toast('Notifications activées 🔔');
+        toast('Notifications activées');
     } catch (err) {
         toggle.checked = false;
         toast(err.message || 'Activation impossible', 'error');

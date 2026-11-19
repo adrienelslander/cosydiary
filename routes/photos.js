@@ -188,7 +188,7 @@ router.post('/', uploadLimiter, (req, res, next) => {
 
         realtime.changed(req.user, 'photos', {
             pushPayload: {
-                title: `📸 ${req.user.username}`,
+                title: req.user.username,
                 body: created.length > 1 ? `a ajouté ${created.length} photos à l'album` : 'a ajouté une photo à l\'album',
                 url: '/app#album',
                 tag: 'photos'
