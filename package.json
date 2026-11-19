@@ -1,6 +1,6 @@
 {
   "name": "cosydiary",
-  "version": "4.5.0",
+  "version": "4.5.1",
   "description": "Cosy Diary - Le journal intime des couples",
   "main": "server.js",
   "scripts": {

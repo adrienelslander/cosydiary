@@ -1308,3 +1308,15 @@ input[type="date"].input, input[type="time"].input { min-height: var(--h-ctl); }
 .date-field-glass .date-field-ic { color: inherit; }
 .date-field-glass.is-empty .date-field-text { color: inherit; }
 .date-field-glass .date-field-clear { display: none; }
+
+/* Écrans tactiles : l'appui long sur un message ouvre ses actions, il ne doit
+   jamais sélectionner de texte (bulles, feuille d'actions, confirmations).
+   « Copier » reste disponible dans la feuille d'actions. */
+@media (hover: none) {
+    .chat-body, .msg-sheet, .modal-backdrop .modal {
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+    }
+    .modal-backdrop .modal input, .modal-backdrop .modal textarea {
+        -webkit-user-select: text; user-select: text; -webkit-touch-callout: default;
+    }
+}

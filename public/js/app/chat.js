@@ -368,13 +368,33 @@ function bindChatInput() {
     });
 
     // Appui long sur un message (téléphone) → actions
+    // Tant que le doigt reste posé après l'ouverture, iOS ne doit ni sélectionner
+    // le texte de la feuille qui apparaît dessous, ni « cliquer » dessus au relâchement.
     let pressTimer = null;
+    let pressFired = false;
+    const noSelect = (e) => e.preventDefault();
+    const endPress = (e) => {
+        clearTimeout(pressTimer);
+        if (!pressFired) return;
+        pressFired = false;
+        if (e.type === 'touchend' && e.cancelable) e.preventDefault(); // pas de clic fantôme
+        document.removeEventListener('selectstart', noSelect);
+        window.getSelection()?.removeAllRanges();
+    };
     body.addEventListener('touchstart', (e) => {
         const msg = e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row)');
         if (!msg || e.target.closest('a')) return;
-        pressTimer = setTimeout(() => { navigator.vibrate?.(12); openMessageActions(msg.dataset.msg); }, 450);
+        pressTimer = setTimeout(() => {
+            pressFired = true;
+            document.addEventListener('selectstart', noSelect);
+            window.getSelection()?.removeAllRanges();
+            navigator.vibrate?.(12);
+            openMessageActions(msg.dataset.msg);
+        }, 450);
     }, { passive: true });
-    ['touchend', 'touchmove', 'touchcancel'].forEach(ev => body.addEventListener(ev, () => clearTimeout(pressTimer), { passive: true }));
+    body.addEventListener('touchmove', () => { if (!pressFired) clearTimeout(pressTimer); }, { passive: true });
+    body.addEventListener('touchend', endPress, { passive: false });
+    body.addEventListener('touchcancel', endPress, { passive: true });
     body.addEventListener('contextmenu', (e) => {
         const msg = e.target.closest('.msg[data-msg]:not(.pending)');
         if (!msg || e.target.closest('a')) return;
