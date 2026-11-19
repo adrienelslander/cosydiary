@@ -19,6 +19,7 @@ const PRECACHE = [
     `/css/main.css?v=${VERSION}`,
     `/css/fonts.css?v=${VERSION}`,
     `/js/theme.js?v=${VERSION}`,
+    `/js/install-gate.js?v=${VERSION}`,
     `/js/app/core.js?v=${VERSION}`,
     `/js/app/datefield.js?v=${VERSION}`,
     `/js/app/home.js?v=${VERSION}`,

@@ -5,8 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="description" content="Créez votre journal de couple Cosy Diary.">
     <meta name="theme-color" content="#FAF5EE">
+    <!-- Aperçu des liens partagés (Messages, WhatsApp…) -->
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Cosy Diary">
+    <meta property="og:locale" content="fr_FR">
+    <meta property="og:title" content="Rejoins-moi sur Cosy Diary">
+    <meta property="og:description" content="Créons notre journal intime à deux : souvenirs, album photo, mots doux et dates importantes.">
+    <meta property="og:url" content="%ORIGIN%/">
+    <meta property="og:image" content="%ORIGIN%/icons/og-image.jpg">
+    <meta property="og:image:secure_url" content="%ORIGIN%/icons/og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Cosy Diary, notre journal intime à deux">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Rejoins-moi sur Cosy Diary">
+    <meta name="twitter:description" content="Créons notre journal intime à deux : souvenirs, album photo, mots doux et dates importantes.">
+    <meta name="twitter:image" content="%ORIGIN%/icons/og-image.jpg">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Cosy Diary">
     <title>Inscription · Cosy Diary</title>
     <script src="/js/theme.js?v=4.1.0"></script>
+    <script src="/js/install-gate.js?v=4.1.0"></script>
     <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
@@ -32,6 +54,14 @@
                 <h1>Créer un compte</h1>
                 <p class="sub">Une minute, et votre journal est prêt.</p>
                 <p class="auth-note hidden" id="inviteNote"></p>
+                <form id="inviteForm" class="hidden" novalidate>
+                    <div class="field">
+                        <label class="label" for="inviteInput">Lien d'invitation</label>
+                        <input class="input" id="inviteInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Collez le lien reçu de votre moitié">
+                    </div>
+                    <p class="form-error" role="alert"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Continuer</button>
+                </form>
                 <form id="registerForm" novalidate>
                     <div class="field">
                         <label class="label" for="username">Prénom</label>

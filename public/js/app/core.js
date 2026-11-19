@@ -327,6 +327,7 @@ document.addEventListener('error', (e) => {
 }, true);
 
 async function init() {
+    if (window.COSY_GATE) return; // téléphone, navigateur : écran « Installez l'application »
     try { state.user = JSON.parse(localStorage.getItem('user') || 'null'); } catch (e) { state.user = null; }
     // Ancien jeton conservé dans le navigateur (versions précédentes) : échangé une fois
     // contre le cookie sécurisé, puis effacé.

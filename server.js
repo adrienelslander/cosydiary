@@ -99,12 +99,15 @@ app.use('/uploads', protectedUploads);
 
 // Pages HTML et service worker : version de package.json injectée automatiquement
 const PAGE_ALIASES = { '/app': 'index.html', '/login': 'login.html', '/register': 'register.html', '/welcome': 'welcome.html', '/couple': 'couple.html', '/profile': 'profile.html', '/reset': 'reset.html', '/forgot': 'forgot.html' };
+// Adresse publique du site (liens absolus des aperçus de partage)
+const PUBLIC_ORIGIN = (process.env.PUBLIC_URL || 'https://cosydiary.space').replace(/\/$/, '');
 const rendered = new Map();
 function renderVersioned(file) {
     if (isProduction && rendered.has(file)) return rendered.get(file);
     const out = fs.readFileSync(path.join(PUBLIC_DIR, file), 'utf8')
         .replace(/\?v=\d+\.\d+\.\d+/g, `?v=${pkg.version}`)
-        .replace(/const VERSION = '[^']*';/, `const VERSION = '${pkg.version}';`);
+        .replace(/const VERSION = '[^']*';/, `const VERSION = '${pkg.version}';`)
+        .replace(/%ORIGIN%/g, PUBLIC_ORIGIN);
     rendered.set(file, out);
     return out;
 }
@@ -115,6 +118,9 @@ app.get(['/sw.js', ...Object.keys(PAGE_ALIASES), '/:page.html'], (req, res, next
     res.setHeader('Cache-Control', 'no-cache');
     res.type(file.endsWith('.js') ? 'application/javascript' : 'html').send(renderVersioned(file));
 });
+
+// Accueil servi directement (sans redirection) : les aperçus de lien lisent ses balises
+app.get('/', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(renderVersioned('welcome.html')); });
 
 app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {
@@ -130,7 +136,6 @@ app.use(express.static(PUBLIC_DIR, {
     }
 }));
 
-app.get('/', (req, res) => res.redirect('/welcome.html'));
 
 // ===========================================
 // API

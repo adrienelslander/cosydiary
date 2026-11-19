@@ -3,6 +3,7 @@
 'use strict';
 
 (function () {
+    if (window.COSY_GATE) return; // téléphone, navigateur : écran « Installez l'application »
     const $ = (s) => document.querySelector(s);
     const params = new URLSearchParams(location.search);
 
@@ -85,6 +86,7 @@
         });
         configPromise.then(cfg => {
             if (cfg.registration !== 'open') $('#registerAlt')?.classList.add('hidden');
+            if (cfg.registration === 'invite') $('#inviteAlt')?.classList.remove('hidden');
         });
     }
 
@@ -106,15 +108,27 @@
                 } else if (cfg.registration !== 'open') {
                     note.textContent = cfg.registration === 'closed'
                         ? 'Les inscriptions sont fermées sur ce site.'
-                        : 'Cosy Diary est un espace privé : on s\'y inscrit grâce au lien d\'invitation envoyé par sa moitié (page « Nous deux » de l\'application).';
+                        : 'Cosy Diary est un espace privé : on s\'y inscrit grâce au lien d\'invitation envoyé par sa moitié. Collez-le ci-dessous.';
                     note.classList.add('warn');
                     note.classList.remove('hidden');
                     register.classList.add('hidden');
+                    if (cfg.registration !== 'closed') $('#inviteForm').classList.remove('hidden');
                 } else if (cfg.firstUser) {
                     note.textContent = 'Bienvenue ! Vous créez le tout premier compte de ce site.';
                     note.classList.remove('hidden');
                 }
             });
+
+        // Lien d'invitation collé (appli installée : le lien s'est ouvert dans le navigateur)
+        $('#inviteForm')?.addEventListener('submit', (e) => {
+            e.preventDefault();
+            const raw = $('#inviteInput').value.trim();
+            let token = '';
+            try { token = new URL(raw).searchParams.get('invite') || ''; } catch (err) { token = raw; }
+            token = token.replace(/[^a-f0-9]/gi, '');
+            if (!token) { $('#inviteForm .form-error').textContent = 'Collez le lien d\'invitation complet.'; return; }
+            location.href = `/register.html?invite=${encodeURIComponent(token)}`;
+        });
 
         const pw = $('#password');
         const meter = $('#pwMeter');
