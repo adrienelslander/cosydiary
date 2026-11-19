@@ -419,24 +419,39 @@ function bindChatInput() {
 }
 
 /**
- * Téléphone : quand le clavier s'ouvre, la conversation s'ajuste à la zone visible
- * (iOS ne redimensionne pas la page) et la barre d'onglets se masque.
+ * Téléphone : quand le clavier s'ouvre, iOS ne redimensionne pas la page, il la
+ * fait glisser vers le haut (visual viewport décalé). Plutôt que de lutter contre
+ * ce glissement (ce qui donnait un aller-retour saccadé), la conversation suit
+ * exactement la zone visible : même hauteur, même décalage, recalculés à chaque
+ * image pendant l'animation du clavier.
  */
 function bindChatViewport() {
     const vv = window.visualViewport;
     const input = $('#chatInput');
-    const apply = () => {
+    const rootStyle = document.documentElement.style;
+    let frame = 0;
+    const layout = () => {
+        frame = 0;
         const mobile = window.matchMedia('(max-width: 900px)').matches;
         const typing = mobile && document.activeElement === input;
+        const wasTyping = document.body.classList.contains('keyboard-open');
         document.body.classList.toggle('keyboard-open', typing);
-        if (vv && mobile) document.documentElement.style.setProperty('--vvh', `${vv.height}px`);
-        if (typing) requestAnimationFrame(() => scrollChatToBottom());
+        if (!vv || !mobile) return;
+        rootStyle.setProperty('--vvh', `${Math.round(vv.height)}px`);
+        rootStyle.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
+        if (typing && (!wasTyping || isNearBottom())) scrollChatToBottom();
     };
-    input.addEventListener('focus', () => { apply(); setTimeout(apply, 300); });
-    input.addEventListener('blur', () => setTimeout(apply, 50));
-    vv?.addEventListener('resize', apply);
-    vv?.addEventListener('scroll', () => { if (document.body.classList.contains('keyboard-open')) window.scrollTo(0, 0); });
-    apply();
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
+    input.addEventListener('focus', schedule);
+    input.addEventListener('blur', () => setTimeout(schedule, 30));
+    vv?.addEventListener('resize', schedule);
+    vv?.addEventListener('scroll', schedule);
+    layout();
+}
+
+function isNearBottom() {
+    const body = $('#chatBody');
+    return !body || body.scrollHeight - body.scrollTop - body.clientHeight < 120;
 }
 
 async function sendMessage() {

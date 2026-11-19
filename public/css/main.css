@@ -1156,8 +1156,18 @@ img.img-broken { opacity: 0; }
 
     /* Clavier ouvert : la conversation occupe la zone visible, la barre d'onglets se cache */
     body.keyboard-open .tabbar, body.keyboard-open .fab { display: none !important; }
-    body.keyboard-open .chat { bottom: auto; height: calc(var(--vvh, 100dvh) - 3.6rem - env(safe-area-inset-top)); }
+    /* La conversation recouvre toute la zone visible au-dessus du clavier et suit son
+       décalage (transform : pas de recalcul de mise en page, donc pas de saccade) */
+    body.keyboard-open .chat {
+        top: 0; bottom: auto; z-index: 60;
+        height: var(--vvh, 100dvh);
+        transform: translate3d(0, var(--vvt, 0px), 0);
+        padding-top: env(safe-area-inset-top);
+        will-change: transform, height;
+    }
     body.keyboard-open .main { padding-bottom: 0; }
+    body.keyboard-open { overflow: hidden; overscroll-behavior: none; }
+    body.keyboard-open .chat-body { overscroll-behavior: contain; }
 }
 
 /* Aucun zoom automatique sur iPhone : tous les champs en 16 px minimum sur mobile */
