@@ -15,7 +15,7 @@
 # =============================================================
 set -Eeuo pipefail
 
-BRANCH="${1:-${DEPLOY_BRANCH:-claude/sleepy-einstein-dmqdiu}}"
+BRANCH="${1:-${DEPLOY_BRANCH:-main}}"
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
 BACKUP_ROOT="${BACKUP_ROOT:-$HOME/cosydiary-backups}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
