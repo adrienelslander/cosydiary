@@ -429,6 +429,19 @@ function bindChatViewport() {
     const vv = window.visualViewport;
     const input = $('#chatInput');
     const rootStyle = document.documentElement.style;
+    const body = $('#chatBody');
+    // Distance au bas de la conversation, mémorisée à chaque défilement. Quand la zone
+    // rétrécit (clavier qui s'ouvre), on la conserve : le dernier message reste visible
+    // au lieu de passer sous le champ de saisie.
+    let fromBottom = 0;
+    body.addEventListener('scroll', () => {
+        fromBottom = Math.max(0, body.scrollHeight - body.scrollTop - body.clientHeight);
+    }, { passive: true });
+    if (window.ResizeObserver) {
+        new ResizeObserver(() => {
+            body.scrollTop = body.scrollHeight - body.clientHeight - (fromBottom < 80 ? 0 : fromBottom);
+        }).observe(body);
+    }
     let frame = 0;
     const layout = () => {
         frame = 0;
@@ -439,7 +452,7 @@ function bindChatViewport() {
         if (!vv || !mobile) return;
         rootStyle.setProperty('--vvh', `${Math.round(vv.height)}px`);
         rootStyle.setProperty('--vvt', `${Math.max(0, Math.round(vv.offsetTop))}px`);
-        if (typing && (!wasTyping || isNearBottom())) scrollChatToBottom();
+        if (typing && !wasTyping && fromBottom < 150) scrollChatToBottom();
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(layout); };
     input.addEventListener('focus', schedule);
@@ -447,11 +460,6 @@ function bindChatViewport() {
     vv?.addEventListener('resize', schedule);
     vv?.addEventListener('scroll', schedule);
     layout();
-}
-
-function isNearBottom() {
-    const body = $('#chatBody');
-    return !body || body.scrollHeight - body.scrollTop - body.clientHeight < 120;
 }
 
 async function sendMessage() {
