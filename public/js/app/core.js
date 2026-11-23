@@ -357,6 +357,8 @@ async function init() {
     setTimeout(() => splash.remove(), 400);
 
     refreshUnread();
+    $('#tourReplay')?.addEventListener('click', startTour);
+    setTimeout(maybeOfferTour, 1200); // première ouverture : proposer la visite guidée
 }
 
 /** Affiche la photo de profil (ou l'initiale) dans un élément .avatar, en conservant le point "en ligne" */
