@@ -358,6 +358,8 @@ async function init() {
 
     refreshUnread();
     $('#tourReplay')?.addEventListener('click', startTour);
+    renderOutboxBanner();
+    setTimeout(flushOutbox, 1500); // éléments écrits hors ligne lors d'une session précédente
     setTimeout(maybeOfferTour, 1200); // première ouverture : proposer la visite guidée
 }
 

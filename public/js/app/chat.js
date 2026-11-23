@@ -153,7 +153,7 @@ async function loadChat(silent = false) {
     try {
         const unreadBefore = state.messages.length ? 0 : await api('/api/chat/unread').then(d => d.unreadCount).catch(() => 0);
         const data = await api('/api/chat/messages');
-        state.messages = data.messages;
+        state.messages = [...data.messages, ...queuedMessages()];
         state.hasMoreMessages = data.hasMore;
         // Repère « nouveaux messages » au-dessus du premier message non lu
         const theirs = state.messages.filter(m => m.sender_id !== state.user.id);
@@ -261,7 +261,8 @@ function renderMessages(stickToBottom = false) {
         const long = !voice && m.content.length > 600;
 
         let status = '';
-        if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
+        if (mine && m.queued) status = `<span class="msg-status queued">${icon('clock', 'ic-xs')}En attente du réseau</span>`;
+        else if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
         else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
 
         html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''}" data-msg="${m.id}">
@@ -513,6 +514,13 @@ async function sendMessage() {
             state.messages = state.messages.filter(x => x !== pending);
             pushMessage(m);
         } catch (err) {
+            if (isOfflineError(err)) {
+                // Hors ligne : le message attend sur l'appareil et partira au retour du réseau
+                queueRequest({ type: 'message', path: '/api/chat/messages', method: 'POST', body: { content }, clientId });
+                pending.queued = true;
+                renderMessages(true);
+                return;
+            }
             state.messages = state.messages.filter(x => x !== pending);
             renderMessages();
             if (content !== HEART_MESSAGE) input.value = content;
@@ -521,7 +529,7 @@ async function sendMessage() {
         }
     };
 
-    if (state.socket?.connected) {
+    if (state.socket?.connected && navigator.onLine) {
         const timer = setTimeout(() => { if (pending.pending) fallback(); }, 8000);
         state.socket.emit('send-message', { content, clientId }, (res) => {
             clearTimeout(timer);

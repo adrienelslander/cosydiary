@@ -65,7 +65,7 @@ function bindPWA() {
     window.CosyPWA?.on('update', () => $('#updateBanner').classList.remove('hidden'));
     $('#updateBtn').addEventListener('click', () => window.CosyPWA?.applyUpdate());
 
-    const setOffline = () => $('#offlineBanner').classList.toggle('hidden', navigator.onLine);
+    const setOffline = () => renderOutboxBanner();
     window.addEventListener('online', () => { setOffline(); toast('De retour en ligne'); refreshCurrentPage(); });
     window.addEventListener('offline', setOffline);
     setOffline();

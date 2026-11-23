@@ -1717,3 +1717,8 @@ body.tour-open .fab { z-index: 20; }
 @keyframes waveBounce { 50% { transform: scaleY(.6); } }
 .voice-time { font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .85; min-width: 2.6em; text-align: right; }
 @media (prefers-reduced-motion: reduce) { .voice.playing .voice-wave i, .rec-dot { animation: none; } }
+
+/* Écrit hors ligne : en attente du réseau */
+.queued-badge { display: inline-flex; align-items: center; gap: .3rem; margin: .2rem 0 .3rem; padding: .15rem .55rem; border-radius: 99px; background: var(--honey-soft); color: color-mix(in srgb, var(--honey) 55%, var(--ink)); font-size: .75rem; font-weight: 700; }
+.activity.is-queued, .wish.is-queued { opacity: .8; border-style: dashed; }
+.msg-status.queued { display: inline-flex; align-items: center; gap: .25rem; color: color-mix(in srgb, var(--honey) 55%, var(--ink)); }

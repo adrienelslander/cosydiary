@@ -5,7 +5,8 @@
 // Journal (activités)
 // ==========================================================
 async function ensureActivities(force = false) {
-    if (!state.activities || force) state.activities = await api('/api/activities');
+    // Souvenirs écrits hors ligne : affichés en tête, « en attente du réseau »
+    if (!state.activities || force) state.activities = [...queuedActivities(), ...await api('/api/activities')];
     return state.activities;
 }
 
@@ -76,7 +77,8 @@ function activityCard(a, { menu = true } = {}) {
         a.lieu ? `<span class="meta-place" title="${esc(a.lieu)}">${icon('pin', 'ic-sm')}<span>${esc(a.lieu)}</span></span>` : ''
     ].join('');
     const long = (a.ressenti || '').length > 160 || (a.activite || '').length > 70;
-    return `<article class="activity" id="activity-${a.id}" data-action="open-activity" data-id="${a.id}" tabindex="0" aria-label="${esc(a.activite)}">
+    if (a.queued) menu = false;
+    return `<article class="activity ${a.queued ? 'is-queued' : ''}" id="activity-${a.id}" ${a.queued ? '' : `data-action="open-activity" data-id="${a.id}"`} tabindex="0" aria-label="${esc(a.activite)}">
         <div class="activity-day"><span class="d">${d.getDate()}</span><span class="m">${d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', '')}</span></div>
         <div class="activity-body">
             <div class="activity-top">
@@ -89,6 +91,7 @@ function activityCard(a, { menu = true } = {}) {
                     </div>
                 </div>` : ''}
             </div>
+            ${a.queued ? `<span class="queued-badge">${icon('clock', 'ic-xs')}En attente du réseau</span>` : ''}
             ${meta ? `<div class="activity-meta">${meta}</div>` : ''}
             ${a.ressenti ? `<p class="activity-text">${esc(a.ressenti)}</p>` : ''}
             ${long ? '<span class="read-more">Lire la suite</span>' : ''}
@@ -237,7 +240,14 @@ async function saveActivity(e) {
         if (state.page === 'journal') renderJournal();
         if (state.page === 'home') loadHome();
     } catch (err) {
-        $('#acError').textContent = err.message;
+        if (!id && isOfflineError(err)) {
+            // Hors ligne : gardé sur l'appareil, envoyé au retour du réseau
+            queueRequest({ type: 'activity', path: '/api/activities', method: 'POST', body });
+            closeModal('activityModal');
+            toast('Hors ligne : le souvenir sera envoyé dès le retour du réseau');
+            state.activities = [...queuedActivities().slice(-1), ...(state.activities || []).filter(a => !a.queued), ...queuedActivities().slice(0, -1)];
+            if (state.page === 'journal') renderJournal();
+        } else $('#acError').textContent = err.message;
     } finally {
         btn.disabled = false;
     }

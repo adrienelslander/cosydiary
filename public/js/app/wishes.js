@@ -5,7 +5,7 @@
 // Nos envies
 // ==========================================================
 async function ensureWishes(force = false) {
-    if (!state.wishes || force) state.wishes = await api('/api/wishes');
+    if (!state.wishes || force) state.wishes = [...queuedWishes(), ...await api('/api/wishes')];
     return state.wishes;
 }
 
@@ -24,6 +24,10 @@ function wishRow(w) {
         w.done && w.done_at ? `<span>réalisée le ${fmtDate(dateOnly(w.done_at))}</span>` : (w.author_name ? `<span>idée de ${esc(w.author_name)}</span>` : ''),
         w.done && w.activity_id ? `<a href="#journal" data-nav="journal">voir le souvenir</a>` : ''
     ].filter(Boolean).join('');
+    if (w.queued) {
+        return `<div class="wish is-queued"><span class="wish-check" aria-hidden="true"></span><div class="wish-body"><div class="wish-title">${esc(w.title)}</div>
+            <div class="wish-meta"><span class="queued-badge">${icon('clock', 'ic-xs')}En attente du réseau</span></div></div></div>`;
+    }
     return `<div class="wish ${w.done ? 'done' : ''}">
         <button class="wish-check" data-action="toggle-wish" data-id="${w.id}" aria-label="${w.done ? 'Marquer comme à faire' : 'Marquer comme réalisée'}">${icon('check', 'ic-sm')}</button>
         <div class="wish-body">
@@ -74,7 +78,17 @@ function bindWishes() {
             toast(editing ? 'Envie modifiée' : 'Envie ajoutée');
             await ensureWishes(true);
             renderWishes();
-        } catch (err) { toast(err.message, 'error'); }
+        } catch (err) {
+            if (!editing && isOfflineError(err)) {
+                // Hors ligne : gardée sur l'appareil, envoyée au retour du réseau
+                queueRequest({ type: 'wish', path: '/api/wishes', method: 'POST', body });
+                $('#wishTitle').value = '';
+                $('#wishCat').value = '';
+                state.wishes = [...queuedWishes(), ...(state.wishes || []).filter(w => !w.queued)];
+                renderWishes();
+                toast('Hors ligne : l\'envie sera envoyée dès le retour du réseau');
+            } else toast(err.message, 'error');
+        }
     });
     $('#wishDoneForm').addEventListener('submit', async (e) => {
         e.preventDefault();
