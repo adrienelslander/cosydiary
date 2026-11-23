@@ -136,7 +136,7 @@ function showLightboxPhoto() {
         : `Ajoutée le ${fmtDate(photoDate(p))}${p.author_name ? ` par ${p.author_name}` : ''}`;
     $('#lbCount').textContent = `${index + 1} / ${list.length}`;
     $('#lbQuickDate').classList.toggle('hidden', !!p.taken_at);
-    if (!p.taken_at) $('#lbDateInput').value = '';
+    if (!p.taken_at) { $('#lbDateInput').value = ''; syncQuickDate(); }
     $('#lbFav').setAttribute('aria-pressed', p.is_favorite ? 'true' : 'false');
     $('#lbFav').setAttribute('aria-label', p.is_favorite ? 'Retirer des favorites' : 'Ajouter aux favorites');
     const act = p.activity_id && state.activities?.find(a => a.id === p.activity_id);
@@ -243,6 +243,13 @@ function bindLightbox() {
             showLightboxPhoto();
         } catch (err) { toast(err.message, 'error'); }
     });
+}
+
+/** Îlot de datation : bouton « Valider » visible seulement quand une date est choisie */
+function syncQuickDate() {
+    const has = !!$('#lbDateInput').value;
+    $('#lbDateSave').classList.toggle('hidden', !has);
+    $('#lbQuickDate').classList.toggle('has-date', has);
 }
 
 async function quickDatePhoto(e) {

@@ -149,14 +149,21 @@ router.post('/mark-read', async (req, res) => {
 });
 
 /** Notification push du destinataire s'il n'a pas l'application sous les yeux */
-function notifyMessage(message) {
+async function notifyMessage(message) {
     if (realtime.isActive(message.receiver_id)) return;
     const body = message.content.length > 140 ? `${message.content.slice(0, 140)}…` : message.content;
+    // Nombre de messages non lus : affiché en pastille sur l'icône de l'application
+    let badge;
+    try {
+        const [[row]] = await promisePool.query('SELECT COUNT(*) AS n FROM messages WHERE receiver_id = ? AND is_read = FALSE', [message.receiver_id]);
+        badge = Number(row.n);
+    } catch (e) { /* pastille sans nombre */ }
     push.notifyUser(message.receiver_id, {
         title: message.sender_name,
-        body,
+        body: message.content.trim() === '\u2665' ? 'vous envoie un cœur' : body,
         url: '/app#chat',
-        tag: 'chat'
+        tag: 'chat',
+        badge
     }).catch(() => {});
 }
 

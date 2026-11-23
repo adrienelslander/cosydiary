@@ -131,7 +131,10 @@
                     <span class="brand-mark"><svg class="ic"><use href="#i-heart-fill"/></svg></span>
                     <span class="brand-name">Cosy <em>Diary</em></span>
                 </a>
-                <a href="#profile" data-nav="profile" aria-label="Mon profil"><span class="avatar" data-my-initial>?</span></a>
+                <div class="topbar-actions">
+                    <a href="#envies" class="icon-btn topbar-btn" data-nav="envies" aria-label="Nos envies" title="Nos envies"><svg class="ic" aria-hidden="true"><use href="#i-wish"/></svg></a>
+                    <a href="#profile" class="topbar-avatar" data-nav="profile" aria-label="Mon profil"><span class="avatar" data-my-initial aria-hidden="true">?</span></a>
+                </div>
             </header>
 
             <!-- ============ ACCUEIL ============ -->
@@ -282,7 +285,8 @@
             </section>
 
             <!-- ============ MESSAGES ============ -->
-            <section class="page chat-page hidden" id="page-chat" data-page="chat">
+            <section class="page chat-page hidden" id="page-chat" data-page="chat" aria-labelledby="chatTitle">
+                <h1 class="sr-only" id="chatTitle">Messages</h1>
                 <div id="chatNoPartner" class="card empty hidden">
                     <div class="empty-art"><svg class="ic " aria-hidden="true"><use href="#i-mail"/></svg></div>
                     <h3>Liez-vous à votre moitié</h3>
@@ -394,13 +398,13 @@
                     <div class="avatar-edit">
                         <span class="avatar avatar-xl" data-my-initial>?</span>
                         <label class="avatar-edit-btn" title="Changer ma photo de profil">
-                            <input type="file" accept="image/*" class="sr-only" id="avatarInput">
+                            <input type="file" accept="image/*" class="sr-only" id="avatarInput" aria-label="Changer ma photo de profil">
                             <svg class="ic ic-sm"><use href="#i-camera"/></svg>
                         </label>
                     </div>
                     <div>
                         <span class="eyebrow">Mon profil</span>
-                        <h2 data-my-name>…</h2>
+                        <h1 class="profile-name" data-my-name>…</h1>
                         <div class="muted" id="profileSince"></div>
                         <button class="link-btn hidden" id="avatarRemove" type="button">Retirer ma photo</button>
                     </div>
@@ -527,7 +531,7 @@
     </div>
 
     <!-- ============ MODALE SOUVENIR ============ -->
-    <div class="modal-backdrop" id="activityModal">
+    <div class="modal-backdrop" id="activityModal" role="dialog" aria-modal="true" aria-labelledby="activityModalTitle">
         <form class="modal" id="activityForm" novalidate>
             <div class="modal-head">
                 <h2 id="activityModalTitle">Nouveau souvenir</h2>
@@ -558,7 +562,7 @@
     </div>
 
     <!-- ============ DÉTAIL D'UN SOUVENIR ============ -->
-    <div class="modal-backdrop" id="activityView">
+    <div class="modal-backdrop" id="activityView" role="dialog" aria-modal="true" aria-labelledby="avTitle">
         <div class="modal modal-lg">
             <div class="modal-head">
                 <div class="av-head">
@@ -583,10 +587,10 @@
     </div>
 
     <!-- ============ MODALE ENVOI PHOTOS ============ -->
-    <div class="modal-backdrop" id="uploadModal">
+    <div class="modal-backdrop" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle2">
         <div class="modal modal-lg">
             <div class="modal-head">
-                <h2>Ajouter des photos</h2>
+                <h2 id="dlgTitle2">Ajouter des photos</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
@@ -618,10 +622,10 @@
     </div>
 
     <!-- ============ MODALE MODIFIER PHOTO ============ -->
-    <div class="modal-backdrop" id="photoEditModal">
+    <div class="modal-backdrop" id="photoEditModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle3">
         <form class="modal modal-sm" id="photoEditForm">
             <div class="modal-head">
-                <h2>Modifier la photo</h2>
+                <h2 id="dlgTitle3">Modifier la photo</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
@@ -645,7 +649,7 @@
     </div>
 
     <!-- ============ MODALE DATE IMPORTANTE ============ -->
-    <div class="modal-backdrop" id="dateModal">
+    <div class="modal-backdrop" id="dateModal" role="dialog" aria-modal="true" aria-labelledby="dateModalTitle">
         <form class="modal modal-sm" id="dateForm">
             <div class="modal-head">
                 <h2 id="dateModalTitle">Nouvelle date</h2>
@@ -674,10 +678,10 @@
     </div>
 
     <!-- ============ ENVIE RÉALISÉE ============ -->
-    <div class="modal-backdrop" id="wishDoneModal">
+    <div class="modal-backdrop" id="wishDoneModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle5">
         <form class="modal modal-sm" id="wishDoneForm">
             <div class="modal-head">
-                <h2>Envie réalisée</h2>
+                <h2 id="dlgTitle5">Envie réalisée</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
@@ -694,10 +698,10 @@
     </div>
 
     <!-- ============ RACCOURCIS ============ -->
-    <div class="modal-backdrop" id="shortcutsModal">
+    <div class="modal-backdrop" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle6">
         <div class="modal modal-sm">
             <div class="modal-head">
-                <h2>Raccourcis clavier</h2>
+                <h2 id="dlgTitle6">Raccourcis clavier</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
@@ -718,10 +722,10 @@
     </div>
 
     <!-- ============ INSTALLATION iOS ============ -->
-    <div class="modal-backdrop" id="iosInstallModal">
+    <div class="modal-backdrop" id="iosInstallModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle7">
         <div class="modal modal-sm">
             <div class="modal-head">
-                <h2>Installer sur iPhone</h2>
+                <h2 id="dlgTitle7">Installer sur iPhone</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
@@ -740,9 +744,9 @@
     <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos</strong><span>elles seront ajoutées à l'album</span></div></div>
 
     <!-- ============ DÉLIER ============ -->
-    <div class="modal-backdrop" id="unlinkModal">
+    <div class="modal-backdrop" id="unlinkModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle8">
         <form class="modal modal-sm" id="unlinkForm">
-            <div class="modal-head"><h2>Délier vos comptes ?</h2></div>
+            <div class="modal-head"><h2 id="dlgTitle8">Délier vos comptes ?</h2></div>
             <div class="modal-body">
                 <p class="muted" id="unlinkText" style="margin-bottom:1rem"></p>
                 <label class="check-row"><input type="checkbox" id="unlinkCopy" checked>
@@ -756,7 +760,7 @@
     </div>
 
     <!-- ============ ACTIONS D'UN MESSAGE ============ -->
-    <div class="modal-backdrop" id="msgSheet">
+    <div class="modal-backdrop" id="msgSheet" role="dialog" aria-modal="true">
         <div class="modal modal-sm msg-sheet">
             <div class="msg-sheet-preview" id="msgSheetPreview"></div>
             <div class="msg-sheet-actions">
@@ -768,7 +772,7 @@
     </div>
 
     <!-- ============ CONFIRMATION ============ -->
-    <div class="modal-backdrop" id="confirmModal">
+    <div class="modal-backdrop" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
         <div class="modal modal-sm">
             <div class="modal-head"><h2 id="confirmTitle">Confirmer</h2></div>
             <div class="modal-body"><p id="confirmText" class="muted"></p></div>
@@ -806,6 +810,7 @@
             <form class="lb-quickdate hidden" id="lbQuickDate">
                 <span class="lbq-label">Non datée</span>
                 <input type="date" id="lbDateInput" class="input" data-date-style="glass" data-placeholder="Ajouter une date" aria-label="Date de prise de vue de la photo">
+                <button type="submit" class="lbq-save hidden" id="lbDateSave" aria-label="Enregistrer cette date" title="Enregistrer cette date"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span>Valider</span></button>
             </form>
         </div>
     </div>

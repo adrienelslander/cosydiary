@@ -12,12 +12,12 @@
     --card-3: #EFE4D7;
     --ink: #2E211B;
     --ink-2: #6B574B;
-    --ink-3: #9C887A;
+    --ink-3: #7B6859;
     --line: #EADFD2;
     --line-strong: #DCCDBD;
 
-    --accent: #C0573E;
-    --accent-hover: #A84A33;
+    --accent: #B9523A;
+    --accent-hover: #A2452F;
     --accent-ink: #FFFFFF;
     --accent-soft: #F7E3DA;
     --heart: #E0283A;
@@ -60,7 +60,7 @@
     --card-3: #372C26;
     --ink: #F4EADF;
     --ink-2: #C9B6A7;
-    --ink-3: #8F7D70;
+    --ink-3: #A39183;
     --line: #3A2F29;
     --line-strong: #4A3D35;
     --accent: #E07A5F;
@@ -501,14 +501,14 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 .segmented button.active { background: var(--card); color: var(--ink); box-shadow: var(--shadow-sm); }
 
 .profile-head { display: flex; align-items: center; gap: 1.2rem; margin-bottom: 1.4rem; }
-.profile-head h2 { font-size: 1.6rem; }
+.profile-head h1, .profile-head h2 { font-size: 1.6rem; }
 
 /* ==========================================================
    États vides, chargement, modales, toasts
    ========================================================== */
 .empty { text-align: center; padding: 3rem 1.5rem; color: var(--ink-2); }
 .empty-art { font-size: 3rem; margin-bottom: .6rem; }
-.empty h3 { font-size: 1.3rem; margin-bottom: .3rem; color: var(--ink); }
+.empty h3, .empty .empty-title { font-size: 1.3rem; margin-bottom: .3rem; color: var(--ink); }
 .empty p { margin-bottom: 1.2rem; color: var(--ink-3); }
 .empty.small { padding: 1.4rem .5rem; }
 .empty.small p { margin-bottom: .6rem; font-size: .9rem; }
@@ -597,7 +597,7 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 .mock .ph span { aspect-ratio: 1; border-radius: 8px; }
 .features { max-width: 1180px; margin: 0 auto; padding: 1rem 2rem 4rem; display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
 .feature .stat-ic { margin-bottom: .9rem; }
-.feature h3 { font-size: 1.15rem; margin-bottom: .35rem; }
+.feature h3, .feature h2 { font-size: 1.15rem; margin-bottom: .35rem; }
 .feature p { color: var(--ink-2); font-size: .93rem; }
 .landing-foot { text-align: center; color: var(--ink-3); font-size: .85rem; padding: 0 1rem 2.5rem; }
 
@@ -1371,3 +1371,41 @@ html.install-gate body { background: var(--bg); }
 .ig-perks .ic { color: var(--sage); }
 .ig-foot { margin-top: auto; padding-top: 1.6rem; font-size: .85rem; color: var(--ink-3); }
 .ig .btn.is-done { background: var(--sage); color: #fff; }
+
+/* ---------- v4.8 : accès rapide aux envies + accessibilité ---------- */
+.topbar-actions { display: flex; align-items: center; gap: .35rem; }
+.topbar-btn { position: relative; width: 44px; height: 44px; color: var(--ink-2); }
+.topbar-btn.active { color: var(--accent); background: var(--accent-soft); }
+.topbar-avatar { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; }
+.topbar-avatar.active .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.profile-name { font-size: 1.6rem; line-height: 1.2; }
+/* Cibles tactiles confortables sur écran tactile */
+@media (pointer: coarse) {
+    .icon-btn { min-width: 44px; min-height: 44px; }
+    .date-field-clear::before { content: ""; position: absolute; inset: -9px; }
+    .chip, .btn-sm, .segmented { min-height: 40px; }
+}
+/* Focus clavier bien visible, y compris sur fond coloré */
+.btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible, .tab:focus-visible, .nav-item:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.hero :focus-visible, .lightbox :focus-visible, .banner-update :focus-visible { outline-color: #fff; }
+.date-field:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* Îlot de datation : date choisie → pastille claire + bouton « Valider » */
+.lb-quickdate.has-date .date-field-glass { background: rgba(255, 255, 255, .16); color: #fff; box-shadow: none; }
+.lb-quickdate.has-date .lbq-label { display: none; }
+.lb-quickdate.has-date { padding-left: 4px; }
+.lbq-save {
+    display: inline-flex; align-items: center; gap: .35rem; height: var(--h-ctl-sm); padding: 0 1rem 0 .8rem;
+    border-radius: var(--r-pill); background: var(--accent); color: var(--accent-ink); font-weight: 600; font-size: .875rem; white-space: nowrap;
+}
+.lbq-save.hidden { display: none; }
+.lbq-save .ic { width: 18px; height: 18px; }
+.lbq-save:active { transform: scale(.96); }
+
+/* Chiffres en couleur d'accent sur fond doux : teinte plus soutenue (contraste AA) */
+.event-count .n, .duration .n { color: var(--accent-strong, var(--accent)); }
+:root { --accent-strong: #9E4530; }
+:root[data-theme="dark"] { --accent-strong: var(--accent); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-strong: var(--accent); } }
+/* Texte d'accent sur fond rosé (élément actif) : contraste AA */
+.nav-item.active, .chip.active, .segmented button.active.accent { color: var(--accent-strong); }

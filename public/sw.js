@@ -64,6 +64,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('message', (event) => {
     if (event.data === 'skip-waiting') self.skipWaiting();
+    // L'application ouverte communique le nombre de messages non lus (elle met
+    // elle-même la pastille à jour ; on le retient pour les prochaines notifications)
+    if (event.data && event.data.type === 'badge') chatUnread = Number(event.data.unread) || 0;
     if (event.data === 'clear-data') {
         event.waitUntil(Promise.all([caches.delete(DATA_CACHE), caches.delete(PHOTO_CACHE)]));
     }
@@ -158,7 +161,7 @@ self.addEventListener('push', (event) => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
         const visible = windows.some(c => c.visibilityState === 'visible' && c.focused);
         if (visible && data.tag === 'chat') return; // déjà sous les yeux
-        if (self.navigator.setAppBadge && data.tag === 'chat') self.navigator.setAppBadge().catch(() => {});
+        if (data.tag === 'chat' && typeof data.badge === 'number') chatUnread = data.badge;
         await self.registration.showNotification(title, {
             body: data.body || '',
             icon: '/icons/icon-192.png',
@@ -167,11 +170,30 @@ self.addEventListener('push', (event) => {
             renotify: !!data.tag,
             data: { url: data.url || '/app' }
         });
+        await refreshBadge();
     })());
 });
 
+// ---------- Pastille sur l'icône (iPhone : application installée, notifications autorisées) ----------
+// = messages non lus + autres notifications en attente (souvenirs, photos, rappels…)
+let chatUnread = null;
+async function refreshBadge() {
+    if (!self.navigator.setAppBadge) return;
+    try {
+        const shown = await self.registration.getNotifications();
+        const others = shown.filter(n => n.tag !== 'chat').length;
+        const chat = chatUnread !== null ? chatUnread : (shown.some(n => n.tag === 'chat') ? 1 : 0);
+        const total = chat + others;
+        if (total > 0) await self.navigator.setAppBadge(total);
+        else await self.navigator.clearAppBadge();
+    } catch (e) { /* pastille non prise en charge */ }
+}
+self.addEventListener('notificationclose', (event) => { event.waitUntil(refreshBadge()); });
+
 self.addEventListener('notificationclick', (event) => {
     event.notification.close();
+    if (event.notification.tag === 'chat') chatUnread = 0;
+    event.waitUntil(refreshBadge());
     const target = new URL(event.notification.data?.url || '/app', self.location.origin).href;
     event.waitUntil((async () => {
         const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });

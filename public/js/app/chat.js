@@ -101,7 +101,17 @@ function renderChatStatus() {
     st.textContent = state.partnerTyping ? 'est en train d\'écrire…' : state.partnerOnline ? 'En ligne' : 'Hors ligne';
 }
 
+/** Application ouverte : les notifications affichées sont « vues », on les retire */
+async function clearShownNotifications() {
+    if (document.visibilityState !== 'visible') return;
+    try {
+        const reg = await navigator.serviceWorker?.getRegistration();
+        (await reg?.getNotifications() || []).forEach(n => n.close());
+    } catch (e) { /* non pris en charge */ }
+}
+
 async function refreshUnread() {
+    await clearShownNotifications();
     try {
         const { unreadCount } = await api('/api/chat/unread');
         setUnread(state.page === 'chat' ? 0 : unreadCount);
@@ -116,6 +126,7 @@ function setUnread(n) {
     // Pastille sur l'icône de l'application installée
     if (n) navigator.setAppBadge?.(n).catch(() => {});
     else navigator.clearAppBadge?.().catch(() => {});
+    navigator.serviceWorker?.controller?.postMessage({ type: 'badge', unread: n });
 }
 
 const QUICK_MESSAGES = ['Je pense à toi', 'Tu me manques', 'Bonne nuit', 'Bonne journée', 'Je t\'aime'];

@@ -111,5 +111,7 @@ function renderHome() {
 }
 
 function emptyBlock(art, title, text, action = '', small = false) {
-    return `<div class="empty ${small ? 'small' : ''}"><div class="empty-art">${icon(art)}</div><h3>${title}</h3><p>${text}</p>${action}</div>`;
+    // Titre de niveau 2 sous le titre de page, de niveau 3 dans une carte déjà titrée
+    const h = small ? 'h3' : 'h2';
+    return `<div class="empty ${small ? 'small' : ''}"><div class="empty-art">${icon(art)}</div><${h} class="empty-title">${title}</${h}><p>${text}</p>${action}</div>`;
 }

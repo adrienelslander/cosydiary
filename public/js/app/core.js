@@ -57,7 +57,7 @@ const icon = (name, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use
 const catLabel = (c) => (c ? `${icon(c.icon, 'ic-sm')}<span>${c.label}</span>` : '');
 
 /** Coup de cœur : n cœurs pleins (icônes) */
-const moodHearts = (n) => (n ? `<span class="mood" title="Coup de cœur : ${n}/5" aria-label="Coup de cœur : ${n} sur 5">${icon('heart-fill', 'ic-xs').repeat(n)}</span>` : '');
+const moodHearts = (n) => (n ? `<span class="mood" role="img" title="Coup de cœur : ${n}/5" aria-label="Coup de cœur : ${n} sur 5">${icon('heart-fill', 'ic-xs').repeat(n)}</span>` : '');
 
 /** "2026-02-14" → Date locale (sans décalage de fuseau) */
 function parseDate(value) {
@@ -409,8 +409,12 @@ function navigate(page) {
 function showPage(page) {
     state.page = page;
     $$('.page').forEach(p => p.classList.toggle('hidden', p.dataset.page !== page));
-    $$('[data-nav]').forEach(a => a.classList.toggle('active',
-        a.dataset.nav === page || (page === 'envies' && a.classList.contains('tab') && a.dataset.nav === 'nous')));
+    $$('[data-nav]').forEach(a => {
+        const on = a.dataset.nav === page && !a.classList.contains('brand');
+        a.classList.toggle('active', on);
+        if (on) a.setAttribute('aria-current', 'page');
+        else a.removeAttribute('aria-current');
+    });
     window.scrollTo({ top: 0 });
 
     // Bouton d'action principal (mobile)
@@ -525,8 +529,8 @@ function bindGlobalEvents() {
     $('#backupNow').addEventListener('click', backupNow);
     $('#albumUndated').addEventListener('click', () => { state.album.undated = !state.album.undated; renderAlbum(); });
     $('#lbQuickDate').addEventListener('submit', quickDatePhoto);
-    // Choisir une date suffit : enregistrement immédiat, sans bouton à presser
-    $('#lbDateInput').addEventListener('change', (e) => { if (e.target.value) quickDatePhoto(e); });
+    // On choisit la date (la roue iOS remplit d'abord la date du jour), puis on valide
+    ['input', 'change'].forEach(ev => $('#lbDateInput').addEventListener(ev, syncQuickDate));
     $('#chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendMessage(); });
 
     // Thème
