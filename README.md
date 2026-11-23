@@ -35,6 +35,16 @@ Le journal intime des couples : souvenirs, album photo chronologique, messages e
 
 La version affichée et les caches (navigateur, application installée) suivent automatiquement le champ `version` de `package.json` : pensez à l'augmenter à chaque mise en production.
 
+
+### Tests
+
+```bash
+npm run lint        # ESLint + noms globaux en double
+npm test            # tests unitaires et d'API (base MariaDB de test)
+npm run test:e2e    # parcours complets dans un vrai navigateur, à deux personnes
+```
+
+Pour `test:e2e`, il faut une fois `npm i --no-save playwright && npx playwright install chromium`. Les tests utilisent une base de test (`TEST_DB_USER`, `TEST_DB_PASSWORD`…) qui est recréée à chaque lancement. Ils couvrent : un souvenir, les messages en direct et le combo de cœurs, la question du jour, l'écriture hors ligne, l'écran d'installation sur téléphone, l'accessibilité (axe-core) et l'absence d'erreur JavaScript.
 ## 🚀 Installation
 
 Prérequis : Node.js 18+, MariaDB 10.5+ (ou MySQL 8), PM2, `mysqldump` (pour les sauvegardes).

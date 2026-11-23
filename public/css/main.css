@@ -1019,7 +1019,7 @@ img.img-broken { opacity: 0; }
 .chat-who { min-width: 0; }
 .chat-head .who { font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; line-height: 1.2; }
 .chat-head .status { font-size: .8rem; color: var(--ink-3); transition: color .2s; }
-.chat-head .status.on { color: var(--success); }
+.chat-head .status.on { color: color-mix(in srgb, var(--success) 70%, var(--ink)); }
 .chat-head .status.typing-now { color: var(--accent); font-style: italic; }
 
 /* Fil de discussion : fond chaleureux, discret */

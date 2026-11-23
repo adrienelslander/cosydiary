@@ -1,0 +1,209 @@
+/* global localStorage, window, document, state, openActivityModal -- code exécuté dans le navigateur */
+/**
+ * Tests de bout en bout dans un vrai navigateur (Playwright + Chromium), avec deux
+ * personnes connectées en même temps : parcours principaux, temps réel, hors ligne,
+ * écran d'installation sur téléphone et accessibilité (axe-core).
+ *
+ *   npm run test:e2e
+ *
+ * Prérequis (une fois) : npm i --no-save playwright && npx playwright install chromium
+ * (ou PLAYWRIGHT_PATH=/chemin/vers/playwright si Playwright est installé ailleurs)
+ * Base MariaDB/MySQL de test : mêmes variables que les tests d'API (TEST_DB_*) ;
+ * la base « cosydiary_e2e » est recréée à chaque lancement.
+ * Sans navigateur ou sans base, les tests sont ignorés (et non échoués).
+ */
+const test = require('node:test');
+const assert = require('node:assert');
+const { spawn } = require('node:child_process');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const mysql = require('mysql2/promise');
+
+let playwright = null;
+for (const name of [process.env.PLAYWRIGHT_PATH, 'playwright', '@playwright/test'].filter(Boolean)) {
+    try { playwright = require(name); break; } catch (e) { /* suivant */ }
+}
+let axeSource = null;
+try { axeSource = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8'); } catch (e) { /* facultatif */ }
+
+const DB = {
+    host: process.env.TEST_DB_HOST || '127.0.0.1',
+    port: Number(process.env.TEST_DB_PORT || 3306),
+    user: process.env.TEST_DB_USER || 'root',
+    password: process.env.TEST_DB_PASSWORD || '',
+    database: process.env.TEST_E2E_DB_NAME || 'cosydiary_e2e'
+};
+const PORT = 47000 + Math.floor(Math.random() * 1000);
+const BASE = `http://127.0.0.1:${PORT}`;
+const UPLOADS = fs.mkdtempSync(path.join(os.tmpdir(), 'cosy-e2e-'));
+let server; let browser; let db; let skip = null;
+let adrien; let hannah;
+
+const sql = async (q, p) => (await db.query(q, p))[0];
+const wait = (ms) => new Promise(r => setTimeout(r, ms));
+
+async function waitFor(fn, timeout = 8000) {
+    const end = Date.now() + timeout;
+    let last;
+    while (Date.now() < end) {
+        try { last = await fn(); if (last) return last; } catch (e) { /* encore */ }
+        await wait(150);
+    }
+    return last;
+}
+
+/** Contexte de navigateur « application installée » (sans écran d'installation ni visite guidée) */
+async function openApp(email, password, options = {}) {
+    const context = await browser.newContext({ locale: 'fr-FR', ...options });
+    await context.addInitScript(() => {
+        localStorage.setItem('cosy-web', '1');
+        for (let i = 1; i < 10; i++) localStorage.setItem(`cosy-tour-v1:${i}`, '1');
+    });
+    const page = await context.newPage();
+    page.errors = [];
+    page.on('pageerror', e => page.errors.push(e.message));
+    await page.goto(`${BASE}/login.html`);
+    await page.fill('#email', email);
+    await page.fill('#password', password);
+    await page.click('button[type=submit]');
+    await page.waitForURL(/\/app/);
+    await page.waitForFunction(() => typeof state !== 'undefined' && state.user && state.user.id);
+    return page;
+}
+
+test.before(async () => {
+    if (!playwright) { skip = 'Playwright absent (npm i --no-save playwright && npx playwright install chromium)'; return; }
+    try {
+        const conn = await mysql.createConnection({ ...DB, database: undefined });
+        await conn.query(`DROP DATABASE IF EXISTS \`${DB.database}\``);
+        await conn.query(`CREATE DATABASE \`${DB.database}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
+        await conn.end();
+    } catch (e) { skip = `base de test indisponible (${e.message})`; return; }
+    try { browser = await playwright.chromium.launch(); } catch (e) { skip = `navigateur indisponible (${e.message.split('\n')[0]})`; return; }
+
+    server = spawn(process.execPath, ['server.js'], {
+        cwd: path.join(__dirname, '..', '..'),
+        env: {
+            ...process.env, PORT: String(PORT), NODE_ENV: 'test', TZ: 'Europe/Paris',
+            DB_HOST: DB.host, DB_PORT: String(DB.port), DB_USER: DB.user, DB_PASSWORD: DB.password, DB_NAME: DB.database,
+            JWT_SECRET: 'secret-de-test-e2e-tres-long-et-aleatoire', UPLOAD_DIR: UPLOADS,
+            BACKUP_DISABLED: 'true', REGISTRATION: 'invite', GEOCODING: 'false', RELEASE_NOTIFY: 'false'
+        },
+        stdio: ['ignore', 'pipe', 'pipe']
+    });
+    let log = '';
+    server.stdout.on('data', d => { log += d; });
+    server.stderr.on('data', d => { log += d; });
+    if (!(await waitFor(async () => (await fetch(`${BASE}/api/health`)).ok, 20000))) throw new Error(`Le serveur ne démarre pas :\n${log}`);
+    db = await mysql.createConnection(DB);
+
+    // Deux comptes reliés (le premier s'inscrit, il invite le second)
+    const call = async (p, body, cookie) => {
+        const r = await fetch(BASE + p, { method: 'POST', headers: { 'content-type': 'application/json', origin: BASE, ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
+        return { data: await r.json(), cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+    };
+    const a = await call('/api/auth/register', { email: 'adrien@e2e.test', username: 'Adrien', password: 'motdepasse1', confirmPassword: 'motdepasse1' });
+    const inv = await call('/api/auth/invitations', {}, a.cookie);
+    await call('/api/auth/register', { email: 'hannah@e2e.test', username: 'Hannah', password: 'motdepasse2', confirmPassword: 'motdepasse2', invite: inv.data.token });
+
+    adrien = await openApp('adrien@e2e.test', 'motdepasse1', { ...playwright.devices['iPhone 13'] });
+    hannah = await openApp('hannah@e2e.test', 'motdepasse2', { viewport: { width: 1280, height: 860 } });
+});
+
+test.after(async () => {
+    await browser?.close();
+    await db?.end();
+    server?.kill();
+    fs.rmSync(UPLOADS, { recursive: true, force: true });
+});
+
+test('souvenir : ajout depuis le journal', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#journal`);
+    await adrien.evaluate(() => openActivityModal());
+    await adrien.fill('#acTitle', 'Pique-nique de test');
+    await adrien.fill('#acPlace', 'Annecy');
+    await adrien.click('#acSave');
+    await adrien.waitForSelector('.activity-title:text("Pique-nique de test")');
+    const [row] = await sql('SELECT lieu FROM activities WHERE activite = ?', ['Pique-nique de test']);
+    assert.strictEqual(row.lieu, 'Annecy');
+});
+
+test('messages : temps réel et combo de cœurs (un seul message)', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#chat`);
+    await hannah.goto(`${BASE}/app#chat`);
+    await adrien.waitForSelector('#chatInput');
+    await adrien.fill('#chatInput', 'Coucou en direct');
+    await adrien.click('#chatSend');
+    await hannah.waitForSelector('.msg.them .bubble:text("Coucou en direct")');
+
+    const before = (await sql('SELECT COUNT(*) AS n FROM messages'))[0].n;
+    for (let i = 0; i < 5; i++) { await adrien.click('#chatSend'); await wait(i ? 120 : 600); }
+    const hearts = await waitFor(async () => {
+        const [m] = await sql('SELECT hearts FROM messages ORDER BY id DESC LIMIT 1');
+        return m.hearts === 5 && m.hearts;
+    });
+    assert.strictEqual(hearts, 5, 'le compteur du cœur atteint 5');
+    assert.strictEqual((await sql('SELECT COUNT(*) AS n FROM messages'))[0].n - before, 1, 'un seul message pour 5 appuis');
+    await hannah.waitForSelector('.heart-count:text("×5")');
+});
+
+test('question du jour : réponse cachée tant qu\'on n\'a pas répondu', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#home`);
+    await hannah.goto(`${BASE}/app#home`);
+    await adrien.waitForSelector('#qotdAnswer');
+    await adrien.fill('#qotdAnswer', 'Réponse secrète d\'Adrien');
+    await adrien.click('#qotdForm button[type=submit]');
+    await hannah.waitForSelector('#qotdHint:has-text("Adrien a répondu")');
+    assert.ok(!(await hannah.textContent('#qotdCard')).includes('Réponse secrète'), 'pas encore dévoilée');
+    await hannah.fill('#qotdAnswer', 'Celle d\'Hannah');
+    await hannah.click('#qotdForm button[type=submit]');
+    await hannah.waitForSelector('.qotd-bubble:has-text("Réponse secrète d\'Adrien")');
+    await adrien.waitForSelector('.qotd-bubble:has-text("Celle d\'Hannah")');
+});
+
+test('hors ligne : le message attend puis part au retour du réseau', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#chat`);
+    await adrien.waitForSelector('#chatInput');
+    await adrien.context().setOffline(true);
+    await adrien.fill('#chatInput', 'Écrit sans réseau');
+    await adrien.click('#chatSend');
+    await adrien.waitForSelector('.msg-status.queued');
+    assert.strictEqual((await sql('SELECT COUNT(*) AS n FROM messages WHERE content = ?', ['Écrit sans réseau']))[0].n, 0);
+    await adrien.context().setOffline(false);
+    const sent = await waitFor(async () => (await sql('SELECT COUNT(*) AS n FROM messages WHERE content = ?', ['Écrit sans réseau']))[0].n === 1, 15000);
+    assert.ok(sent, 'envoyé au retour du réseau');
+});
+
+test('téléphone dans le navigateur : écran « Installez l\'application »', async (t) => {
+    if (skip) return t.skip(skip);
+    const context = await browser.newContext({ ...playwright.devices['iPhone 13'], locale: 'fr-FR' });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/login.html`);
+    await page.waitForSelector('#installGate');
+    assert.ok(!(await page.isVisible('#loginForm')), 'le formulaire n\'est pas accessible');
+    await context.close();
+});
+
+test('accessibilité : aucune violation axe-core sur les pages principales', async (t) => {
+    if (skip) return t.skip(skip);
+    if (!axeSource) return t.skip('axe-core absent (npm i -D axe-core)');
+    const problems = [];
+    for (const pg of ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile']) {
+        await hannah.goto(`${BASE}/app#${pg}`);
+        await wait(700);
+        await hannah.addScriptTag({ content: axeSource });
+        const v = await hannah.evaluate(async () => (await window.axe.run(document)).violations.map(x => `${x.id} : ${x.nodes.map(n => n.target.join(' ')).join(', ')}`));
+        if (v.length) problems.push(`${pg} : ${v.join(', ')}`);
+    }
+    assert.deepStrictEqual(problems, []);
+});
+
+test('aucune erreur JavaScript pendant les parcours', async (t) => {
+    if (skip) return t.skip(skip);
+    assert.deepStrictEqual([...adrien.errors, ...hannah.errors], []);
+});

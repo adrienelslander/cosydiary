@@ -54,3 +54,13 @@ jobs:
           TEST_DB_HOST: 127.0.0.1
           TEST_DB_USER: root
           TEST_DB_PASSWORD: root
+
+      - name: Tests dans le navigateur (Playwright)
+        run: |
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+        env:
+          TEST_DB_HOST: 127.0.0.1
+          TEST_DB_USER: root
+          TEST_DB_PASSWORD: root
