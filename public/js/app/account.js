@@ -128,7 +128,12 @@ async function renderBackupState() {
         } else if (backup.ok) {
             const d = new Date(backup.at);
             $('#backupState').innerHTML = `<span class="state-ok">${icon('check', 'ic-sm')}</span>Dernière sauvegarde : ${d.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })} à ${d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
-            $('#backupHint').textContent = `Chaque nuit, base + ${backup.photos ?? 0} fichiers photo${admin && backup.dir ? ` · ${backup.dir}` : ''}`;
+            const m = backup.mirror;
+            const copy = !m || !m.configured
+                ? (admin ? ' · Copie externe non configurée (voir le README : BACKUP_MIRROR_DIR ou BACKUP_RCLONE_REMOTE)' : '')
+                : m.ok ? ` · Copie externe faite${admin && m.target ? ` (${m.target})` : ''}`
+                    : ` · Copie externe en échec${admin && m.error ? ` : ${m.error}` : ''}`;
+            $('#backupHint').textContent = `Chaque nuit, base + ${backup.photos ?? 0} fichiers photo${admin && backup.dir ? ` · ${backup.dir}` : ''}${copy}`;
         } else {
             $('#backupState').innerHTML = `<span class="state-warn">${icon('alert', 'ic-sm')}</span>La dernière sauvegarde a échoué`;
             $('#backupHint').textContent = backup.error || 'Consultez les journaux du serveur.';

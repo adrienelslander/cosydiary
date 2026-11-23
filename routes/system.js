@@ -20,7 +20,11 @@ router.get('/status', async (req, res) => {
     const admin = await isAdmin(req.user);
     res.json({
         admin,
-        backup: last ? { ok: last.ok, at: last.at, method: last.method, photos: last.photos, error: admin ? last.error : undefined, dir: admin ? last.dir : undefined } : null
+        backup: last ? {
+            ok: last.ok, at: last.at, method: last.method, photos: last.photos,
+            error: admin ? last.error : undefined, dir: admin ? last.dir : undefined,
+            mirror: last.mirror ? { configured: last.mirror.configured, ok: last.mirror.ok, at: last.mirror.at, target: admin ? last.mirror.target : undefined, error: admin ? last.mirror.error : undefined } : null
+        } : null
     });
 });
 

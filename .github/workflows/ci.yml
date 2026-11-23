@@ -46,7 +46,7 @@ jobs:
         run: npm run lint
 
       - name: Vérification de la syntaxe des scripts shell
-        run: bash -n deploy.sh && bash -n scripts/restore-backup.sh && bash -n scripts/auto-update.sh
+        run: bash -n deploy.sh && bash -n scripts/restore-backup.sh && bash -n scripts/auto-update.sh && bash -n scripts/watchdog.sh
 
       - name: Tests (unitaires + API)
         run: npm test

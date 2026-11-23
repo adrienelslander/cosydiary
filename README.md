@@ -109,6 +109,36 @@ Une minute après le démarrage d'une nouvelle version, chaque téléphone abonn
 
 En plus, le serveur fait **une sauvegarde automatique chaque nuit** dans `~/cosydiary-backups/auto/AAAA-MM-JJ` (14 jours + 1 par mois sur 12 mois). Copiez régulièrement ce dossier sur un autre disque ou un autre ordinateur : une sauvegarde sur le même disque ne protège pas d'une panne de disque.
 
+### Copie externe des sauvegardes (recommandé)
+
+Une sauvegarde sur le même disque que le site ne protège pas d'une panne de ce disque. Après chaque sauvegarde nocturne, le serveur peut en faire une copie ailleurs. Il copie la base du jour (les 30 dernières sont gardées) et ajoute les nouvelles photos : seules les nouveautés sont envoyées, et rien n'est jamais supprimé de la copie. Ajoutez dans `.env` l'une ou l'autre de ces lignes, ou les deux :
+
+```bash
+BACKUP_MIRROR_DIR=/mnt/disque2/cosydiary      # autre disque, clé USB, NAS monté…
+BACKUP_RCLONE_REMOTE=secret:cosydiary         # stockage en ligne via rclone
+```
+
+Pour un stockage en ligne (Google Drive, Dropbox, Backblaze, OneDrive…) chiffré :
+
+```bash
+sudo apt install rclone
+rclone config    # créez d'abord le remote du service (ex. « drive »), puis un remote
+                 # de type « crypt » nommé « secret » qui pointe vers drive:cosydiary
+```
+
+L'état de la copie apparaît dans Profil → Nos données. En cas d'échec (disque débranché, accès expiré…), l'administrateur est alerté.
+
+### Surveillance du site
+
+```bash
+scripts/watchdog.sh --install     # une seule fois
+scripts/watchdog.sh --status
+```
+
+Toutes les 5 minutes, le serveur vérifie que le site répond. Sinon, il le redémarre. S'il reste arrêté, l'administrateur est alerté, puis prévenu quand le site est rétabli. L'espace disque est aussi surveillé : alerte sous 2 Go libres.
+
+Les alertes arrivent en notification sur les appareils de l'administrateur, et par e-mail si l'envoi d'e-mails est configuré (`SMTP_HOST`…), à l'adresse `ALERT_EMAIL` ou à défaut à celle de l'administrateur. L'administrateur est le premier compte créé, ou ceux listés dans `ADMIN_EMAILS`.
+
 ## 🔌 API
 
 | Domaine | Routes |
