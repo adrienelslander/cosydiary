@@ -18,7 +18,9 @@ async function loadAlbum() {
 }
 
 /** Miniature si elle existe (chargement bien plus rapide), sinon la photo originale */
-const thumbUrl = (p) => `/uploads/${p.thumb || p.filename}`;
+/** Vidéo ? (l'extension est choisie par le serveur d'après le type réel du fichier) */
+const isVideoItem = (p) => /\.(mp4|mov|webm)$/i.test(p?.filename || '');
+const thumbUrl = (p) => (p.thumb ? `/uploads/${p.thumb}` : isVideoItem(p) ? '/icons/video-poster.svg' : `/uploads/${p.filename}`);
 
 /** Date de classement : la date choisie, sinon la date d'ajout */
 const photoDate = (p) => dateOnly(p.display_date || p.taken_at || p.created_at);
@@ -37,7 +39,9 @@ function renderAlbum() {
     const years = [...new Set(all.map(p => photoDate(p).slice(0, 4)))].sort().reverse();
     if (state.album.year && !years.includes(state.album.year)) state.album.year = '';
     $('#albumYear').innerHTML = '<option value="">Toutes les années</option>' + years.map(y => `<option ${y === state.album.year ? 'selected' : ''}>${y}</option>`).join('');
-    $('#albumSub').textContent = all.length ? `${plural(all.length, 'photo')} · classées par date` : 'Vos souvenirs en images, dans l\'ordre chronologique';
+    const vids = all.filter(isVideoItem).length;
+    const count = !vids ? plural(all.length, 'photo') : vids === all.length ? plural(vids, 'vidéo') : `${plural(all.length - vids, 'photo')} et ${plural(vids, 'vidéo')}`;
+    $('#albumSub').textContent = all.length ? `${count} · classées par date` : 'Vos souvenirs en images, dans l\'ordre chronologique';
 
     if (!all.length) {
         $('#albumList').innerHTML = `<div class="card">${emptyBlock('image', 'Votre album est vide', 'Ajoutez vos photos : elles se rangeront toutes seules par date.', '<button class="btn btn-primary" data-action="upload-photos">Ajouter des photos</button>')}</div>`;
@@ -94,6 +98,7 @@ function renderAlbum() {
 function photoTile(p) {
     return `<button class="photo" data-action="open-photo" data-id="${p.id}" data-scope="album" aria-label="${esc(p.caption || 'Photo du ' + fmtDate(photoDate(p)))}">
         <img src="${thumbUrl(p)}" alt="" loading="lazy" decoding="async">
+        ${isVideoItem(p) ? `<span class="play-badge" aria-hidden="true">${icon('play')}</span>` : ''}
         ${p.taken_at ? '' : `<span class="undated" title="Sans date : classée à sa date d'ajout">${icon('calendar')}</span>`}
         ${p.is_favorite ? `<span class="fav">${icon('heart')}</span>` : ''}
         <span class="overlay">${p.caption ? `<span class="cap">${esc(p.caption)}</span>` : ''}<span>${fmtDate(photoDate(p), { day: 'numeric', month: 'long', year: 'numeric' })}</span></span>
@@ -125,7 +130,20 @@ function showLightboxPhoto() {
     const { list, index } = state.lightbox;
     const p = list[index];
     if (!p) return closeLightbox();
-    $('#lbImg').src = `/uploads/${p.filename}`;
+    const video = isVideoItem(p);
+    const v = $('#lbVideo');
+    v.pause();
+    $('#lbImg').classList.toggle('hidden', video);
+    v.classList.toggle('hidden', !video);
+    if (video) {
+        $('#lbImg').removeAttribute('src');
+        v.poster = p.thumb ? `/uploads/${p.thumb}` : '';
+        v.src = `/uploads/${p.filename}`;
+    } else {
+        v.removeAttribute('src');
+        v.load();
+        $('#lbImg').src = `/uploads/${p.filename}`;
+    }
     $('#lbImg').alt = p.caption || '';
     $('#lbCaption').textContent = p.caption || '';
     $('.lb-info').classList.remove('expanded');
@@ -150,7 +168,7 @@ function showLightboxPhoto() {
     $('#lbPrev').style.visibility = index > 0 ? 'visible' : 'hidden';
     $('#lbNext').style.visibility = index < list.length - 1 ? 'visible' : 'hidden';
     // Précharger les voisines
-    [index - 1, index + 1].forEach(i => { if (list[i]) new Image().src = `/uploads/${list[i].filename}`; });
+    [index - 1, index + 1].forEach(i => { if (list[i] && !isVideoItem(list[i])) new Image().src = `/uploads/${list[i].filename}`; });
 }
 
 function lightboxStep(delta) {
@@ -163,6 +181,9 @@ function lightboxStep(delta) {
 function closeLightbox() {
     $('#lightbox').classList.remove('open');
     $('#lbImg').removeAttribute('src');
+    $('#lbVideo').pause();
+    $('#lbVideo').removeAttribute('src');
+    $('#lbVideo').load();
     if (!$('.modal-backdrop.open')) document.body.style.overflow = '';
     if (state.pendingRefresh) refreshCurrentPage();
 }
@@ -370,15 +391,25 @@ function bindUpload() {
 }
 
 async function addUploadFiles(fileList) {
-    const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type));
+    const isVid = (f) => /^video\/(mp4|quicktime|webm)$/.test(f.type) || /\.(mp4|mov|webm)$/i.test(f.name);
+    const files = Array.from(fileList || []).filter(f => /^image\//.test(f.type) || isVid(f));
     const rejected = (fileList?.length || 0) - files.length;
-    if (rejected) toast(`${rejected} fichier(s) ignoré(s) : ce ne sont pas des images`, 'error');
+    if (rejected) toast(`${rejected} fichier(s) ignoré(s) : ni photo ni vidéo (MP4, MOV, WebM)`, 'error');
     for (const file of files) {
-        if (state.uploads.length >= 30) { toast('30 photos maximum à la fois', 'error'); break; }
-        const u = { file, preview: URL.createObjectURL(file), caption: '', date: '', exif: false };
+        if (state.uploads.length >= 30) { toast('30 fichiers maximum à la fois', 'error'); break; }
+        const video = isVid(file);
+        const u = { file, video, preview: video ? '/icons/video-poster.svg' : URL.createObjectURL(file), caption: '', date: '', exif: false };
         state.uploads.push(u);
-        const exifDate = await window.CosyExif?.readDate(file);
-        if (exifDate && !u.date) { u.date = exifDate; u.exif = true; }
+        renderUploads();
+        if (video) {
+            // Image d'aperçu + date de tournage lues directement dans la vidéo
+            const [poster, date] = await Promise.all([videoPoster(file), readVideoDate(file)]);
+            if (poster) { u.poster = poster.blob; u.preview = poster.url; u.duration = poster.duration; }
+            if (date && !u.date) { u.date = date; u.exif = true; }
+        } else {
+            const exifDate = await window.CosyExif?.readDate(file);
+            if (exifDate && !u.date) { u.date = exifDate; u.exif = true; }
+        }
     }
     renderUploads();
 }
@@ -387,16 +418,18 @@ function renderUploads() {
     const ups = state.uploads;
     $('#uploadBulk').classList.toggle('hidden', ups.length < 2);
     $('#dropzone').classList.toggle('compact', ups.length > 0);
-    $('#dropzone strong').textContent = ups.length ? 'Ajouter d\'autres photos' : 'Choisir des photos';
+    $('#dropzone strong').textContent = ups.length ? 'Ajouter d\'autres photos ou vidéos' : 'Choisir des photos ou vidéos';
     $('#uploadSend').disabled = ups.length === 0 || state.uploading;
-    $('#uploadSend').textContent = ups.length ? `Envoyer ${ups.length > 1 ? `les ${ups.length} photos` : 'la photo'}` : 'Envoyer';
+    const allVideos = ups.length && ups.every(u => u.video);
+    const noun = ups.some(u => u.video) && !allVideos ? 'fichiers' : allVideos ? 'vidéos' : 'photos';
+    $('#uploadSend').textContent = ups.length ? `Envoyer ${ups.length > 1 ? `les ${ups.length} ${noun}` : allVideos ? 'la vidéo' : 'la photo'}` : 'Envoyer';
     $('#uploadList').innerHTML = ups.map((u, i) => `
         <div class="upload-item" data-upload="${i}">
-            <img src="${u.preview}" alt="">
+            <span class="upload-thumb"><img src="${u.preview}" alt="">${u.video ? `<span class="play-badge" aria-hidden="true">${icon('play')}</span>${u.duration ? `<span class="dur">${fmtDuration(u.duration)}</span>` : ''}` : ''}</span>
             <div class="fields">
                 <input class="input" name="caption" placeholder="Légende (facultatif)" maxlength="1000" value="${esc(u.caption)}" aria-label="Légende">
                 <input class="input input-sm" type="date" name="date" data-placeholder="Date (facultatif)" value="${esc(u.date)}" aria-label="Date de la photo (facultatif)" max="${isoDate(today())}">
-                ${u.exif ? `<span class="exif">${icon('check', 'ic-xs')}Date lue dans la photo</span>` : ''}
+                ${u.exif ? `<span class="exif">${icon('check', 'ic-xs')}Date lue dans ${u.video ? 'la vidéo' : 'la photo'}</span>` : ''}
             </div>
             <button type="button" class="icon-btn" data-remove="${i}" aria-label="Retirer">${icon('x', 'ic-sm')}</button>
         </div>`).join('');
@@ -423,10 +456,11 @@ async function prepareFile(file) {
     }
 }
 
-function uploadOne(file, meta, onProgress) {
+function uploadOne(file, meta, onProgress, poster) {
     return new Promise((resolve, reject) => {
         const fd = new FormData();
         fd.append('photos', file);
+        if (poster) fd.append('poster', poster, 'apercu.jpg');
         fd.append('meta', JSON.stringify([meta]));
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/api/photos');
@@ -437,7 +471,7 @@ function uploadOne(file, meta, onProgress) {
             try { data = JSON.parse(xhr.responseText); } catch (e) { /* ignore */ }
             if (xhr.status >= 200 && xhr.status < 300) resolve(data);
             else if (xhr.status === 401) { logout(false); reject(new Error('Session expirée')); }
-            else if (xhr.status === 413) reject(new Error('Photo trop lourde pour le serveur'));
+            else if (xhr.status === 413) reject(new Error('Fichier trop lourd pour le serveur'));
             else reject(new Error(data?.error || 'Erreur lors de l\'envoi'));
         };
         xhr.onerror = () => reject(new Error('Connexion interrompue'));
@@ -458,11 +492,11 @@ async function sendUploads() {
 
     for (const u of [...state.uploads]) {
         try {
-            const file = await prepareFile(u.file);
+            const file = u.video ? u.file : await prepareFile(u.file);
             const activityId = Number($('#uploadActivity').value) || null;
             await uploadOne(file, { caption: u.caption.trim(), takenAt: u.date || null, activityId }, (p) => {
                 bar.firstElementChild.style.width = `${((done + p) / total) * 100}%`;
-            });
+            }, u.poster);
             URL.revokeObjectURL(u.preview);
             state.uploads.splice(state.uploads.indexOf(u), 1);
         } catch (err) {
@@ -495,4 +529,54 @@ async function sendUploads() {
             navigate('album');
         }
     }
+}
+
+// ---------- Vidéos : aperçu et date de tournage ----------
+const fmtDuration = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+/** Image d'aperçu (JPEG) extraite de la vidéo par le navigateur */
+function videoPoster(file) {
+    return new Promise((resolve) => {
+        const url = URL.createObjectURL(file);
+        const v = document.createElement('video');
+        let settled = false;
+        const done = (r) => { if (settled) return; settled = true; URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); resolve(r); };
+        v.muted = true;
+        v.playsInline = true;
+        v.preload = 'auto';
+        v.onloadeddata = () => { v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+        v.onseeked = () => {
+            try {
+                const max = 900;
+                const scale = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+                const c = document.createElement('canvas');
+                c.width = Math.max(1, Math.round(v.videoWidth * scale));
+                c.height = Math.max(1, Math.round(v.videoHeight * scale));
+                c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+                c.toBlob(b => done(b ? { blob: b, url: URL.createObjectURL(b), duration: v.duration } : null), 'image/jpeg', 0.85);
+            } catch (e) { done(null); }
+        };
+        v.onerror = () => done(null);
+        setTimeout(() => done(null), 10000);
+        v.src = url;
+    });
+}
+
+/** Date de tournage : boîte « mvhd » des MP4 / MOV (secondes depuis 1904) */
+async function readVideoDate(file) {
+    try {
+        const chunk = 4 * 1024 * 1024;
+        const parts = [file.slice(0, chunk), file.size > chunk ? file.slice(Math.max(chunk, file.size - chunk)) : null].filter(Boolean);
+        for (const part of parts) {
+            const buf = new Uint8Array(await part.arrayBuffer());
+            for (let i = 0; i < buf.length - 24; i++) {
+                if (buf[i] !== 0x6D || buf[i + 1] !== 0x76 || buf[i + 2] !== 0x68 || buf[i + 3] !== 0x64) continue; // « mvhd »
+                const dv = new DataView(buf.buffer, buf.byteOffset + i + 4);
+                const secs = dv.getUint8(0) === 1 ? Number(dv.getBigUint64(4)) : dv.getUint32(4);
+                const d = new Date(Date.UTC(1904, 0, 1) + secs * 1000);
+                if (d.getFullYear() > 2000 && d <= new Date()) return isoDate(d);
+            }
+        }
+    } catch (e) { /* format inconnu */ }
+    return null;
 }

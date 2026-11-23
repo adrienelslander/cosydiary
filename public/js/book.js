@@ -7,7 +7,9 @@
     const MONTHS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
     const CAT = { sortie: 'Sortie', restaurant: 'Resto', voyage: 'Voyage', maison: 'Cocooning', culture: 'Culture', sport: 'Sport', nature: 'Nature', fete: 'Fête', autre: 'Autre' };
     const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>';
-    const img = (p, full) => `/uploads/${full ? p.filename : (p.thumb || p.filename)}`;
+    const isVideo = (p) => /\.(mp4|mov|webm)$/i.test(p.filename || '');
+    // Vidéos : leur image d'aperçu (le livre est imprimé)
+    const img = (p, full) => (isVideo(p) ? (p.thumb ? `/uploads/${p.thumb}` : '/icons/video-poster.svg') : `/uploads/${full ? p.filename : (p.thumb || p.filename)}`);
     const day = (iso) => {
         const [y, m, d] = String(iso).slice(0, 10).split('-').map(Number);
         return new Date(y, m - 1, d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });

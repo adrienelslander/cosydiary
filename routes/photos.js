@@ -9,6 +9,8 @@ const images = require('../lib/images');
 const realtime = require('../lib/realtime');
 const { stripFileLocation } = require('../lib/privacy');
 const { rateLimit } = require('../lib/ratelimit');
+const { hasVideoSignature, stripVideoLocation } = require('../lib/video');
+const path = require('path');
 
 const { UPLOAD_DIR } = images;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -20,8 +22,15 @@ const EXTENSIONS = {
     'image/jpeg': '.jpg',
     'image/png': '.png',
     'image/gif': '.gif',
-    'image/webp': '.webp'
+    'image/webp': '.webp',
+    // Vidéos (iPhone : .mov / .mp4)
+    'video/mp4': '.mp4',
+    'video/quicktime': '.mov',
+    'video/webm': '.webm'
 };
+const isVideo = (mime) => /^video\//.test(mime);
+const MAX_IMAGE = 15 * 1024 * 1024;
+const MAX_VIDEO = Number(process.env.MAX_VIDEO_MB || 300) * 1024 * 1024;
 
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
@@ -35,12 +44,12 @@ const storage = multer.diskStorage({
 const upload = multer({
     storage,
     fileFilter: (req, file, cb) => {
-        if (EXTENSIONS[file.mimetype]) return cb(null, true);
-        const err = new Error('Type de fichier non autorisé. Utilisez JPG, PNG, GIF ou WebP.');
+        if (EXTENSIONS[file.mimetype] && (file.fieldname !== 'poster' || !isVideo(file.mimetype))) return cb(null, true);
+        const err = new Error('Type de fichier non autorisé : photos JPG, PNG, GIF, WebP ou vidéos MP4, MOV, WebM.');
         err.status = 400;
         cb(err, false);
     },
-    limits: { fileSize: 15 * 1024 * 1024, files: MAX_FILES }
+    limits: { fileSize: MAX_VIDEO, files: MAX_FILES + 1 }
 });
 
 const uploadLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 300, message: 'Beaucoup de photos envoyées en peu de temps : réessayez un peu plus tard.' });
@@ -78,7 +87,19 @@ function hasImageSignature(filePath) {
 }
 
 function removeUploaded(files) {
-    for (const f of files || []) fs.unlink(f.path, () => {});
+    for (const f of files || []) if (f) fs.unlink(f.path, () => {});
+}
+
+/** Miniature d'une vidéo, à partir de l'image d'aperçu envoyée par le navigateur */
+async function videoThumb(poster) {
+    if (!poster || !hasImageSignature(poster.path)) return null;
+    const t = await images.makeThumb(poster.filename).catch(() => null);
+    if (t) return t;
+    // Sans « sharp » : l'aperçu lui-même sert de miniature
+    const name = `thumbs/${poster.filename}`;
+    fs.mkdirSync(path.join(UPLOAD_DIR, 'thumbs'), { recursive: true });
+    fs.copyFileSync(poster.path, path.join(UPLOAD_DIR, name));
+    return { thumb: name, width: null, height: null };
 }
 
 /** Date d'affichage / de classement : la date choisie, sinon le jour d'ajout (fuseau de l'application) */
@@ -116,12 +137,12 @@ router.get('/', async (req, res) => {
 
 // Envoi d'une ou plusieurs photos ("photo" ou "photos" ; métadonnées "meta" = [{caption, takenAt, activityId}])
 router.post('/', uploadLimiter, (req, res, next) => {
-    upload.fields([{ name: 'photo', maxCount: 1 }, { name: 'photos', maxCount: MAX_FILES }])(req, res, (err) => {
+    upload.fields([{ name: 'photo', maxCount: 1 }, { name: 'photos', maxCount: MAX_FILES }, { name: 'poster', maxCount: 1 }])(req, res, (err) => {
         if (err) {
-            removeUploaded([...(req.files?.photo || []), ...(req.files?.photos || [])]);
+            removeUploaded([...(req.files?.photo || []), ...(req.files?.photos || []), ...(req.files?.poster || [])]);
             if (err instanceof multer.MulterError) {
                 const messages = {
-                    LIMIT_FILE_SIZE: 'Photo trop lourde (15 Mo maximum).',
+                    LIMIT_FILE_SIZE: `Fichier trop lourd (vidéos : ${Math.round(MAX_VIDEO / 1048576)} Mo maximum).`,
                     LIMIT_FILE_COUNT: `${MAX_FILES} photos maximum à la fois.`,
                     LIMIT_UNEXPECTED_FILE: `${MAX_FILES} photos maximum à la fois.`
                 };
@@ -133,17 +154,25 @@ router.post('/', uploadLimiter, (req, res, next) => {
     });
 }, async (req, res) => {
     const files = [...(req.files?.photo || []), ...(req.files?.photos || [])];
+    // Image d'aperçu d'une vidéo, extraite par le navigateur (une vidéo par envoi)
+    const poster = req.files?.poster?.[0] || null;
     try {
         if (!files.length) return res.status(400).json({ error: 'Aucune photo fournie.' });
         if (!req.user.coupleId) {
             removeUploaded(files);
             return res.status(400).json({ error: 'Votre compte n\'est rattaché à aucun couple.' });
         }
-        const invalid = files.filter(f => !hasImageSignature(f.path));
+        const invalid = files.filter(f => !(isVideo(f.mimetype) ? hasVideoSignature(f.path) : hasImageSignature(f.path)));
         if (invalid.length) {
-            removeUploaded(files);
-            return res.status(400).json({ error: `Fichier non reconnu comme image : ${invalid[0].originalname}` });
+            removeUploaded([...files, poster]);
+            return res.status(400).json({ error: `Fichier non reconnu : ${invalid[0].originalname}` });
         }
+        const heavy = files.find(f => !isVideo(f.mimetype) && f.size > MAX_IMAGE);
+        if (heavy) {
+            removeUploaded([...files, poster]);
+            return res.status(400).json({ error: `Photo trop lourde (15 Mo maximum) : ${heavy.originalname}` });
+        }
+        if (poster && !hasImageSignature(poster.path)) { removeUploaded([poster]); }
 
         let meta = [];
         try {
@@ -169,11 +198,13 @@ router.post('/', uploadLimiter, (req, res, next) => {
             const activityId = m.activityId !== undefined ? cleanActivity(m.activityId) : commonActivity;
 
             // Vie privée : la position GPS est retirée du fichier (sans perte de qualité)
-            try { stripFileLocation(file.path); } catch (e) { /* fichier laissé tel quel */ }
+            const video = isVideo(file.mimetype);
+            try { if (video) stripVideoLocation(file.path); else stripFileLocation(file.path); } catch (e) { /* fichier laissé tel quel */ }
             const size = fs.statSync(file.path).size;
 
             let thumb = null;
-            if (file.mimetype !== 'image/gif') thumb = await images.makeThumb(file.filename).catch(() => null);
+            if (video) thumb = await videoThumb(i === 0 && poster && fs.existsSync(poster.path) ? poster : null);
+            else if (file.mimetype !== 'image/gif') thumb = await images.makeThumb(file.filename).catch(() => null);
 
             const [result] = await promisePool.query(
                 `INSERT INTO photos (user_id, couple_id, filename, original_name, mime_type, size, caption, taken_at,
@@ -181,9 +212,9 @@ router.post('/', uploadLimiter, (req, res, next) => {
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [req.user.id, req.user.coupleId, file.filename, String(file.originalname).substring(0, 255),
                     file.mimetype, size, caption, takenAt,
-                    thumb ? thumb.thumb : (images.available() ? '' : null), thumb?.width || null, thumb?.height || null, activityId]
+                    thumb ? thumb.thumb : (images.available() || video ? '' : null), thumb?.width || null, thumb?.height || null, activityId]
             );
-            created.push({ id: result.insertId, filename: file.filename, thumb: thumb?.thumb || null, caption, taken_at: takenAt, activity_id: activityId, url: `/uploads/${file.filename}` });
+            created.push({ id: result.insertId, filename: file.filename, thumb: thumb?.thumb || null, mime_type: file.mimetype, caption, taken_at: takenAt, activity_id: activityId, url: `/uploads/${file.filename}` });
         }
 
         realtime.changed(req.user, 'photos', {
@@ -194,10 +225,11 @@ router.post('/', uploadLimiter, (req, res, next) => {
                 tag: 'photos'
             }
         });
+        removeUploaded([poster]);
         res.status(201).json({ ...created[0], photos: created, count: created.length });
     } catch (error) {
         console.error('❌ Erreur lors de l\'upload de la photo:', error);
-        removeUploaded(files);
+        removeUploaded([...files, poster]);
         res.status(500).json({ error: 'Erreur serveur lors de l\'enregistrement.' });
     }
 });

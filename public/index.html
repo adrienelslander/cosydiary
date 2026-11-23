@@ -91,6 +91,9 @@
         <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m22 7-10 6L2 7"/></symbol>
         <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/></symbol>
         <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+        <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></symbol>
+        <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></symbol>
+        <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></symbol>
         <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
     </svg>
 
@@ -643,15 +646,15 @@
     <div class="modal-backdrop" id="uploadModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle2">
         <div class="modal modal-lg">
             <div class="modal-head">
-                <h2 id="dlgTitle2">Ajouter des photos</h2>
+                <h2 id="dlgTitle2">Ajouter des photos et vidéos</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body">
                 <label class="dropzone" id="dropzone">
-                    <input type="file" id="photoInput" accept="image/*" multiple class="sr-only">
+                    <input type="file" id="photoInput" accept="image/*,video/mp4,video/quicktime,video/webm" multiple class="sr-only">
                     <svg class="ic"><use href="#i-image"/></svg>
-                    <strong>Choisir des photos</strong>
-                    <span class="hint">ou glissez-les ici · JPG, PNG, GIF, WebP · 30 max</span>
+                    <strong>Choisir des photos ou vidéos</strong>
+                    <span class="hint">ou glissez-les ici · photos JPG, PNG, GIF, WebP · vidéos MP4, MOV · 30 max</span>
                 </label>
                 <div class="upload-bulk hidden" id="uploadBulk">
                     <span>Même date pour toutes :</span>
@@ -805,7 +808,7 @@
     </div>
 
     <!-- ============ DÉPÔT GLOBAL ============ -->
-    <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos</strong><span>elles seront ajoutées à l'album</span></div></div>
+    <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos et vidéos</strong><span>elles seront ajoutées à l'album</span></div></div>
 
     <!-- ============ DÉLIER ============ -->
     <div class="modal-backdrop" id="unlinkModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle8">
@@ -864,6 +867,7 @@
         <div class="lb-stage" id="lbStage">
             <button class="lb-nav lb-prev" id="lbPrev" aria-label="Précédente"><svg class="ic"><use href="#i-left"/></svg></button>
             <img id="lbImg" alt="">
+            <video id="lbVideo" class="hidden" controls playsinline preload="metadata"></video>
             <button class="lb-nav lb-next" id="lbNext" aria-label="Suivante"><svg class="ic"><use href="#i-right"/></svg></button>
         </div>
         <div class="lb-info">
