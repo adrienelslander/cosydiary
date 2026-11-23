@@ -56,3 +56,16 @@ test('la limitation de débit bloque au-delà du maximum', () => {
     assert.strictEqual(limiter.check('a'), false);
     assert.strictEqual(limiter.check('b'), true, 'chaque clé a son propre compteur');
 });
+
+test('questions du jour : plus de 400, sans doublon, aucune répétition sur un cycle complet', () => {
+    const { QUESTIONS, questionFor } = require('../lib/questions');
+    assert.ok(QUESTIONS.length >= 400, `seulement ${QUESTIONS.length} questions`);
+    assert.strictEqual(new Set(QUESTIONS.map(q => q.toLowerCase())).size, QUESTIONS.length, 'questions en double');
+    for (const couple of [1, 2, 17, 123]) {
+        const seen = new Set();
+        for (let d = 0; d < QUESTIONS.length; d++) {
+            seen.add(questionFor(couple, new Date(Date.UTC(2026, 0, 1) + d * 86400000).toISOString().slice(0, 10)).text);
+        }
+        assert.strictEqual(seen.size, QUESTIONS.length, `répétition avant la fin du cycle (couple ${couple})`);
+    }
+});

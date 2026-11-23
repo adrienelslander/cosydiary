@@ -29,7 +29,7 @@ Le journal intime des couples : souvenirs, album photo chronologique, messages e
 ## 🔧 Outils
 
 - `npm run migrate` : mettre la base à jour (automatique au démarrage).
-- `npm run lint` / `npm test` : vérifications et tests automatisés (unitaires + API sur une base MariaDB de test, voir `tests/api.test.js`). Lancés aussi par GitHub Actions à chaque push.
+- `npm run lint` / `npm test` : vérifications et tests automatisés (unitaires + API sur une base MariaDB de test, voir `tests/api.test.js`). Lançables aussi dans GitHub Actions (onglet Actions → CI → « Run workflow »).
 - `node scripts/reset-password.js email@exemple.fr` : réinitialiser un mot de passe oublié.
 - `scripts/restore-backup.sh <dossier>` : restaurer une sauvegarde (automatique ou de déploiement).
 

@@ -3,10 +3,15 @@ name: CI
 # Aucune action externe ni conteneur : uniquement ce qui est déjà installé sur
 # la machine GitHub (git, Node.js, MySQL). La CI démarre donc quelle que soit la
 # politique « actions autorisées » du compte.
+#
+# Lancement MANUEL (onglet Actions → CI → « Run workflow ») : GitHub refuse
+# actuellement de démarrer les jobs de ce compte (« startup_failure »), ce qui
+# envoyait un e-mail d'échec à chaque push. Une fois le compte débloqué
+# (facturation / Actions), remettre ces lignes sous « on: » :
+#   push:
+#     branches: [main]
+#   pull_request:
 on:
-  push:
-    branches: [main, 'claude/**']
-  pull_request:
   workflow_dispatch:
 
 concurrency:

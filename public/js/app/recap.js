@@ -167,7 +167,8 @@ async function openRecap(year) {
 
 function recapGo(i) {
     if (!recap.el) return;
-    if (i >= recap.slides.length) { recapGo(recap.slides.length - 1); return; }
+    // Après la dernière page : la rétrospective se ferme
+    if (i >= recap.slides.length) { closeRecap(); return; }
     recap.index = Math.max(0, i);
     const slide = recap.slides[recap.index];
     recap.el.dataset.theme = slide.theme;

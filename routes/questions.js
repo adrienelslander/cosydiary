@@ -6,7 +6,7 @@ const express = require('express');
 const router = express.Router();
 const { promisePool, localDate } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
-const { questionFor } = require('../lib/questions');
+const { pickQuestion } = require('../lib/questions');
 const realtime = require('../lib/realtime');
 const push = require('../lib/push');
 
@@ -42,8 +42,8 @@ router.get('/today', async (req, res) => {
              WHERE q.couple_id = ? AND q.day = ?`,
             [coupleId, day]
         );
-        // La question enregistrée fait foi (si la liste change, on garde celle du jour)
-        const question = rows[0]?.question || questionFor(coupleId, day).text;
+        // La question enregistrée fait foi ; sinon, une question à laquelle vous n'avez jamais répondu
+        const question = rows[0]?.question || await pickQuestion(promisePool, coupleId, day);
         res.json(shape(day, question, rows, userId));
     } catch (error) {
         console.error('Question du jour :', error);
@@ -58,8 +58,7 @@ router.post('/today', async (req, res) => {
         const answer = String(req.body.answer || '').trim().slice(0, 2000);
         if (!answer) return res.status(400).json({ error: 'Écrivez votre réponse.' });
         const day = today();
-        const [existing] = await promisePool.query('SELECT question FROM question_answers WHERE couple_id = ? AND day = ? LIMIT 1', [coupleId, day]);
-        const question = existing[0]?.question || questionFor(coupleId, day).text;
+        const question = await pickQuestion(promisePool, coupleId, day);
         const [[prev]] = await promisePool.query('SELECT COUNT(*) AS n FROM question_answers WHERE couple_id = ? AND day = ? AND user_id = ?', [coupleId, day, userId]);
         await promisePool.query(
             `INSERT INTO question_answers (couple_id, day, user_id, question, answer) VALUES (?, ?, ?, ?, ?)
