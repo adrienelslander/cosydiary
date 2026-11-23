@@ -342,7 +342,8 @@ function updateSendButton() {
     btn.setAttribute('aria-label', label);
     btn.title = label;
     // Micro : visible quand le champ est vide (et si l'appareil sait enregistrer)
-    $('#chatMic')?.classList.toggle('hidden', !voiceSupported() || !!$('#chatInput').value.trim() || recording);
+    // (pendant l'enregistrement, il reste sous le doigt)
+    $('#chatMic')?.classList.toggle('hidden', !voiceSupported() || (!!$('#chatInput').value.trim() && !recording));
 }
 
 function autoGrow() {

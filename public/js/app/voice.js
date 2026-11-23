@@ -1,7 +1,10 @@
 /* ============================================================
-   Messages vocaux
-   Micro → enregistrement (3 min max) → bouton d'envoi ; la
-   corbeille annule. Lecture dans la bulle (une seule à la fois).
+   Messages vocaux — « maintenir pour parler »
+   On maintient le micro pour enregistrer (3 min max), on relâche
+   pour envoyer ; glisser le doigt jusqu'à la corbeille (au-dessus
+   du micro) puis relâcher annule. Au clavier : maintenir Espace ou
+   Entrée sur le micro, Échap pour annuler.
+   Lecture dans la bulle (une seule à la fois).
    ============================================================ */
 
 const VOICE_MAX_S = 180;
@@ -15,16 +18,28 @@ function pickAudioMime() {
     return list.find(t => MediaRecorder.isTypeSupported?.(t)) || '';
 }
 
+// Le doigt est-il encore posé sur le micro ? (l'autorisation du micro peut arriver après)
+const press = { active: false, overTrash: false, pointerId: null };
+
 async function startVoice() {
     if (isRecording()) return;
+    let stream;
     try {
-        voiceRec.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
+        press.active = false;
         toast(e.name === 'NotAllowedError' ? 'Autorisez le micro pour enregistrer un message vocal' : 'Micro indisponible', 'error');
         return;
     }
+    // Relâché pendant la demande d'autorisation : rien n'est enregistré
+    if (!press.active) {
+        stream.getTracks().forEach(t => t.stop());
+        toast('Maintenez le micro appuyé pendant que vous parlez');
+        return;
+    }
+    voiceRec.stream = stream;
     voiceRec.mime = pickAudioMime();
-    voiceRec.recorder = new MediaRecorder(voiceRec.stream, voiceRec.mime ? { mimeType: voiceRec.mime } : undefined);
+    voiceRec.recorder = new MediaRecorder(stream, voiceRec.mime ? { mimeType: voiceRec.mime } : undefined);
     voiceRec.chunks = [];
     voiceRec.cancelled = false;
     voiceRec.recorder.ondataavailable = (e) => { if (e.data.size) voiceRec.chunks.push(e.data); };
@@ -34,13 +49,37 @@ async function startVoice() {
     navigator.vibrate?.(10);
     $('#chatForm').classList.add('recording');
     $('#chatRec').classList.remove('hidden');
+    $('#recTrash').classList.remove('hidden');
     $('#recTime').textContent = '0:00';
+    setTrashHover(false);
     voiceRec.timer = setInterval(() => {
         const s = (Date.now() - voiceRec.started) / 1000;
         $('#recTime').textContent = fmtVoice(s);
-        if (s >= VOICE_MAX_S) stopVoice(false);
+        if (s >= VOICE_MAX_S) { press.active = false; stopVoice(false); }
     }, 250);
     updateSendButton();
+}
+
+function setTrashHover(on) {
+    press.overTrash = on;
+    $('#recTrash').classList.toggle('active', on);
+    $('#chatForm').classList.toggle('cancelling', on);
+    $('#recHint').textContent = on ? 'Relâchez pour supprimer' : 'Relâchez pour envoyer';
+    if (on) navigator.vibrate?.(8);
+}
+
+/** Le doigt est-il sur la corbeille (avec une marge généreuse) ? */
+function overTrash(x, y) {
+    const r = $('#recTrash').getBoundingClientRect();
+    const m = 24;
+    return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
+}
+
+function endPress(cancel) {
+    if (!press.active) return;
+    press.active = false;
+    const cancelled = cancel || press.overTrash;
+    if (isRecording()) stopVoice(cancelled);
 }
 
 function stopVoice(cancel) {
@@ -55,8 +94,9 @@ function resetVoiceUi() {
     voiceRec.stream?.getTracks().forEach(t => t.stop());
     voiceRec.recorder = null;
     voiceRec.stream = null;
-    $('#chatForm').classList.remove('recording');
+    $('#chatForm').classList.remove('recording', 'cancelling');
     $('#chatRec').classList.add('hidden');
+    $('#recTrash').classList.add('hidden');
     updateSendButton();
 }
 
@@ -67,7 +107,7 @@ async function onVoiceStop() {
     const type = (voiceRec.recorder?.mimeType || voiceRec.mime || 'audio/webm').split(';')[0];
     resetVoiceUi();
     if (cancelled) { toast('Message vocal annulé'); return; }
-    if (duration < 0.8 || !chunks.length) { toast('Maintenez l\'enregistrement un peu plus longtemps', 'error'); return; }
+    if (duration < 0.8 || !chunks.length) { toast('Maintenez le micro appuyé pendant que vous parlez'); return; }
     const blob = new Blob(chunks, { type });
     await sendVoice(blob, duration);
 }
@@ -148,9 +188,43 @@ function setVoiceUi(el, playing, ratio, current) {
     else if (!playing && ratio === 0) el.querySelector('.voice-time').textContent = fmtVoice(Number(el.dataset.duration) || 0);
 }
 
+/* ---------- Maintenir pour parler ---------- */
+document.addEventListener('pointerdown', (e) => {
+    const mic = e.target.closest('#chatMic');
+    if (!mic || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    e.preventDefault();
+    press.active = true;
+    press.pointerId = e.pointerId;
+    try { mic.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    startVoice();
+});
+document.addEventListener('pointermove', (e) => {
+    if (!press.active || e.pointerId !== press.pointerId || !isRecording()) return;
+    const on = overTrash(e.clientX, e.clientY);
+    if (on !== press.overTrash) setTrashHover(on);
+});
+document.addEventListener('pointerup', (e) => { if (e.pointerId === press.pointerId) endPress(false); });
+document.addEventListener('pointercancel', (e) => { if (e.pointerId === press.pointerId) endPress(true); });
+// Pas de menu contextuel / sélection pendant l'appui long sur le micro
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('#chatMic')) e.preventDefault(); });
+
+// Clavier : maintenir Espace ou Entrée sur le micro ; Échap annule
+document.addEventListener('keydown', (e) => {
+    if (e.target.id === 'chatMic' && (e.key === ' ' || e.key === 'Enter')) {
+        e.preventDefault();
+        if (!e.repeat && !press.active) { press.active = true; press.pointerId = 'clavier'; startVoice(); }
+    } else if (e.key === 'Escape' && press.active) {
+        e.preventDefault();
+        e.stopPropagation();
+        endPress(true);
+    }
+}, true);
+document.addEventListener('keyup', (e) => {
+    if (e.target.id === 'chatMic' && (e.key === ' ' || e.key === 'Enter')) endPress(false);
+});
+
 document.addEventListener('click', (e) => {
-    if (e.target.closest('#chatMic')) { e.preventDefault(); startVoice(); return; }
-    if (e.target.closest('#recCancel')) { e.preventDefault(); stopVoice(true); return; }
+    if (e.target.closest('#chatMic')) { e.preventDefault(); return; }
     const v = e.target.closest('.voice');
     if (v) { e.preventDefault(); toggleVoice(v); }
 });

@@ -1699,7 +1699,6 @@ body.tour-open .fab { z-index: 20; }
 .chat-rec.hidden { display: none; }
 .chat-form.recording #chatInput { display: none; }
 .chat-form.recording .chat-field { background: color-mix(in srgb, var(--error) 8%, var(--card)); border-color: color-mix(in srgb, var(--error) 35%, transparent); }
-.chat-rec #recCancel { color: var(--error); }
 .rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--error); animation: recBlink 1s ease-in-out infinite; }
 @keyframes recBlink { 50% { opacity: .25; } }
 .rec-time { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
@@ -1723,3 +1722,29 @@ body.tour-open .fab { z-index: 20; }
 .activity.is-queued, .wish.is-queued { opacity: .8; border-style: dashed; }
 .msg-status.queued { display: inline-flex; align-items: center; gap: .25rem; color: color-mix(in srgb, var(--honey) 55%, var(--ink)); }
 .chat-body:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+/* Maintenir pour parler */
+.chat-mic { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; position: relative; z-index: 2; }
+.chat-form.recording .chat-mic { background: var(--error); color: #fff; transform: scale(1.25); box-shadow: 0 0 0 8px color-mix(in srgb, var(--error) 20%, transparent); transition: transform .15s, box-shadow .15s; }
+.chat-form.recording.cancelling .chat-mic { background: var(--ink-3); box-shadow: none; transform: scale(1.05); }
+.chat-rec { padding-left: .8rem; }
+.rec-trash {
+    position: absolute; right: 0; bottom: calc(100% + 18px); z-index: 3;
+    width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center;
+    background: var(--card); color: var(--ink-2); border: 1px solid var(--line-strong); box-shadow: var(--shadow-lg);
+    animation: trashIn .2s var(--ease); transition: transform .15s, background .15s, color .15s;
+}
+.rec-trash.hidden { display: none; }
+.rec-trash.active { background: var(--error); color: #fff; border-color: transparent; transform: scale(1.2); }
+.rec-trash::after { content: ""; position: absolute; top: 100%; left: 50%; width: 2px; height: 14px; transform: translateX(-50%); background: linear-gradient(var(--line-strong), transparent); }
+@keyframes trashIn { from { opacity: 0; transform: translateY(10px) scale(.8); } to { opacity: 1; transform: none; } }
+.chat-form.cancelling .rec-dot { animation: none; background: var(--ink-3); }
+.chat-form.cancelling .rec-hint { color: var(--error); font-weight: 700; }
+.chat-rec { min-width: 0; overflow: hidden; }
+.chat-form.recording .send-btn { display: none; }
+.rec-trash::before {
+    content: "Glissez ici pour annuler"; position: absolute; right: calc(100% + 10px); top: 50%; transform: translateY(-50%);
+    white-space: nowrap; padding: .3rem .65rem; border-radius: 99px; background: var(--ink); color: var(--bg);
+    font-size: .75rem; font-weight: 700; pointer-events: none;
+}
+.rec-trash.active::before { content: "Relâchez pour supprimer"; background: var(--error); color: #fff; }

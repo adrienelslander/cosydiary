@@ -51,7 +51,7 @@ const TOUR_STEPS = [
     {
         page: 'chat', target: () => ($('#chatBox:not(.hidden)') ? '#chatForm' : '#page-chat'),
         title: 'Les messages',
-        text: (phone) => `Votre messagerie privée, en direct. Champ vide, le bouton envoie un cœur : appuyez plusieurs fois pour lancer un combo ! ${phone ? 'Appui long sur un message' : 'Clic droit ou menu « ⋯ » sur un message'} pour le copier ou le supprimer.`
+        text: (phone) => `Votre messagerie privée, en direct. Champ vide, le bouton envoie un cœur : appuyez plusieurs fois pour lancer un combo ! Maintenez le micro pour un message vocal (glissez vers la corbeille pour l'annuler). ${phone ? 'Appui long sur un message' : 'Clic droit ou menu « ⋯ » sur un message'} pour le copier ou le supprimer.`
     },
     {
         page: 'nous', target: (phone) => (phone ? '.tabbar [data-nav="nous"]' : '.sidebar [data-nav="nous"]'),
