@@ -163,6 +163,18 @@
                     </div>
                 </div>
 
+                <section class="recap-promo hidden" id="recapPromo" aria-label="Rétrospective de l'année">
+                    <div class="recap-promo-text">
+                        <span class="eyebrow">Rétrospective</span>
+                        <h2>Votre année <span id="recapPromoYear"></span> est prête</h2>
+                        <p>Souvenirs, lieux, photos, records… revivez-la en une minute.</p>
+                    </div>
+                    <div class="recap-promo-actions">
+                        <button class="btn btn-light" type="button" data-action="open-recap" id="recapPromoBtn">Découvrir</button>
+                        <button class="icon-btn" type="button" data-action="close-recap-promo" aria-label="Masquer"><svg class="ic ic-sm"><use href="#i-x"/></svg></button>
+                    </div>
+                </section>
+
                 <section class="card qotd hidden" id="qotdCard" aria-labelledby="qotdTitle">
                     <div class="card-head">
                         <h2 class="card-title" id="qotdTitle"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Question du jour</h2>
@@ -387,6 +399,16 @@
                                 <a href="#chat" data-nav="chat" class="btn btn-primary btn-sm"><svg class="ic ic-sm"><use href="#i-chat"/></svg>Écrire</a>
                                 <a href="#envies" data-nav="envies" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-wish"/></svg>Nos envies</a>
                                 <a href="#profile" data-nav="profile" class="btn btn-secondary btn-sm"><svg class="ic ic-sm"><use href="#i-edit"/></svg>Date de début, objectif…</a>
+                            </div>
+                        </div>
+                        <div class="card year-card">
+                            <h2 class="card-title"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg>Notre année</h2>
+                            <p class="muted">Revivez une année en stories, ou imprimez-la en livre souvenir.</p>
+                            <div class="year-card-actions">
+                                <label class="sr-only" for="recapYear">Année</label>
+                                <select class="select" id="recapYear"><option>…</option></select>
+                                <button class="btn btn-primary btn-sm" type="button" data-action="open-recap"><svg class="ic ic-sm"><use href="#i-sparkle"/></svg>Rétrospective</button>
+                                <button class="btn btn-secondary btn-sm" type="button" data-action="open-book"><svg class="ic ic-sm"><use href="#i-book"/></svg>Livre</button>
                             </div>
                         </div>
                     </div>
@@ -862,6 +884,7 @@
     <script src="/js/app/hearts.js?v=4.1.0"></script>
     <script src="/js/app/tour.js?v=4.1.0"></script>
     <script src="/js/app/qotd.js?v=4.1.0"></script>
+    <script src="/js/app/recap.js?v=4.1.0"></script>
     <script src="/js/app/nous.js?v=4.1.0"></script>
     <script src="/js/app/account.js?v=4.1.0"></script>
     <script src="/js/app/wishes.js?v=4.1.0"></script>

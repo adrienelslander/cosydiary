@@ -5,6 +5,7 @@
 // Nous deux
 // ==========================================================
 async function loadNous() {
+    renderYearCard();
     const linked = hasPartner();
     $('#linkCard').classList.toggle('hidden', linked);
     $('#coupleView').classList.toggle('hidden', !linked);

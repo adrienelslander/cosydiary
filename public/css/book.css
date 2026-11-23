@@ -1,0 +1,83 @@
+/* Livre souvenir : lecture à l'écran + mise en page A4 à l'impression */
+.book-page { background: var(--bg); }
+.book-bar {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: .6rem;
+    padding: calc(.6rem + env(safe-area-inset-top)) 1rem .6rem; background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+}
+.book-bar-mid { flex: 1; display: flex; justify-content: center; }
+.book-bar .select { width: auto; min-width: 100px; min-height: var(--h-ctl-sm); height: var(--h-ctl-sm); padding-top: 0; padding-bottom: 0; border-radius: var(--r-pill); }
+.book-hint { text-align: center; color: var(--ink-2); font-size: .88rem; padding: .8rem 1rem 0; }
+.book { max-width: 820px; margin: 0 auto; padding: 1rem 1rem 4rem; display: flex; flex-direction: column; gap: 1.2rem; }
+
+.bk-page { background: #FFFDF9; color: #2E211B; border-radius: 18px; box-shadow: var(--shadow-md); padding: 2.4rem 2.2rem; }
+.bk-page h1, .bk-page h2, .bk-page h3 { font-family: var(--font-display); color: #2E211B; }
+.bk-kicker { font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #B9523A; }
+
+.bk-cover { position: relative; min-height: 70vh; padding: 0; overflow: hidden; display: flex; align-items: flex-end; background: linear-gradient(160deg, #B9523A, #E39A73); }
+.bk-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.bk-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(30, 16, 10, .72)); }
+.bk-cover-text { position: relative; z-index: 1; padding: 2.4rem; color: #FFF8F2; }
+.bk-cover-text .bk-kicker { color: #FFE1D3; }
+.bk-cover h1 { color: #FFF8F2; font-size: 3.2rem; line-height: 1.05; margin: .3rem 0; }
+.bk-names { font-family: var(--font-display); font-size: 1.4rem; font-style: italic; }
+.bk-days { margin-top: .6rem; opacity: .9; }
+.bk-cover-heart { width: 120px; height: 120px; margin: auto; color: #fff; opacity: .9; position: absolute; inset: 0; }
+.bk-cover-heart svg { width: 100%; height: 100%; }
+.bk-end .bk-cover-heart, .bk-empty .bk-cover-heart { position: static; color: #E0283A; width: 64px; height: 64px; margin: 0 auto 1rem; }
+
+.bk-summary h2 { font-size: 1.8rem; margin-bottom: 1.4rem; }
+.bk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .8rem; }
+.bk-stats div { padding: 1rem; border-radius: 14px; background: #F7E3DA; text-align: center; }
+.bk-stats strong { display: block; font-family: var(--font-display); font-size: 2rem; color: #9E4530; }
+.bk-stats span { font-size: .85rem; color: #6B574B; }
+.bk-places { margin-top: 1.2rem; color: #6B574B; }
+.bk-places em { font-style: normal; font-weight: 700; color: #2E211B; }
+.bk-fav { margin-top: 1.4rem; padding: 1.2rem; border-left: 4px solid #E0283A; background: #FBF1EC; border-radius: 0 14px 14px 0; }
+.bk-fav h3 { font-size: 1.4rem; margin: .2rem 0; }
+
+.bk-month-title { font-size: 2.2rem; margin-bottom: 1.2rem; padding-bottom: .6rem; border-bottom: 2px solid #F7E3DA; }
+.bk-month-title span { color: #B9523A; font-style: italic; font-weight: 500; }
+.bk-entry { padding: 1rem 0 1.3rem; border-bottom: 1px dashed #EADFD2; break-inside: avoid; }
+.bk-entry:last-of-type { border-bottom: 0; }
+.bk-date { font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #9C887A; }
+.bk-entry h3 { font-size: 1.45rem; margin: .15rem 0 .2rem; }
+.bk-meta { color: #6B574B; font-size: .9rem; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.bk-mood { display: inline-flex; gap: 1px; color: #E0283A; }
+.bk-mood svg { width: 12px; height: 12px; }
+.bk-text { margin-top: .6rem; line-height: 1.6; white-space: pre-wrap; font-family: var(--font-display); font-size: 1.05rem; }
+.bk-photos { display: grid; gap: .5rem; margin-top: .8rem; grid-template-columns: repeat(2, 1fr); }
+.bk-photos.n1 { grid-template-columns: 1fr; }
+.bk-photos.n3 { grid-template-columns: repeat(3, 1fr); }
+.bk-photos img, .bk-gallery img { width: 100%; border-radius: 10px; display: block; object-fit: cover; aspect-ratio: 4 / 3; }
+.bk-photos.n1 img { aspect-ratio: auto; max-height: 420px; }
+figure { margin: 0; break-inside: avoid; }
+figcaption { font-size: .78rem; color: #6B574B; margin-top: .25rem; font-style: italic; }
+.bk-gallery { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: 1rem; }
+.bk-gallery img { aspect-ratio: 1; }
+.bk-end, .bk-empty { text-align: center; padding: 3rem 2rem; }
+.bk-end h2 { font-size: 2rem; }
+.bk-end p { color: #6B574B; margin-top: .4rem; }
+
+@media (max-width: 600px) {
+    .bk-page { padding: 1.6rem 1.2rem; border-radius: 14px; }
+    .bk-cover h1 { font-size: 2.3rem; }
+    .bk-stats { grid-template-columns: repeat(2, 1fr); }
+    .bk-gallery { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ---------- Impression : une section par page A4 ---------- */
+@page { size: A4; margin: 14mm; }
+@media print {
+    .book-bar, .book-hint { display: none !important; }
+    html, body, .book-page { background: #fff !important; }
+    .book { max-width: none; padding: 0; gap: 0; display: block; }
+    .bk-page { box-shadow: none; border-radius: 0; padding: 0; break-after: page; background: #fff; }
+    .bk-cover { min-height: 260mm; border-radius: 8px; }
+    .bk-page:last-child { break-after: auto; }
+    /* Les mois s'enchaînent (pas une page par mois) ; un souvenir n'est jamais coupé */
+    .bk-month { break-after: auto; margin-bottom: 12mm; }
+    .bk-month-title { break-after: avoid; }
+    .bk-month + .bk-end { break-before: page; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

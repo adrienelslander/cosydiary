@@ -6,6 +6,7 @@
 // ==========================================================
 async function loadHome() {
     renderHomeHero();
+    renderRecapPromo();
     loadQotd();
     try {
         const [stats] = await Promise.all([
