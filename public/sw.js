@@ -31,6 +31,7 @@ const PRECACHE = [
     `/js/app/tour.js?v=${VERSION}`,
     `/js/app/qotd.js?v=${VERSION}`,
     `/js/app/recap.js?v=${VERSION}`,
+    `/js/app/map.js?v=${VERSION}`,
     `/js/book.js?v=${VERSION}`,
     `/css/book.css?v=${VERSION}`,
     `/js/app/nous.js?v=${VERSION}`,

@@ -65,7 +65,7 @@ if (isProduction) {
                 workerSrc: ["'self'"],
                 scriptSrc: ["'self'", "'unsafe-inline'"],
                 scriptSrcAttr: ["'unsafe-inline'"],
-                imgSrc: ["'self'", 'data:', 'blob:'],
+                imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
                 connectSrc: ["'self'", 'ws:', 'wss:'],
                 manifestSrc: ["'self'"],
                 frameAncestors: ["'none'"]
@@ -121,6 +121,9 @@ app.get(['/sw.js', ...Object.keys(PAGE_ALIASES), '/:page.html'], (req, res, next
 
 // Accueil servi directement (sans redirection) : les aperçus de lien lisent ses balises
 app.get('/', (req, res) => { res.setHeader('Cache-Control', 'no-cache'); res.type('html').send(renderVersioned('welcome.html')); });
+
+// Bibliothèque de carte (servie par le site lui-même, aucun script externe)
+app.use('/vendor/leaflet', express.static(path.join(__dirname, 'node_modules', 'leaflet', 'dist'), { maxAge: '30d' }));
 
 app.use(express.static(PUBLIC_DIR, {
     setHeaders: (res, filePath) => {

@@ -1639,3 +1639,35 @@ body.tour-open .fab { z-index: 20; }
 @media (prefers-reduced-motion: reduce) {
     .rc-slide, .rc-bars i, .rc-collage img, .rc-list li, .rc-card, .rc-chips span, .rc-year, .rc-floating span { animation: none !important; }
 }
+
+/* ============================================================
+   Carte des souvenirs
+   ============================================================ */
+.page-head-actions { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; justify-content: flex-end; }
+.page-head-actions .segmented button { gap: .35rem; }
+#page-journal.is-map .toolbar, #page-journal.is-map .filters, #page-journal.is-map #journalList { display: none; }
+.journal-map-wrap .hint { margin-top: .6rem; text-align: center; }
+.journal-map { height: min(68vh, 640px); border-radius: var(--r-lg); overflow: hidden; border: 1px solid var(--line); box-shadow: var(--shadow-sm); background: var(--card-2); z-index: 0; }
+.leaflet-container { font-family: inherit; }
+:root[data-theme="dark"] .journal-map .leaflet-tile-pane { filter: brightness(.75) invert(1) contrast(.9) hue-rotate(200deg) saturate(.4) brightness(.9); }
+.map-pin-wrap { background: none; border: 0; }
+.map-pin {
+    width: 36px; height: 36px; display: grid; place-items: center; color: #fff;
+    background: var(--accent); border: 3px solid #fff; border-radius: 50% 50% 50% 6px; transform: rotate(-45deg);
+    box-shadow: 0 6px 14px -4px rgba(0, 0, 0, .45);
+}
+.map-pin > * { transform: rotate(45deg); }
+.map-pin .ic { width: 16px; height: 16px; }
+.map-pin b { font-size: .85rem; }
+.map-pop strong { display: block; font-family: var(--font-display); font-size: 1rem; margin-bottom: .35rem; }
+.map-pop ul { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 2px; }
+.map-pop button { width: 100%; display: flex; justify-content: space-between; gap: .6rem; padding: .4rem .5rem; border-radius: 8px; text-align: left; font-size: .88rem; color: var(--ink); }
+.map-pop button:hover { background: var(--card-2); }
+.map-pop time { color: var(--ink-3); font-size: .78rem; white-space: nowrap; }
+.map-pop p { margin: .3rem 0 0 !important; font-size: .8rem; color: var(--ink-3); }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--card); color: var(--ink); }
+.leaflet-container a.leaflet-popup-close-button { color: var(--ink-3); }
+@media (max-width: 900px) {
+    .page-head-actions .btn-primary { display: none; }
+    .journal-map { height: calc(100dvh - 300px); min-height: 320px; }
+}

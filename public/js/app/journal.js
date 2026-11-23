@@ -14,6 +14,7 @@ async function loadJournal() {
     try {
         await ensureActivities(true);
         renderJournal();
+        if (state.journalView === 'map') refreshJournalMap().catch(() => {});
     } catch (e) { toast(e.message, 'error'); }
 }
 

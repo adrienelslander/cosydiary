@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -216,6 +216,16 @@ async function createTables(conn, log) {
                 UNIQUE KEY uniq_answer (couple_id, day, user_id),
                 KEY idx_answers_couple_day (couple_id, day),
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        places: `
+            CREATE TABLE places (
+                name_key VARCHAR(191) PRIMARY KEY,
+                name VARCHAR(255) NOT NULL,
+                lat DECIMAL(9,6) DEFAULT NULL,
+                lng DECIMAL(9,6) DEFAULT NULL,
+                label VARCHAR(255) DEFAULT NULL,
+                found TINYINT(1) NOT NULL DEFAULT 0,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ${TABLE_OPTS}`,
         notification_log: `
             CREATE TABLE notification_log (

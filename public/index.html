@@ -244,7 +244,13 @@
                         <h1 class="page-title">Nos souvenirs</h1>
                         <p class="page-sub" id="journalSub">Tous les moments partagés ensemble</p>
                     </div>
-                    <button class="btn btn-primary" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
+                    <div class="page-head-actions">
+                        <div class="segmented" role="group" aria-label="Affichage du journal">
+                            <button type="button" data-journal-view="list" class="active" aria-pressed="true"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-book"/></svg>Liste</button>
+                            <button type="button" data-journal-view="map" aria-pressed="false"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-pin"/></svg>Carte</button>
+                        </div>
+                        <button class="btn btn-primary" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
+                    </div>
                 </div>
                 <div class="toolbar">
                     <label class="search">
@@ -256,6 +262,10 @@
                 </div>
                 <div class="chips filters" id="journalCats"></div>
                 <div id="journalList"></div>
+                <div class="journal-map-wrap hidden" id="journalMapWrap">
+                    <div class="journal-map" id="journalMap" role="region" aria-label="Carte des souvenirs"></div>
+                    <p class="hint" id="journalMapInfo" aria-live="polite"></p>
+                </div>
             </section>
 
             <!-- ============ ALBUM ============ -->
@@ -885,6 +895,7 @@
     <script src="/js/app/tour.js?v=4.1.0"></script>
     <script src="/js/app/qotd.js?v=4.1.0"></script>
     <script src="/js/app/recap.js?v=4.1.0"></script>
+    <script src="/js/app/map.js?v=4.1.0"></script>
     <script src="/js/app/nous.js?v=4.1.0"></script>
     <script src="/js/app/account.js?v=4.1.0"></script>
     <script src="/js/app/wishes.js?v=4.1.0"></script>

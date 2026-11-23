@@ -128,6 +128,10 @@ rclone config    # créez d'abord le remote du service (ex. « drive »), puis u
 
 L'état de la copie apparaît dans Profil → Nos données. En cas d'échec (disque débranché, accès expiré…), l'administrateur est alerté.
 
+### Carte des souvenirs
+
+La vue « Carte » du journal place vos souvenirs selon leur lieu. Pour trouver les coordonnées, le serveur envoie **seulement le nom du lieu** (par exemple « Annecy ») au service gratuit OpenStreetMap Nominatim. Chaque lieu n'est cherché qu'une fois et gardé en base. Le fond de carte vient d'OpenStreetMap. Pour désactiver la carte : `GEOCODING=false` dans `.env`.
+
 ### Surveillance du site
 
 ```bash

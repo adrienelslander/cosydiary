@@ -3,6 +3,7 @@ const router = express.Router();
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
+const geocode = require('../lib/geocode');
 
 router.use(authenticateToken);
 
@@ -31,6 +32,24 @@ function requireCouple(req, res) {
 }
 
 // Liste des activités du couple (avec le prénom de l'auteur)
+// Carte : souvenirs dont le lieu a des coordonnées connues
+router.get('/map', async (req, res) => {
+    try {
+        if (!req.user.coupleId) return res.json({ points: [], pending: 0, enabled: geocode.enabled() });
+        const [rows] = await promisePool.query(
+            `SELECT id, activite, date, lieu, mood, category FROM activities
+             WHERE couple_id = ? AND deleted_at IS NULL AND lieu IS NOT NULL AND lieu <> '' ORDER BY date DESC`,
+            [req.user.coupleId]
+        );
+        const { coords, pending } = await geocode.resolve(rows.map(r => r.lieu));
+        const points = rows.filter(r => coords.has(geocode.keyOf(r.lieu))).map(r => ({ ...r, ...coords.get(geocode.keyOf(r.lieu)) }));
+        res.json({ points, pending, withPlace: rows.length, enabled: geocode.enabled() });
+    } catch (error) {
+        console.error('Carte :', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
 router.get('/', async (req, res) => {
     try {
         if (!req.user.coupleId) return res.json([]);
@@ -95,6 +114,7 @@ router.post('/', async (req, res) => {
             [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.user.id, req.user.coupleId]
         );
 
+        if (a.lieu) geocode.enqueue(a.lieu);
         realtime.changed(req.user, 'activities', {
             pushPayload: { title: req.user.username, body: `a ajouté un souvenir : ${a.activite}`, url: '/app#journal', tag: 'activities' }
         });
@@ -130,6 +150,7 @@ router.put('/:id', async (req, res) => {
             'UPDATE activities SET activite = ?, ressenti = ?, date = ?, heure = ?, lieu = ?, mood = ?, category = ? WHERE id = ?',
             [a.activite, a.ressenti, a.date, a.heure, a.lieu, a.mood, a.category, req.params.id]
         );
+        if (a.lieu) geocode.enqueue(a.lieu);
         realtime.changed(req.user, 'activities');
         res.json({ id: Number(req.params.id), ...a });
     } catch (error) {
