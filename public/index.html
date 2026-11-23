@@ -178,15 +178,6 @@
                     </div>
                 </section>
 
-                <section class="card qotd hidden" id="qotdCard" aria-labelledby="qotdTitle">
-                    <div class="card-head">
-                        <h2 class="card-title" id="qotdTitle"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Question du jour</h2>
-                        <button type="button" class="link-btn" data-action="qotd-history">Nos réponses<svg class="ic ic-sm"><use href="#i-right"/></svg></button>
-                    </div>
-                    <p class="qotd-q" id="qotdQuestion"></p>
-                    <div id="qotdBody"></div>
-                </section>
-
                 <div class="stats">
                     <div class="card stat"><div class="stat-ic terra"><svg class="ic"><use href="#i-book"/></svg></div><div><div class="stat-val" id="statActivities">–</div><div class="stat-lbl">souvenirs</div></div></div>
                     <div class="card stat"><div class="stat-ic sage"><svg class="ic"><use href="#i-image"/></svg></div><div><div class="stat-val" id="statPhotos">–</div><div class="stat-lbl">photos</div></div></div>
@@ -333,10 +324,17 @@
                             <div class="who" id="chatName">Partenaire</div>
                             <div class="status" id="chatStatus">Hors ligne</div>
                         </div>
+                        <button type="button" class="icon-btn chat-head-btn" data-action="qotd-history" aria-label="Toutes nos questions du jour" title="Nos questions du jour"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg></button>
                     </header>
                     <div class="chat-body" id="chatBody" role="log" aria-live="polite" aria-label="Conversation" tabindex="0"></div>
                     <button class="chat-jump hidden" id="chatJump" type="button"><svg class="ic ic-sm"><use href="#i-right"/></svg><span>Nouveaux messages</span></button>
+                    <div class="qotd-compose hidden" id="qotdCompose" role="status">
+                        <svg class="ic ic-sm" aria-hidden="true"><use href="#i-sparkle"/></svg>
+                        <div class="qc-text"><span class="qc-label">Réponse à la question du jour</span><span class="qc-q"></span></div>
+                        <button type="button" class="icon-btn" data-action="qotd-cancel" aria-label="Annuler la réponse"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-x"/></svg></button>
+                    </div>
                     <form class="chat-form" id="chatForm" autocomplete="off">
+                        <button type="button" class="heart-btn" id="chatHeart" aria-label="Envoyer un cœur (plusieurs fois pour un combo)" title="Envoyer un cœur"><svg class="ic" aria-hidden="true"><use href="#i-heart-fill"/></svg></button>
                         <div class="chat-field">
                             <textarea id="chatInput" rows="1" maxlength="5000" placeholder="Écrire un message…" aria-label="Message"></textarea>
                             <div class="chat-rec hidden" id="chatRec" role="status">
@@ -347,8 +345,7 @@
                             <button type="button" class="chat-mic hidden" id="chatMic" aria-label="Message vocal : maintenir pour enregistrer, relâcher pour envoyer" title="Maintenir pour enregistrer"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
                             <span class="rec-trash hidden" id="recTrash" aria-hidden="true"><svg class="ic"><use href="#i-trash"/></svg></span>
                         </div>
-                        <button class="send-btn is-heart" id="chatSend" type="submit" aria-label="Envoyer un cœur" title="Envoyer un cœur">
-                            <svg class="ic send-heart" aria-hidden="true"><use href="#i-heart-fill"/></svg>
+                        <button class="send-btn hidden" id="chatSend" type="submit" aria-label="Envoyer" title="Envoyer">
                             <svg class="ic send-icon" aria-hidden="true"><use href="#i-send"/></svg>
                         </button>
                     </form>
@@ -764,7 +761,7 @@
     <div class="modal-backdrop" id="qotdModal" role="dialog" aria-modal="true" aria-labelledby="qotdModalTitle">
         <div class="modal modal-lg">
             <div class="modal-head">
-                <h2 id="qotdModalTitle">Nos réponses</h2>
+                <h2 id="qotdModalTitle">Nos questions du jour</h2>
                 <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
             </div>
             <div class="modal-body qotd-history" id="qotdHistory"></div>

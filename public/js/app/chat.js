@@ -65,7 +65,7 @@ function initSocket() {
         if (d.type === 'trash' || state.page === 'trash') { if (state.page === 'trash') loadTrash(); }
         deps.forEach(k => { state[k] = null; });
         if (d.type === 'profile') { refreshMe(); return; }
-        if (d.type === 'question') { if (state.page === 'home') loadQotd(); return; }
+        if (d.type === 'question') { if (state.page === 'chat') loadQotd(); return; }
         if (d.by !== state.user?.id && d.type === 'photos' && state.page !== 'album') {
             toast(`${d.byName} a mis à jour l'album`);
         }
@@ -149,6 +149,7 @@ async function loadChat(silent = false) {
     $('#chatInput').placeholder = `Écrire à ${p.username || 'votre moitié'}…`;
     setPartnerOnline(state.partnerOnline);
     setUnread(0);
+    loadQotd(); // question du jour (affichée dans la conversation)
 
     try {
         const unreadBefore = state.messages.length ? 0 : await api('/api/chat/unread').then(d => d.unreadCount).catch(() => 0);
@@ -222,13 +223,16 @@ function renderMessages(stickToBottom = false) {
     const msgs = state.messages;
     const partner = state.user.partner || {};
 
+    // Questions du jour : des cartes au fil de la conversation
+    const cards = qotdTimeline(msgs);
     if (!msgs.length) {
         body.innerHTML = `<div class="chat-empty">
             <div class="chat-empty-art">${icon('mail')}</div>
             <h3>Votre conversation commence ici</h3>
             <p>Un petit mot pour ${esc(partner.username || 'votre moitié')} ?</p>
             <div class="chat-quick">${QUICK_MESSAGES.map(q => `<button type="button" class="chip" data-quick="${esc(q)}">${esc(q)}</button>`).join('')}</div>
-        </div>`;
+        </div>${cards.map(c => c.html).join('')}`;
+        if (stickToBottom || nearBottom) scrollChatToBottom();
         return;
     }
 
@@ -237,18 +241,21 @@ function renderMessages(stickToBottom = false) {
     const lastMine = [...msgs].reverse().find(m => m.sender_id === me && !m.pending);
     const lastMsg = msgs[msgs.length - 1];
 
-    msgs.forEach((m, i) => {
-        const d = new Date(m.created_at);
+    const timeline = [...msgs.map(m => ({ m, t: new Date(m.created_at).getTime() })), ...cards].sort((a, b) => a.t - b.t);
+    timeline.forEach((entry, i) => {
+        const d = new Date(entry.t === Infinity ? Date.now() : entry.t);
         const day = d.toDateString();
         if (day !== lastDay) {
             html += `<div class="chat-day"><span>${dayLabel(d)}</span></div>`;
             lastDay = day;
         }
+        if (entry.html) { html += entry.html; return; }
+        const m = entry.m;
         if (state.unreadMarker && m.id === state.unreadMarker) {
             html += '<div class="chat-unread"><span>Nouveaux messages</span></div>';
         }
-        const prev = msgs[i - 1];
-        const next = msgs[i + 1];
+        const prev = timeline[i - 1]?.m;
+        const next = timeline[i + 1]?.m;
         const close = (a, b) => a && b && a.sender_id === b.sender_id && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60000 &&
             new Date(a.created_at).toDateString() === new Date(b.created_at).toDateString();
         const first = !close(prev, m);
@@ -335,15 +342,17 @@ function showTyping(on) {
 
 function updateSendButton() {
     const recording = typeof isRecording === 'function' && isRecording();
-    const empty = !$('#chatInput').value.trim() && !recording;
+    const answering = !!state.qotdComposing;
+    const empty = !$('#chatInput').value.trim() && !recording && !answering;
     const btn = $('#chatSend');
-    btn.classList.toggle('is-heart', empty);
-    const label = recording ? 'Envoyer le message vocal' : empty ? 'Envoyer un cœur' : 'Envoyer';
+    // Le bouton d'envoi n'apparaît que lorsqu'il y a quelque chose à envoyer (le cœur a son propre bouton, à gauche)
+    btn.classList.toggle('hidden', empty);
+    const label = recording ? 'Envoyer le message vocal' : answering ? 'Envoyer ma réponse' : 'Envoyer';
     btn.setAttribute('aria-label', label);
     btn.title = label;
     // Micro : visible quand le champ est vide (et si l'appareil sait enregistrer)
     // (pendant l'enregistrement, il reste sous le doigt)
-    $('#chatMic')?.classList.toggle('hidden', !voiceSupported() || (!!$('#chatInput').value.trim() && !recording));
+    $('#chatMic')?.classList.toggle('hidden', !voiceSupported() || answering || (!!$('#chatInput').value.trim() && !recording));
 }
 
 function autoGrow() {
@@ -488,14 +497,21 @@ function bindChatViewport() {
     layout();
 }
 
-async function sendMessage() {
-    if (isRecording()) { stopVoice(false); return; } // fin de l'enregistrement → envoi
+/** Envoie le texte du champ, ou un contenu imposé (le bouton cœur, sans toucher au texte en cours) */
+async function sendMessage(forced) {
     const input = $('#chatInput');
-    const content = input.value.trim() || HEART_MESSAGE;
-    input.value = '';
-    autoGrow();
-    updateSendButton();
-    state.socket?.emit('stop-typing');
+    if (!forced) {
+        if (isRecording()) { stopVoice(false); return; } // fin de l'enregistrement → envoi
+        if (state.qotdComposing) { submitQotdFromChat(); return; } // réponse à la question du jour
+    }
+    const content = forced || input.value.trim();
+    if (!content) return;
+    if (!forced) {
+        input.value = '';
+        autoGrow();
+        updateSendButton();
+        state.socket?.emit('stop-typing');
+    }
     state.unreadMarker = null;
 
     // Cœurs envoyés à la suite : on fait grimper le compteur du dernier cœur (combo)

@@ -140,7 +140,7 @@ test('messages : temps réel et combo de cœurs (un seul message)', async (t) =>
     await hannah.waitForSelector('.msg.them .bubble:text("Coucou en direct")');
 
     const before = (await sql('SELECT COUNT(*) AS n FROM messages'))[0].n;
-    for (let i = 0; i < 5; i++) { await adrien.click('#chatSend'); await wait(i ? 120 : 600); }
+    for (let i = 0; i < 5; i++) { await adrien.click('#chatHeart'); await wait(i ? 120 : 600); }
     const hearts = await waitFor(async () => {
         const [m] = await sql('SELECT hearts FROM messages ORDER BY id DESC LIMIT 1');
         return m.hearts === 5 && m.hearts;
@@ -150,19 +150,23 @@ test('messages : temps réel et combo de cœurs (un seul message)', async (t) =>
     await hannah.waitForSelector('.heart-count:text("×5")');
 });
 
-test('question du jour : réponse cachée tant qu\'on n\'a pas répondu', async (t) => {
+test('question du jour dans la conversation : réponse cachée tant qu\'on n\'a pas répondu', async (t) => {
     if (skip) return t.skip(skip);
-    await adrien.goto(`${BASE}/app#home`);
-    await hannah.goto(`${BASE}/app#home`);
-    await adrien.waitForSelector('#qotdAnswer');
-    await adrien.fill('#qotdAnswer', 'Réponse secrète d\'Adrien');
-    await adrien.click('#qotdForm button[type=submit]');
-    await hannah.waitForSelector('#qotdHint:has-text("Adrien a répondu")');
-    assert.ok(!(await hannah.textContent('#qotdCard')).includes('Réponse secrète'), 'pas encore dévoilée');
-    await hannah.fill('#qotdAnswer', 'Celle d\'Hannah');
-    await hannah.click('#qotdForm button[type=submit]');
-    await hannah.waitForSelector('.qotd-bubble:has-text("Réponse secrète d\'Adrien")');
-    await adrien.waitForSelector('.qotd-bubble:has-text("Celle d\'Hannah")');
+    await adrien.goto(`${BASE}/app#chat`);
+    await hannah.goto(`${BASE}/app#chat`);
+    await adrien.click('.qotd-chat.is-today [data-action="qotd-answer"]');
+    await adrien.fill('#chatInput', 'Réponse secrète d\'Adrien');
+    await adrien.click('#chatSend');
+    await adrien.waitForSelector('.qotd-chat.is-today .qotd-bubble.mine');
+    await hannah.waitForSelector('.qotd-chat.is-today .qotd-locked');
+    assert.ok(!(await hannah.textContent('#chatBody')).includes('Réponse secrète'), 'pas encore dévoilée');
+    await hannah.click('.qotd-chat.is-today [data-action="qotd-answer"]');
+    await hannah.fill('#chatInput', 'Celle d\'Hannah');
+    await hannah.click('#chatSend');
+    await hannah.waitForSelector('.qotd-chat.is-today .qotd-bubble:has-text("Réponse secrète d\'Adrien")');
+    await adrien.waitForSelector('.qotd-chat.is-today .qotd-bubble:has-text("Celle d\'Hannah")');
+    const [count] = await sql('SELECT COUNT(*) AS n FROM messages WHERE content LIKE ?', ['%secrète%']);
+    assert.strictEqual(count.n, 0, 'la réponse n\'est pas envoyée comme un simple message');
 });
 
 test('hors ligne : le message attend puis part au retour du réseau', async (t) => {

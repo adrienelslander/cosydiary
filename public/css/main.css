@@ -1748,3 +1748,50 @@ body.tour-open .fab { z-index: 20; }
     font-size: .75rem; font-weight: 700; pointer-events: none;
 }
 .rec-trash.active::before { content: "Relâchez pour supprimer"; background: var(--error); color: #fff; }
+
+/* ============================================================
+   Question du jour dans la conversation
+   ============================================================ */
+.qotd-chat {
+    align-self: center; width: min(100%, 460px); margin: .9rem auto; padding: 1rem 1.05rem;
+    border-radius: var(--r-lg); border: 1px solid color-mix(in srgb, var(--plum) 25%, var(--line));
+    background: linear-gradient(135deg, var(--card) 0%, color-mix(in srgb, var(--plum-soft) 70%, var(--card)) 100%);
+    box-shadow: var(--shadow-sm);
+}
+.qotd-chat.is-today { border-color: color-mix(in srgb, var(--plum) 45%, transparent); box-shadow: 0 10px 28px -16px color-mix(in srgb, var(--plum) 70%, transparent); }
+.qotd-chat-head { display: flex; align-items: center; gap: .4rem; font-size: .72rem; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: color-mix(in srgb, var(--plum) 70%, var(--ink)); }
+.qotd-chat-head time { margin-left: auto; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--ink-3); }
+.qotd-chat-q { font-family: var(--font-display); font-size: 1.15rem; line-height: 1.3; margin: .35rem 0 .75rem; color: var(--ink); }
+.qotd-chat .qotd-answers { grid-template-columns: 1fr; gap: .45rem; }
+.qotd-chat .qotd-bubble { padding: .6rem .8rem; }
+.qotd-chat .qotd-wait { padding: .6rem .8rem; font-size: .85rem; }
+.qotd-locked { border-style: solid; background: color-mix(in srgb, var(--plum-soft) 50%, transparent); }
+.qotd-answer-btn { justify-self: start; }
+.qotd-chat .qotd-edit { justify-self: end; margin: -.2rem 0 .1rem; font-size: .8rem; }
+.qotd-compose {
+    display: flex; align-items: center; gap: .6rem; padding: .5rem .6rem .5rem .9rem;
+    border-top: 1px solid var(--line); background: color-mix(in srgb, var(--plum-soft) 60%, var(--card)); color: var(--plum);
+}
+.qotd-compose.hidden { display: none; }
+.qc-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qc-label { font-size: .7rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+.qc-q { font-size: .88rem; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-form.qotd-mode .chat-field { border-color: color-mix(in srgb, var(--plum) 45%, transparent); }
+.chat-head-btn { margin-left: auto; color: var(--plum); }
+
+/* Appui sur le micro : rien n'est sélectionnable, pas de loupe ni de menu */
+body.voice-pressing, body.voice-pressing * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none !important; }
+.chat-form.recording .chat-field textarea { pointer-events: none; }
+
+/* Bouton cœur, à gauche du champ (toujours disponible, combo en appuis répétés) */
+.heart-btn {
+    width: 46px; height: 46px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%;
+    background: color-mix(in srgb, var(--heart) 12%, var(--card)); color: var(--heart);
+    touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: transform .12s, background .2s;
+}
+.heart-btn .ic { width: 24px; height: 24px; }
+.heart-btn:hover { background: color-mix(in srgb, var(--heart) 20%, var(--card)); }
+.heart-btn:active { transform: scale(.86); }
+.send-btn.hidden { display: none; }
+.chat-form.recording .heart-btn { display: none; }
+@media (min-width: 901px) { .heart-btn { width: 48px; height: 48px; } }

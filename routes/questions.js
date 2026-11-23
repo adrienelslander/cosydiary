@@ -78,7 +78,7 @@ router.post('/today', async (req, res) => {
             push.notifyUser(partnerId, {
                 title: `${username} a répondu à la question du jour`,
                 body: partnerAnswered ? 'Découvrez sa réponse !' : 'Répondez à votre tour pour découvrir sa réponse.',
-                url: '/app#home',
+                url: '/app#chat',
                 tag: 'question'
             }).catch(() => {});
         }

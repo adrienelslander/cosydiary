@@ -51,7 +51,7 @@ const TOUR_STEPS = [
     {
         page: 'chat', target: () => ($('#chatBox:not(.hidden)') ? '#chatForm' : '#page-chat'),
         title: 'Les messages',
-        text: (phone) => `Votre messagerie privée, en direct. Champ vide, le bouton envoie un cœur : appuyez plusieurs fois pour lancer un combo ! Maintenez le micro pour un message vocal (glissez vers la corbeille pour l'annuler). ${phone ? 'Appui long sur un message' : 'Clic droit ou menu « ⋯ » sur un message'} pour le copier ou le supprimer.`
+        text: (phone) => `Votre messagerie privée, en direct. Le cœur à gauche : appuyez plusieurs fois pour un combo. ${phone ? 'Maintenez' : 'Maintenez (ou gardez Espace sur)'} le micro pour un message vocal. Et chaque jour, une question du jour à deux apparaît dans la conversation.`
     },
     {
         page: 'nous', target: (phone) => (phone ? '.tabbar [data-nav="nous"]' : '.sidebar [data-nav="nous"]'),
@@ -183,7 +183,8 @@ function showTourStep() {
     });
     // Laisser la page s'afficher avant de mesurer la zone à éclairer
     requestAnimationFrame(() => requestAnimationFrame(() => placeTour(true)));
-    setTimeout(() => placeTour(), 350);
+    // La page peut encore se mettre en place (données chargées, conversation) : on remesure
+    [350, 800, 1500].forEach(ms => setTimeout(() => placeTour(), ms));
 }
 
 function renderTourCard({ title, text, actions, progress = '', note = '', center = false }) {
@@ -212,7 +213,8 @@ function placeTour(scroll = false) {
     if (!el) { setSpot(null); positionCard(null); return; }
     if (scroll) {
         const r0 = el.getBoundingClientRect();
-        if (r0.top < 70 || r0.bottom > window.innerHeight - 90) el.scrollIntoView({ block: 'center' });
+        // Défiler seulement si la zone n'est pas entièrement visible (les zones fixées en bas, comme le champ des Messages, ne bougent pas)
+        if (r0.top < 0 || r0.bottom > window.innerHeight) el.scrollIntoView({ block: 'center' });
     }
     const r = el.getBoundingClientRect();
     setSpot(r);

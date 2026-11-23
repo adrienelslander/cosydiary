@@ -1,85 +1,119 @@
 /* ============================================================
-   Question du jour (accueil) + historique de vos réponses
-   La réponse de votre moitié se dévoile une fois que vous avez
-   répondu à votre tour.
+   Question du jour — dans la conversation
+   Chaque jour, une carte « Question du jour » apparaît dans les
+   Messages. On y répond avec le champ de saisie du chat ; la réponse
+   de l'autre se dévoile une fois qu'on a répondu (ou le lendemain).
+   Les questions des jours passés restent dans le fil, à leur date.
    ============================================================ */
 
+/** Charge la question du jour et l'historique, puis redessine la conversation */
 async function loadQotd() {
-    const card = $('#qotdCard');
-    if (!hasPartner()) { card.classList.add('hidden'); return; }
+    if (!hasPartner()) return;
     try {
-        state.qotd = await api('/api/questions/today');
-        renderQotd();
-    } catch (e) { card.classList.add('hidden'); }
+        const [today, history] = await Promise.all([api('/api/questions/today'), api('/api/questions/history')]);
+        state.qotd = today;
+        state.qotdHistory = history.items || [];
+        if (state.page === 'chat') renderMessages();
+    } catch (e) { /* la conversation reste utilisable */ }
 }
 
-function renderQotd() {
-    const q = state.qotd;
-    const card = $('#qotdCard');
-    if (!q) { card.classList.add('hidden'); return; }
-    card.classList.remove('hidden');
-    $('#qotdQuestion').textContent = q.question;
+/** Heure d'ancrage d'une carte : la première réponse ; aujourd'hui sans réponse → en bas du fil */
+function qotdAnchor(item) {
+    const times = [item.mine?.at, item.theirs?.at].filter(Boolean).map(t => new Date(t).getTime());
+    if (times.length) return Math.min(...times);
+    return item.isToday ? Infinity : null;
+}
+
+/** Cartes à insérer dans la conversation (seulement sur la période de messages chargée) */
+function qotdTimeline(msgs) {
+    if (!hasPartner()) return [];
+    const oldest = state.hasMoreMessages && msgs.length ? new Date(msgs[0].created_at).getTime() : -Infinity;
+    const items = [...(state.qotdHistory || []), ...(state.qotd ? [state.qotd] : [])];
+    return items
+        .map(item => ({ item, t: qotdAnchor(item) }))
+        .filter(e => e.t !== null && e.t >= oldest)
+        .map(e => ({ t: e.t, html: qotdCardHtml(e.item) }));
+}
+
+function qotdCardHtml(q) {
     const partner = partnerName();
-    const box = $('#qotdBody');
-    const field = $('#qotdAnswer');
-    // Ne pas effacer une réponse en cours d'écriture (mise à jour en direct)
-    if (field && (document.activeElement === field || field.value.trim()) && !q.mine) {
-        const hint = $('#qotdHint');
-        if (hint) hint.innerHTML = qotdHint(q, partner);
-        return;
+    const editing = q.isToday && state.qotdComposing;
+    let mine;
+    if (q.mine) {
+        mine = qotdBubble('Vous', q.mine.answer, true) +
+            (q.isToday && !editing ? `<button type="button" class="link-btn qotd-edit" data-action="qotd-edit">${icon('edit', 'ic-xs')}Modifier</button>` : '');
+    } else if (q.isToday) {
+        mine = editing
+            ? `<div class="qotd-wait">${icon('edit', 'ic-sm')}<span>Écrivez votre réponse ci-dessous…</span></div>`
+            : `<button type="button" class="btn btn-primary btn-sm qotd-answer-btn" data-action="qotd-answer">${icon('chat', 'ic-sm')}Répondre</button>`;
+    } else {
+        mine = '<div class="qotd-wait">Vous n\'aviez pas répondu</div>';
     }
-    if (!q.mine || state.qotdEditing) {
-        box.innerHTML = `
-            <form class="qotd-form" id="qotdForm">
-                <label class="sr-only" for="qotdAnswer">Votre réponse</label>
-                <textarea class="textarea" id="qotdAnswer" rows="2" maxlength="2000" placeholder="Votre réponse…">${q.mine ? esc(q.mine.answer) : ''}</textarea>
-                <div class="qotd-foot">
-                    <span class="qotd-hint" id="qotdHint">${qotdHint(q, partner)}</span>
-                    ${state.qotdEditing ? '<button type="button" class="btn btn-ghost btn-sm" data-action="qotd-cancel">Annuler</button>' : ''}
-                    <button type="submit" class="btn btn-primary btn-sm">${icon('send', 'ic-sm')}${q.mine ? 'Enregistrer' : 'Répondre'}</button>
-                </div>
-            </form>`;
-        return;
-    }
-    box.innerHTML = `<div class="qotd-answers">
-        ${qotdBubble(state.user.username || 'Vous', q.mine.answer, true)}
-        ${q.theirs
-            ? qotdBubble(partner, q.theirs.answer, false)
-            : `<div class="qotd-wait">${icon('hourglass', 'ic-sm')}<span>En attente de la réponse de ${esc(partner)}…</span></div>`}
-    </div>
-    <button type="button" class="link-btn qotd-edit" data-action="qotd-edit">${icon('edit', 'ic-sm')}Modifier ma réponse</button>`;
-}
+    let theirs;
+    if (q.theirs) theirs = qotdBubble(partner, q.theirs.answer, false);
+    else if (q.partnerAnswered) theirs = `<div class="qotd-wait qotd-locked">${icon('lock', 'ic-sm')}<span>${esc(partner)} a répondu : répondez pour découvrir sa réponse</span></div>`;
+    else if (q.isToday) theirs = `<div class="qotd-wait">${icon('hourglass', 'ic-sm')}<span>${q.mine ? `En attente de la réponse de ${esc(partner)}…` : `${esc(partner)} n'a pas encore répondu`}</span></div>`;
+    else theirs = `<div class="qotd-wait">${esc(partner)} n'avait pas répondu</div>`;
 
-function qotdHint(q, partner) {
-    return q.partnerAnswered
-        ? `${icon('lock', 'ic-xs')}${esc(partner)} a répondu : répondez pour découvrir sa réponse`
-        : `${esc(partner)} découvrira votre réponse en répondant à son tour`;
+    return `<section class="qotd-chat ${q.isToday ? 'is-today' : ''}" aria-label="Question du jour">
+        <div class="qotd-chat-head">${icon('sparkle', 'ic-sm')}<span>Question du jour</span>${q.isToday ? '' : `<time>${fmtDate(parseDate(q.day), { day: 'numeric', month: 'long' })}</time>`}</div>
+        <p class="qotd-chat-q">${esc(q.question)}</p>
+        <div class="qotd-answers">${mine}${theirs}</div>
+    </section>`;
 }
 
 function qotdBubble(name, text, mine) {
     return `<div class="qotd-bubble ${mine ? 'mine' : ''}"><span class="qotd-who">${esc(mine ? 'Vous' : name)}</span><p>${esc(text)}</p></div>`;
 }
 
-async function submitQotd(e) {
-    e.preventDefault();
-    const field = $('#qotdAnswer');
-    const answer = field.value.trim();
-    if (!answer) { field.focus(); return; }
-    const btn = e.target.querySelector('button[type=submit]');
+/* ---------- Répondre avec le champ du chat ---------- */
+function startQotdCompose(prefill = '') {
+    if (!state.qotd) return;
+    state.qotdComposing = true;
+    const bar = $('#qotdCompose');
+    bar.querySelector('.qc-q').textContent = state.qotd.question;
+    bar.classList.remove('hidden');
+    $('#chatForm').classList.add('qotd-mode');
+    const input = $('#chatInput');
+    input.value = prefill;
+    input.placeholder = 'Votre réponse à la question du jour…';
+    autoGrow();
+    updateSendButton();
+    renderMessages(true);
+    input.focus();
+}
+
+function stopQotdCompose(clear = true) {
+    state.qotdComposing = false;
+    $('#qotdCompose').classList.add('hidden');
+    $('#chatForm').classList.remove('qotd-mode');
+    const input = $('#chatInput');
+    if (clear) input.value = '';
+    input.placeholder = `Écrire à ${partnerName()}…`;
+    autoGrow();
+    updateSendButton();
+    if (state.page === 'chat') renderMessages();
+}
+
+async function submitQotdFromChat() {
+    const input = $('#chatInput');
+    const answer = input.value.trim();
+    if (!answer) { input.focus(); return; }
+    const btn = $('#chatSend');
     btn.disabled = true;
     try {
         state.qotd = await api('/api/questions/today', { method: 'POST', body: { answer } });
-        state.qotdEditing = false;
-        field.value = '';
-        renderQotd();
-        toast(state.qotd.theirs ? `Réponse envoyée : découvrez celle de ${partnerName()} !` : 'Réponse envoyée');
+        stopQotdCompose(true);
+        renderMessages(true);
+        if (state.qotd.theirs) toast(`Découvrez la réponse de ${partnerName()} !`);
     } catch (err) {
         toast(err.message, 'error');
+    } finally {
         btn.disabled = false;
     }
 }
 
-/* ---------- Historique ---------- */
+/* ---------- Historique complet (fenêtre « Nos réponses ») ---------- */
 async function openQotdHistory() {
     openModal('qotdModal');
     const list = $('#qotdHistory');
@@ -88,38 +122,23 @@ async function openQotdHistory() {
         const { items } = await api('/api/questions/history');
         const all = [...(state.qotd && (state.qotd.mine || state.qotd.partnerAnswered) ? [state.qotd] : []), ...items];
         if (!all.length) {
-            list.innerHTML = emptyBlock('chat', 'Aucune réponse pour l\'instant', 'Répondez à la question du jour : vos réponses s\'afficheront ici.', '', true);
+            list.innerHTML = emptyBlock('chat', 'Aucune réponse pour l\'instant', 'Répondez à la question du jour dans les Messages : vos réponses s\'afficheront ici.', '', true);
             return;
         }
-        const partner = partnerName();
-        list.innerHTML = all.map(it => `
-            <article class="qotd-item">
-                <div class="qotd-item-head"><time>${it.isToday ? 'Aujourd\'hui' : fmtDate(parseDate(it.day), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</time></div>
-                <h3>${esc(it.question)}</h3>
-                <div class="qotd-answers">
-                    ${it.mine ? qotdBubble('Vous', it.mine.answer, true) : '<div class="qotd-wait">Vous n\'aviez pas répondu</div>'}
-                    ${it.theirs ? qotdBubble(partner, it.theirs.answer, false)
-                        : it.partnerAnswered ? `<div class="qotd-wait">${icon('lock', 'ic-sm')}Répondez pour découvrir la réponse de ${esc(partner)}</div>`
-                            : `<div class="qotd-wait">${esc(partner)} n'avait pas répondu</div>`}
-                </div>
-            </article>`).join('');
+        list.innerHTML = all.map(it => qotdCardHtml({ ...it, isToday: false })).join('');
     } catch (err) {
         list.innerHTML = `<p class="muted">${esc(err.message)}</p>`;
     }
 }
 
-document.addEventListener('submit', (e) => { if (e.target.id === 'qotdForm') submitQotd(e); });
 document.addEventListener('click', (e) => {
     const a = e.target.closest('[data-action^="qotd-"]');
     if (!a) return;
     const act = a.dataset.action;
     if (act === 'qotd-history') openQotdHistory();
-    else if (act === 'qotd-edit') { state.qotdEditing = true; renderQotd(); $('#qotdAnswer')?.focus(); }
-    else if (act === 'qotd-cancel') { state.qotdEditing = false; $('#qotdAnswer').value = ''; renderQotd(); }
-});
-// Ctrl/Cmd + Entrée pour envoyer
-document.addEventListener('keydown', (e) => {
-    if (e.target.id === 'qotdAnswer' && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('#qotdForm').requestSubmit();
+    else if (act === 'qotd-answer') startQotdCompose();
+    else if (act === 'qotd-edit') startQotdCompose(state.qotd?.mine?.answer || '');
+    else if (act === 'qotd-cancel') stopQotdCompose(true);
 });
 
 /* ---------- Préférences de notifications (profil) ---------- */

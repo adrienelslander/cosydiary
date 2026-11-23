@@ -28,6 +28,7 @@ async function startVoice() {
         stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
         press.active = false;
+        lockSelection(false);
         toast(e.name === 'NotAllowedError' ? 'Autorisez le micro pour enregistrer un message vocal' : 'Micro indisponible', 'error');
         return;
     }
@@ -75,9 +76,23 @@ function overTrash(x, y) {
     return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
 }
 
+/* Pendant l'appui : aucune sélection de texte, aucun menu (iPhone) */
+const noSelect = (e) => e.preventDefault();
+function lockSelection(on) {
+    document.body.classList.toggle('voice-pressing', on);
+    if (on) {
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+        document.addEventListener('selectstart', noSelect);
+    } else {
+        document.removeEventListener('selectstart', noSelect);
+    }
+    window.getSelection()?.removeAllRanges();
+}
+
 function endPress(cancel) {
     if (!press.active) return;
     press.active = false;
+    lockSelection(false);
     const cancelled = cancel || press.overTrash;
     if (isRecording()) stopVoice(cancelled);
 }
@@ -195,6 +210,7 @@ document.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     press.active = true;
     press.pointerId = e.pointerId;
+    lockSelection(true);
     try { mic.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
     startVoice();
 });
@@ -206,7 +222,9 @@ document.addEventListener('pointermove', (e) => {
 document.addEventListener('pointerup', (e) => { if (e.pointerId === press.pointerId) endPress(false); });
 document.addEventListener('pointercancel', (e) => { if (e.pointerId === press.pointerId) endPress(true); });
 // Pas de menu contextuel / sélection pendant l'appui long sur le micro
-document.addEventListener('contextmenu', (e) => { if (e.target.closest('#chatMic')) e.preventDefault(); });
+document.addEventListener('contextmenu', (e) => { if (e.target.closest('#chatMic') || press.active) e.preventDefault(); });
+// iPhone : l'appui long déclencherait la loupe / la sélection du champ voisin
+document.addEventListener('touchstart', (e) => { if (e.target.closest('#chatMic')) e.preventDefault(); }, { passive: false });
 
 // Clavier : maintenir Espace ou Entrée sur le micro ; Échap annule
 document.addEventListener('keydown', (e) => {
