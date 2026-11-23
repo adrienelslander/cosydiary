@@ -1409,3 +1409,87 @@ html.install-gate body { background: var(--bg); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --accent-strong: var(--accent); } }
 /* Texte d'accent sur fond rosé (élément actif) : contraste AA */
 .nav-item.active, .chip.active, .segmented button.active.accent { color: var(--accent-strong); }
+
+/* ============================================================
+   Combo de cœurs : le cœur garde sa taille, l'animation fait le spectacle
+   ============================================================ */
+.send-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.msg.heart .bubble { overflow: visible; }
+.heart-combo { position: relative; display: inline-flex; align-items: center; gap: .35rem; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.msg.me .heart-combo { flex-direction: row-reverse; }
+.msg.heart .bubble .heart-combo .heart-main { width: 46px; height: 46px; color: var(--heart); transform-origin: 50% 60%; transition: color .3s, filter .3s; animation: none; }
+.heart-combo.beat .heart-main { animation: heartBeat .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes heartBeat { 0% { transform: scale(1); } 35% { transform: scale(1.28) rotate(-6deg); } 65% { transform: scale(.94) rotate(3deg); } 100% { transform: scale(1); } }
+.heart-count {
+    display: inline-flex; align-items: baseline; gap: 1px; padding: .15rem .55rem; border-radius: 99px;
+    font-size: .85rem; font-weight: 800; color: #fff; background: var(--heart);
+    font-variant-numeric: tabular-nums; box-shadow: 0 4px 12px -4px color-mix(in srgb, var(--heart) 70%, transparent);
+}
+.heart-count b { font-size: 1rem; }
+.heart-count.hidden { display: none; }
+.heart-count.bump { animation: countBump .32s cubic-bezier(.3, 1.8, .5, 1); }
+@keyframes countBump { 0% { transform: scale(1); } 40% { transform: scale(1.35) translateY(-3px); } 100% { transform: scale(1); } }
+/* Paliers : même taille, couleur et éclat qui évoluent */
+.heart-combo.t2 .heart-main { filter: drop-shadow(0 0 6px rgba(224, 40, 58, .45)); }
+.heart-combo.t3 .heart-main { color: #FF3B6B; filter: drop-shadow(0 0 10px rgba(255, 59, 107, .6)); }
+.heart-combo.t3 .heart-count { background: linear-gradient(135deg, #FF5C8A, #E0283A); }
+.heart-combo.t4 .heart-main { color: #FF2D87; filter: drop-shadow(0 0 12px rgba(255, 45, 135, .7)); animation: heartGlow 1.4s ease-in-out infinite; }
+.heart-combo.t4 .heart-count { background: linear-gradient(135deg, #FF7AB6, #FF2D87, #C2185B); }
+.heart-combo.t5 .heart-main { color: #F5A524; filter: drop-shadow(0 0 14px rgba(245, 165, 36, .8)); animation: heartGlow 1.2s ease-in-out infinite; }
+.heart-combo.t5 .heart-count { background: linear-gradient(135deg, #FFD46B, #F5A524, #E07A1F); color: #3A2200; }
+.heart-combo.beat.t4 .heart-main, .heart-combo.beat.t5 .heart-main { animation: heartBeat .38s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes heartGlow { 50% { filter: drop-shadow(0 0 20px currentColor); } }
+
+/* Effets (au-dessus de tout, ne capturent pas les touchers) */
+#fxLayer { position: fixed; inset: 0; pointer-events: none; z-index: 300; overflow: hidden; }
+.fx-heart, .fx-rain { position: fixed; width: var(--s); height: var(--s); color: var(--c); will-change: transform, opacity; }
+.fx-heart svg, .fx-rain svg { width: 100%; height: 100%; display: block; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, .15)); }
+.fx-heart { left: var(--x); top: var(--y); animation: fxFly var(--d) cubic-bezier(.15, .75, .3, 1) forwards; }
+@keyframes fxFly {
+    0% { transform: translate(-50%, -50%) scale(.2) rotate(0); opacity: 1; }
+    65% { opacity: 1; }
+    100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot)); opacity: 0; }
+}
+.fx-plus {
+    position: fixed; left: var(--x); top: var(--y); transform: translate(-50%, 0);
+    font-weight: 800; font-size: 1.05rem; color: var(--heart); text-shadow: 0 2px 6px rgba(0, 0, 0, .15);
+    animation: plusUp .75s ease-out forwards;
+}
+@keyframes plusUp { 0% { opacity: 0; transform: translate(-50%, 6px) scale(.7); } 25% { opacity: 1; transform: translate(-50%, -8px) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -46px) scale(1); } }
+.fx-rain { left: var(--x); bottom: -40px; opacity: 0; animation: rainUp var(--d) cubic-bezier(.3, .5, .4, 1) var(--delay) forwards; }
+@keyframes rainUp {
+    0% { opacity: 0; transform: translate(0, 0) rotate(0) scale(.6); }
+    12% { opacity: 1; }
+    80% { opacity: .9; }
+    100% { opacity: 0; transform: translate(var(--sway), -105vh) rotate(var(--rot)) scale(1.1); }
+}
+
+/* Jauge de combo */
+.combo-meter {
+    position: absolute; left: 50%; top: 78px; z-index: 4; transform: translateX(-50%); /* sous l'en-tête : ne cache jamais le dernier message */
+    display: flex; align-items: center; gap: .55rem; padding: .4rem .95rem .4rem .45rem;
+    border-radius: 99px; background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow-lg);
+    pointer-events: none; white-space: nowrap;
+}
+.combo-meter.hidden { display: none; }
+.combo-meter.tick { animation: meterTick .25s ease-out; }
+.combo-meter.milestone { animation: meterPop .6s cubic-bezier(.3, 1.6, .5, 1); }
+.combo-meter.leaving { opacity: 0; transform: translate(-50%, 8px); transition: opacity .3s, transform .3s; }
+@keyframes meterTick { from { transform: translate(-50%, 4px); } to { transform: translate(-50%, 0); } }
+@keyframes meterPop { 0% { transform: translate(-50%, 0) scale(.85); } 45% { transform: translate(-50%, -6px) scale(1.12); } 100% { transform: translate(-50%, 0) scale(1); } }
+.cm-heart { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--heart) 14%, transparent); color: var(--heart); }
+.cm-heart .ic { width: 20px; height: 20px; }
+.cm-n { font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; color: var(--heart); font-variant-numeric: tabular-nums; min-width: 2.6ch; }
+.cm-side { display: flex; flex-direction: column; gap: .25rem; }
+.cm-label { font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); }
+.cm-bar { width: 96px; height: 6px; border-radius: 99px; background: var(--card-2); overflow: hidden; }
+.cm-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #FF9EB5, var(--heart)); transition: width .2s; }
+.combo-meter.t3 .cm-n, .combo-meter.t3 .cm-heart { color: #FF3B6B; }
+.combo-meter.t4 .cm-n, .combo-meter.t4 .cm-heart { color: #FF2D87; }
+.combo-meter.t4 .cm-bar i { background: linear-gradient(90deg, #FF7AB6, #FF2D87); }
+.combo-meter.t5 .cm-n, .combo-meter.t5 .cm-heart { color: #E08A00; }
+.combo-meter.t5 .cm-bar i { background: linear-gradient(90deg, #FFD46B, #F5A524); }
+.combo-meter.t5 { border-color: #F5C25B; box-shadow: 0 0 0 3px rgba(245, 165, 36, .18), var(--shadow-lg); }
+@media (prefers-reduced-motion: reduce) {
+    .heart-combo .heart-main, .heart-count, .combo-meter { animation: none !important; }
+}

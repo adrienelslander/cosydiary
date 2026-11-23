@@ -32,7 +32,7 @@ router.get('/messages', async (req, res) => {
         params.push(limit + 1);
 
         const [rows] = await promisePool.query(
-            `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at,
+            `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at, m.hearts,
                     u.username AS sender_name
              FROM messages m
              JOIN users u ON m.sender_id = u.id
@@ -102,6 +102,38 @@ router.post('/messages', sendLimiter, async (req, res) => {
 });
 
 // Supprimer un de ses propres messages
+// Combo de cœurs : appuis répétés sur le bouton cœur → le dernier cœur envoyé
+// voit son compteur augmenter (au lieu d'empiler des dizaines de messages)
+const HEART_CONTENTS = ['\u2665', '\u2665\ufe0f', '\u2764\ufe0f', '\u2764', '\ud83d\udc9b'];
+const MAX_HEARTS = 9999;
+const heartLimiter = rateLimit({ windowMs: 60 * 1000, max: 240, message: 'Doucement avec les cœurs !' });
+router.post('/messages/:id/hearts', heartLimiter, async (req, res) => {
+    try {
+        const id = parseInt(req.params.id, 10);
+        const add = Math.max(1, Math.min(50, parseInt(req.body.add, 10) || 1));
+        const [rows] = await promisePool.query('SELECT id, sender_id, couple_id, content FROM messages WHERE id = ?', [id]);
+        const m = rows[0];
+        if (!m || m.couple_id !== req.user.coupleId) return res.status(404).json({ error: 'Message introuvable.' });
+        if (m.sender_id !== req.user.id || !HEART_CONTENTS.includes(String(m.content).trim())) {
+            return res.status(400).json({ error: 'Seul votre dernier cœur peut être enchaîné.' });
+        }
+        const [[last]] = await promisePool.query('SELECT MAX(id) AS id FROM messages WHERE couple_id = ?', [m.couple_id]);
+        if (Number(last.id) !== id) return res.status(409).json({ error: 'Le combo est terminé.' });
+
+        await promisePool.query('UPDATE messages SET hearts = LEAST(hearts + ?, ?) WHERE id = ?', [add, MAX_HEARTS, id]);
+        const [[row]] = await promisePool.query('SELECT hearts FROM messages WHERE id = ?', [id]);
+        const data = { id, hearts: Number(row.hearts), add };
+        realtime.emitTo(req.user.partnerId, 'message-hearts', data);
+        const io = req.app.get('io');
+        const socketId = req.get('X-Socket-Id');
+        if (io) (socketId ? io.to(realtime.room(req.user.id)).except(socketId) : io.to(realtime.room(req.user.id))).emit('message-hearts', data);
+        res.json(data);
+    } catch (error) {
+        console.error('Erreur combo de cœurs:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
 router.delete('/messages/:id', async (req, res) => {
     try {
         const [rows] = await promisePool.query('SELECT sender_id, couple_id FROM messages WHERE id = ?', [req.params.id]);

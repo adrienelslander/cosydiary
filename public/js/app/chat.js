@@ -40,6 +40,7 @@ function initSocket() {
         }
     });
     socket.on('message-sent', (m) => pushMessage(m));
+    socket.on('message-hearts', receiveHearts);
     socket.on('messages-read', () => {
         state.messages.forEach(m => { if (m.sender_id === state.user.id) m.is_read = 1; });
         if (state.page === 'chat') renderMessages();
@@ -186,7 +187,11 @@ async function loadOlderMessages() {
 function pushMessage(m) {
     if (m.client_id) {
         const pending = state.messages.find(x => x.client_id === m.client_id && x.pending);
-        if (pending) Object.assign(pending, m, { pending: false });
+        if (pending) {
+            const queued = pending.queued || 0;
+            Object.assign(pending, m, { pending: false, queued });
+            heartConfirmed(pending); // appuis faits pendant l'envoi du premier cœur
+        }
     }
     if (!state.messages.some(x => x.id === m.id)) state.messages.push(m);
     if (state.page !== 'chat') return;
@@ -260,7 +265,7 @@ function renderMessages(stickToBottom = false) {
         html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''}" data-msg="${m.id}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
-                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${heart ? `${icon('heart-fill')}<span class="sr-only">Cœur</span>` : linkify(esc(m.content))}</div>
+                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
                 ${long ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}
                 ${last ? `<div class="msg-meta"><time>${time}</time>${status}</div>` : (status ? `<div class="msg-meta">${status}</div>` : '')}
             </div>
@@ -481,6 +486,12 @@ async function sendMessage() {
     updateSendButton();
     state.socket?.emit('stop-typing');
     state.unreadMarker = null;
+
+    // Cœurs envoyés à la suite : on fait grimper le compteur du dernier cœur (combo)
+    if (content === HEART_MESSAGE) {
+        const target = comboTarget();
+        if (target) { addHeart(target); return; }
+    }
 
     const clientId = `c${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
     const pending = { id: clientId, client_id: clientId, pending: true, sender_id: state.user.id, content, created_at: new Date().toISOString() };

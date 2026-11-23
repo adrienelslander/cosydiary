@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -234,6 +234,8 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'activities', 'category', 'VARCHAR(40) DEFAULT NULL', log);
 
     await addColumn(conn, 'messages', 'couple_id', 'INT DEFAULT NULL', log);
+    // Combo de cœurs : un seul message « cœur » dont le compteur augmente
+    await addColumn(conn, 'messages', 'hearts', 'SMALLINT UNSIGNED NOT NULL DEFAULT 1', log);
 
     await addColumn(conn, 'photos', 'couple_id', 'INT DEFAULT NULL', log);
     await addColumn(conn, 'photos', 'caption', 'TEXT DEFAULT NULL', log);
