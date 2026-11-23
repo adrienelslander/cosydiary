@@ -255,18 +255,19 @@ function renderMessages(stickToBottom = false) {
         const last = !close(m, next);
         const mine = m.sender_id === me;
         const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
-        const heart = isHeartMessage(m.content);
-        const emoji = !heart && EMOJI_ONLY.test(m.content.trim());
-        const long = m.content.length > 600;
+        const voice = m.kind === 'voice';
+        const heart = !voice && isHeartMessage(m.content);
+        const emoji = !heart && !voice && EMOJI_ONLY.test(m.content.trim());
+        const long = !voice && m.content.length > 600;
 
         let status = '';
         if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
         else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
 
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''}" data-msg="${m.id}">
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''}" data-msg="${m.id}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
-                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
+                <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${voice ? voiceBubbleHtml(m) : heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
                 ${long ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}
                 ${last ? `<div class="msg-meta"><time>${time}</time>${status}</div>` : (status ? `<div class="msg-meta">${status}</div>` : '')}
             </div>
@@ -298,7 +299,9 @@ function openMessageActions(id) {
     const m = state.messages.find(x => String(x.id) === String(id));
     if (!m || m.pending) return;
     const mine = m.sender_id === state.user.id;
-    $('#msgSheetPreview').textContent = m.content.length > 160 ? `${m.content.slice(0, 160)}…` : m.content;
+    const voice = m.kind === 'voice';
+    $('#msgSheetPreview').textContent = voice ? `Message vocal (${fmtVoice(Number(m.duration) || 0)})` : m.content.length > 160 ? `${m.content.slice(0, 160)}…` : m.content;
+    $('#msgCopy').classList.toggle('hidden', voice);
     $('#msgDelete').classList.toggle('hidden', !mine);
     $('#msgSheet').dataset.id = m.id;
     openModal('msgSheet');
@@ -330,11 +333,15 @@ function showTyping(on) {
 }
 
 function updateSendButton() {
-    const empty = !$('#chatInput').value.trim();
+    const recording = typeof isRecording === 'function' && isRecording();
+    const empty = !$('#chatInput').value.trim() && !recording;
     const btn = $('#chatSend');
     btn.classList.toggle('is-heart', empty);
-    btn.setAttribute('aria-label', empty ? 'Envoyer un cœur' : 'Envoyer');
-    btn.title = empty ? 'Envoyer un cœur' : 'Envoyer';
+    const label = recording ? 'Envoyer le message vocal' : empty ? 'Envoyer un cœur' : 'Envoyer';
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+    // Micro : visible quand le champ est vide (et si l'appareil sait enregistrer)
+    $('#chatMic')?.classList.toggle('hidden', !voiceSupported() || !!$('#chatInput').value.trim() || recording);
 }
 
 function autoGrow() {
@@ -480,6 +487,7 @@ function bindChatViewport() {
 }
 
 async function sendMessage() {
+    if (isRecording()) { stopVoice(false); return; } // fin de l'enregistrement → envoi
     const input = $('#chatInput');
     const content = input.value.trim() || HEART_MESSAGE;
     input.value = '';

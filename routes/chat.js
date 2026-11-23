@@ -5,6 +5,38 @@ const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
 const push = require('../lib/push');
 const { rateLimit } = require('../lib/ratelimit');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const multer = require('multer');
+const { UPLOAD_DIR } = require('../lib/images');
+
+// ---------- Messages vocaux ----------
+const VOICE_DIR = path.join(UPLOAD_DIR, 'voice');
+const AUDIO_EXT = { 'audio/mp4': '.m4a', 'audio/x-m4a': '.m4a', 'audio/aac': '.aac', 'audio/webm': '.webm', 'audio/ogg': '.ogg', 'audio/mpeg': '.mp3' };
+const audioType = (mime) => String(mime || '').split(';')[0].trim().toLowerCase();
+const voiceUpload = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => { fs.mkdirSync(VOICE_DIR, { recursive: true }); cb(null, VOICE_DIR); },
+        filename: (req, file, cb) => cb(null, `${Date.now()}-${crypto.randomBytes(16).toString('hex')}${AUDIO_EXT[audioType(file.mimetype)]}`)
+    }),
+    fileFilter: (req, file, cb) => (AUDIO_EXT[audioType(file.mimetype)] ? cb(null, true) : cb(Object.assign(new Error('Format audio non pris en charge.'), { status: 400 }))),
+    limits: { fileSize: 12 * 1024 * 1024, files: 1 }
+});
+const voiceLimiter = rateLimit({ windowMs: 60 * 1000, max: 20, message: 'Doucement : trop de messages vocaux d\'un coup.' });
+
+/** Signature d'un fichier audio (MP4/M4A, WebM, Ogg, MP3, AAC) */
+function hasAudioSignature(file) {
+    try {
+        const fd = fs.openSync(file, 'r');
+        const b = Buffer.alloc(12);
+        fs.readSync(fd, b, 0, 12, 0);
+        fs.closeSync(fd);
+        return b.slice(4, 8).toString('latin1') === 'ftyp' || b.readUInt32BE(0) === 0x1A45DFA3 ||
+            b.slice(0, 4).toString('latin1') === 'OggS' || b.slice(0, 3).toString('latin1') === 'ID3' ||
+            (b[0] === 0xFF && (b[1] & 0xF0) === 0xF0) || (b[0] === 0xFF && (b[1] & 0xE0) === 0xE0);
+    } catch (e) { return false; }
+}
 
 const sendLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Doucement : trop de messages d\'un coup.' });
 
@@ -32,7 +64,7 @@ router.get('/messages', async (req, res) => {
         params.push(limit + 1);
 
         const [rows] = await promisePool.query(
-            `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at, m.hearts,
+            `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at, m.hearts, m.kind, m.attachment, m.duration,
                     u.username AS sender_name
              FROM messages m
              JOIN users u ON m.sender_id = u.id
@@ -101,7 +133,45 @@ router.post('/messages', sendLimiter, async (req, res) => {
     }
 });
 
-// Supprimer un de ses propres messages
+// Envoi d'un message vocal (champ « audio », durée en secondes dans « duration »)
+router.post('/voice', voiceLimiter, (req, res, next) => {
+    voiceUpload.single('audio')(req, res, (err) => {
+        if (!err) return next();
+        if (req.file) fs.unlink(req.file.path, () => {});
+        const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Message vocal trop long.' : (err.message || 'Envoi impossible.');
+        res.status(err.status || 400).json({ error: msg });
+    });
+}, async (req, res) => {
+    const file = req.file;
+    try {
+        const { id: userId, partnerId, coupleId, username } = req.user;
+        if (!file) return res.status(400).json({ error: 'Aucun enregistrement reçu.' });
+        if (!partnerId || !coupleId) { fs.unlink(file.path, () => {}); return res.status(400).json({ error: 'Liez d\'abord vos comptes.' }); }
+        if (!hasAudioSignature(file.path)) { fs.unlink(file.path, () => {}); return res.status(400).json({ error: 'Enregistrement illisible.' }); }
+        const duration = Math.max(1, Math.min(600, Math.round(Number(req.body.duration) || 1)));
+        const attachment = `voice/${file.filename}`;
+        const content = 'Message vocal';
+        const [r] = await promisePool.query(
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind, attachment, duration) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [userId, partnerId, content, coupleId, 'voice', attachment, duration]
+        );
+        const message = {
+            id: r.insertId, sender_id: userId, receiver_id: partnerId, couple_id: coupleId, content, is_read: false,
+            created_at: new Date(), sender_name: username, kind: 'voice', attachment, duration, hearts: 1,
+            client_id: req.body.clientId ? String(req.body.clientId).slice(0, 40) : null
+        };
+        const io = req.app.get('io');
+        io?.to(`user:${partnerId}`).emit('new-message', message);
+        io?.to(`user:${userId}`).emit('message-sent', message);
+        notifyMessage(message);
+        res.status(201).json(message);
+    } catch (error) {
+        console.error('Message vocal :', error);
+        if (file) fs.unlink(file.path, () => {});
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
 // Combo de cœurs : appuis répétés sur le bouton cœur → le dernier cœur envoyé
 // voit son compteur augmenter (au lieu d'empiler des dizaines de messages)
 const HEART_CONTENTS = ['\u2665', '\u2665\ufe0f', '\u2764\ufe0f', '\u2764', '\ud83d\udc9b'];
@@ -134,12 +204,18 @@ router.post('/messages/:id/hearts', heartLimiter, async (req, res) => {
     }
 });
 
+// Supprimer un de ses propres messages
 router.delete('/messages/:id', async (req, res) => {
     try {
-        const [rows] = await promisePool.query('SELECT sender_id, couple_id FROM messages WHERE id = ?', [req.params.id]);
+        const [rows] = await promisePool.query('SELECT sender_id, couple_id, attachment FROM messages WHERE id = ?', [req.params.id]);
         if (!rows.length) return res.status(404).json({ error: 'Message introuvable.' });
         if (rows[0].sender_id !== req.user.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos messages.' });
         await promisePool.query('DELETE FROM messages WHERE id = ?', [req.params.id]);
+        // Fichier audio : supprimé s'il n'est plus utilisé (une copie de couple peut le partager)
+        if (rows[0].attachment) {
+            const [[used]] = await promisePool.query('SELECT COUNT(*) AS n FROM messages WHERE attachment = ?', [rows[0].attachment]);
+            if (!Number(used.n)) fs.unlink(path.join(UPLOAD_DIR, rows[0].attachment), () => {});
+        }
         const data = { id: Number(req.params.id) };
         realtime.emitTo(req.user.id, 'message-deleted', data);
         realtime.emitTo(req.user.partnerId, 'message-deleted', data);
@@ -192,7 +268,7 @@ async function notifyMessage(message) {
     } catch (e) { /* pastille sans nombre */ }
     push.notifyUser(message.receiver_id, {
         title: message.sender_name,
-        body: message.content.trim() === '\u2665' ? 'vous envoie un cœur' : body,
+        body: message.kind === 'voice' ? `Message vocal (${Math.floor(message.duration / 60)}:${String(message.duration % 60).padStart(2, '0')})` : message.content.trim() === '\u2665' ? 'vous envoie un cœur' : body,
         url: '/app#chat',
         tag: 'chat',
         badge

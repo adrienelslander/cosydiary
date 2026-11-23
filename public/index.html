@@ -339,6 +339,13 @@
                     <form class="chat-form" id="chatForm" autocomplete="off">
                         <div class="chat-field">
                             <textarea id="chatInput" rows="1" maxlength="5000" placeholder="Écrire un message…" aria-label="Message"></textarea>
+                            <button type="button" class="chat-mic hidden" id="chatMic" aria-label="Enregistrer un message vocal" title="Message vocal"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg></button>
+                            <div class="chat-rec hidden" id="chatRec" role="status">
+                                <button type="button" class="icon-btn" id="recCancel" aria-label="Annuler l'enregistrement"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trash"/></svg></button>
+                                <span class="rec-dot" aria-hidden="true"></span>
+                                <span class="rec-time" id="recTime">0:00</span>
+                                <span class="rec-hint">Enregistrement…</span>
+                            </div>
                         </div>
                         <button class="send-btn is-heart" id="chatSend" type="submit" aria-label="Envoyer un cœur" title="Envoyer un cœur">
                             <svg class="ic send-heart" aria-hidden="true"><use href="#i-heart-fill"/></svg>
@@ -900,6 +907,7 @@
     <script src="/js/app/qotd.js?v=4.1.0"></script>
     <script src="/js/app/recap.js?v=4.1.0"></script>
     <script src="/js/app/map.js?v=4.1.0"></script>
+    <script src="/js/app/voice.js?v=4.1.0"></script>
     <script src="/js/app/nous.js?v=4.1.0"></script>
     <script src="/js/app/account.js?v=4.1.0"></script>
     <script src="/js/app/wishes.js?v=4.1.0"></script>

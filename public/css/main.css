@@ -1687,3 +1687,33 @@ body.tour-open .fab { z-index: 20; }
 .upload-thumb .dur { position: absolute; right: 4px; bottom: 4px; padding: 0 .35rem; border-radius: 6px; background: rgba(0, 0, 0, .6); color: #fff; font-size: .68rem; font-weight: 700; }
 #lbVideo { max-width: 100%; max-height: 100%; border-radius: 6px; background: #000; }
 #lbVideo.hidden, #lbImg.hidden { display: none; }
+
+/* ============================================================
+   Messages vocaux
+   ============================================================ */
+.chat-field { position: relative; align-items: center; }
+.chat-mic { flex-shrink: 0; width: 40px; height: 40px; margin-right: 4px; display: grid; place-items: center; border-radius: 50%; color: var(--ink-2); }
+.chat-mic:hover { color: var(--accent); background: var(--accent-soft); }
+.chat-mic.hidden { display: none; }
+.chat-rec { flex: 1; display: flex; align-items: center; gap: .55rem; min-height: 46px; padding: 0 .6rem 0 .2rem; }
+.chat-rec.hidden { display: none; }
+.chat-form.recording #chatInput { display: none; }
+.chat-form.recording .chat-field { background: color-mix(in srgb, var(--error) 8%, var(--card)); border-color: color-mix(in srgb, var(--error) 35%, transparent); }
+.chat-rec #recCancel { color: var(--error); }
+.rec-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--error); animation: recBlink 1s ease-in-out infinite; }
+@keyframes recBlink { 50% { opacity: .25; } }
+.rec-time { font-weight: 800; font-variant-numeric: tabular-nums; color: var(--ink); }
+.rec-hint { font-size: .82rem; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.voice { display: inline-flex; align-items: center; gap: .6rem; min-width: 200px; cursor: pointer; }
+.voice-play { width: 36px; height: 36px; flex-shrink: 0; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, .25); color: inherit; }
+.msg.them .voice-play { background: var(--accent); color: var(--accent-ink); }
+.voice-play .ic { width: 16px; height: 16px; }
+.voice-wave { position: relative; flex: 1; display: flex; align-items: center; gap: 2px; height: 28px; }
+.voice-wave i { flex: 1; min-width: 2px; border-radius: 2px; background: currentColor; opacity: .45; }
+.voice-progress { position: absolute; left: 0; top: 0; bottom: 0; width: 0; mix-blend-mode: normal; border-right: 2px solid currentColor; transition: width .2s linear; pointer-events: none; }
+.voice.playing .voice-wave i { animation: waveBounce .9s ease-in-out infinite; }
+.voice.playing .voice-wave i:nth-child(3n) { animation-delay: .15s; }
+.voice.playing .voice-wave i:nth-child(3n+1) { animation-delay: .3s; }
+@keyframes waveBounce { 50% { transform: scaleY(.6); } }
+.voice-time { font-size: .8rem; font-weight: 700; font-variant-numeric: tabular-nums; opacity: .85; min-width: 2.6em; text-align: right; }
+@media (prefers-reduced-motion: reduce) { .voice.playing .voice-wave i, .rec-dot { animation: none; } }
