@@ -6,6 +6,7 @@
 // ==========================================================
 async function loadHome() {
     renderHomeHero();
+    loadQotd();
     try {
         const [stats] = await Promise.all([
             api(`/api/stats?today=${isoDate(today())}`),

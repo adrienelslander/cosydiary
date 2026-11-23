@@ -342,7 +342,7 @@ input[type="date"]::-webkit-calendar-picker-indicator, input[type="time"]::-webk
 .memory:hover { color: var(--ink); filter: brightness(.98); }
 .memory img { width: 56px; height: 56px; border-radius: 12px; object-fit: cover; flex-shrink: 0; }
 .memory .m-ic { width: 56px; height: 56px; border-radius: 12px; background: var(--card); display: grid; place-items: center; font-size: 1.5rem; flex-shrink: 0; }
-.memory .ago { font-size: .75rem; font-weight: 700; color: var(--honey); text-transform: uppercase; letter-spacing: .06em; }
+.memory .ago { font-size: .75rem; font-weight: 700; color: color-mix(in srgb, var(--honey) 55%, var(--ink)); text-transform: uppercase; letter-spacing: .06em; }
 .memory .t { font-weight: 600; font-size: .92rem; }
 
 .photo-strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: .5rem; }
@@ -1524,3 +1524,28 @@ html.install-gate body { background: var(--bg); }
 .tour.is-center .tour-card { box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .5); }
 body.tour-open .fab { z-index: 20; }
 @media (prefers-reduced-motion: reduce) { .tour-spot, .tour-card { transition: none; } }
+
+/* ============================================================
+   Question du jour
+   ============================================================ */
+.qotd { margin-top: 1.25rem; background: linear-gradient(135deg, var(--card) 0%, color-mix(in srgb, var(--plum-soft) 60%, var(--card)) 100%); }
+.qotd .card-title .ic { color: var(--plum); }
+.qotd-q { font-family: var(--font-display); font-size: 1.3rem; line-height: 1.3; margin: .2rem 0 .9rem; color: var(--ink); }
+.qotd-form .textarea { min-height: 64px; }
+.qotd-foot { display: flex; align-items: center; gap: .6rem; margin-top: .6rem; flex-wrap: wrap; }
+.qotd-hint { flex: 1 1 200px; font-size: .82rem; color: var(--ink-2); display: inline-flex; align-items: center; gap: .35rem; }
+.qotd-answers { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: .6rem; }
+.qotd-bubble { padding: .75rem .9rem; border-radius: var(--r-md); background: var(--card); border: 1px solid var(--line); animation: fade .3s; }
+.qotd-bubble.mine { background: var(--accent-soft); border-color: transparent; }
+.qotd-bubble p { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; font-size: .95rem; }
+.qotd-who { display: block; font-size: .72rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--ink-2); margin-bottom: .25rem; }
+.qotd-wait { display: flex; align-items: center; gap: .45rem; padding: .75rem .9rem; border-radius: var(--r-md); border: 1px dashed var(--line-strong); color: var(--ink-2); font-size: .88rem; }
+.qotd-edit { margin-top: .7rem; }
+.qotd-history { display: flex; flex-direction: column; gap: 1rem; max-height: 70vh; overflow-y: auto; }
+.qotd-item { padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.qotd-item:last-child { border-bottom: 0; }
+.qotd-item time { display: inline-block; font-size: .78rem; font-weight: 700; color: var(--ink-3); }
+.qotd-item time::first-letter { text-transform: uppercase; }
+.qotd-item h3 { font-family: var(--font-display); font-size: 1.1rem; margin: .2rem 0 .6rem; }
+.setting-row.setting-sub { padding-left: 1rem; }
+.setting-row.setting-sub .t { font-size: .92rem; }

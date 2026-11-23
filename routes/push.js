@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken } = require('../middleware/auth');
 const push = require('../lib/push');
+const { promisePool } = require('../config/db');
 
 router.use(authenticateToken);
 
@@ -29,6 +30,22 @@ router.post('/unsubscribe', async (req, res) => {
     } catch (e) {
         res.status(500).json({ error: 'Erreur serveur.' });
     }
+});
+
+// Préférences : souvenirs du jour (« il y a un an… »), rappel de la question du jour
+router.get('/prefs', async (req, res) => {
+    const [[u]] = await promisePool.query('SELECT notify_memories, notify_question FROM users WHERE id = ?', [req.user.id]);
+    res.json({ memories: !!u?.notify_memories, question: !!u?.notify_question });
+});
+
+router.put('/prefs', async (req, res) => {
+    const fields = [];
+    const values = [];
+    if (typeof req.body.memories === 'boolean') { fields.push('notify_memories = ?'); values.push(req.body.memories ? 1 : 0); }
+    if (typeof req.body.question === 'boolean') { fields.push('notify_question = ?'); values.push(req.body.question ? 1 : 0); }
+    if (!fields.length) return res.status(400).json({ error: 'Rien à modifier.' });
+    await promisePool.query(`UPDATE users SET ${fields.join(', ')} WHERE id = ?`, [...values, req.user.id]);
+    res.json({ success: true });
 });
 
 router.post('/test', async (req, res) => {

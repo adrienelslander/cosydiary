@@ -29,6 +29,7 @@ const PRECACHE = [
     `/js/app/chat.js?v=${VERSION}`,
     `/js/app/hearts.js?v=${VERSION}`,
     `/js/app/tour.js?v=${VERSION}`,
+    `/js/app/qotd.js?v=${VERSION}`,
     `/js/app/nous.js?v=${VERSION}`,
     `/js/app/account.js?v=${VERSION}`,
     `/js/app/wishes.js?v=${VERSION}`,

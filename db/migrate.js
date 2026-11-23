@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -203,6 +203,20 @@ async function createTables(conn, log) {
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ${TABLE_OPTS}`,
+        question_answers: `
+            CREATE TABLE question_answers (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                day DATE NOT NULL,
+                user_id INT NOT NULL,
+                question VARCHAR(500) NOT NULL,
+                answer TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_answer (couple_id, day, user_id),
+                KEY idx_answers_couple_day (couple_id, day),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
         notification_log: `
             CREATE TABLE notification_log (
                 \`key\` VARCHAR(191) PRIMARY KEY,
@@ -236,6 +250,9 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'messages', 'couple_id', 'INT DEFAULT NULL', log);
     // Combo de cœurs : un seul message « cœur » dont le compteur augmente
     await addColumn(conn, 'messages', 'hearts', 'SMALLINT UNSIGNED NOT NULL DEFAULT 1', log);
+    // Préférences de notifications : souvenirs du jour, question du jour
+    await addColumn(conn, 'users', 'notify_memories', 'TINYINT(1) NOT NULL DEFAULT 1', log);
+    await addColumn(conn, 'users', 'notify_question', 'TINYINT(1) NOT NULL DEFAULT 1', log);
 
     await addColumn(conn, 'photos', 'couple_id', 'INT DEFAULT NULL', log);
     await addColumn(conn, 'photos', 'caption', 'TEXT DEFAULT NULL', log);

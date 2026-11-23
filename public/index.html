@@ -163,6 +163,15 @@
                     </div>
                 </div>
 
+                <section class="card qotd hidden" id="qotdCard" aria-labelledby="qotdTitle">
+                    <div class="card-head">
+                        <h2 class="card-title" id="qotdTitle"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Question du jour</h2>
+                        <button type="button" class="link-btn" data-action="qotd-history">Nos réponses<svg class="ic ic-sm"><use href="#i-right"/></svg></button>
+                    </div>
+                    <p class="qotd-q" id="qotdQuestion"></p>
+                    <div id="qotdBody"></div>
+                </section>
+
                 <div class="stats">
                     <div class="card stat"><div class="stat-ic terra"><svg class="ic"><use href="#i-book"/></svg></div><div><div class="stat-val" id="statActivities">–</div><div class="stat-lbl">souvenirs</div></div></div>
                     <div class="card stat"><div class="stat-ic sage"><svg class="ic"><use href="#i-image"/></svg></div><div><div class="stat-val" id="statPhotos">–</div><div class="stat-lbl">photos</div></div></div>
@@ -456,6 +465,14 @@
                                     <label class="switch"><input type="checkbox" id="pushToggle"><span></span><span class="sr-only">Activer les notifications</span></label>
                                 </div>
                             </div>
+                            <div class="setting-row setting-sub">
+                                <div><div class="t">Souvenirs du jour</div><div class="d">Le matin : « il y a un an… », vos souvenirs et photos de la même date</div></div>
+                                <label class="switch"><input type="checkbox" id="prefMemories" checked><span></span><span class="sr-only">Souvenirs du jour</span></label>
+                            </div>
+                            <div class="setting-row setting-sub">
+                                <div><div class="t">Question du jour</div><div class="d">Rappel le soir si vous n'y avez pas encore répondu</div></div>
+                                <label class="switch"><input type="checkbox" id="prefQuestion" checked><span></span><span class="sr-only">Rappel de la question du jour</span></label>
+                            </div>
                             <div class="setting-row">
                                 <div><div class="t">Visite guidée</div><div class="d">Découvrir chaque page, étape par étape</div></div>
                                 <button class="btn btn-secondary btn-sm" type="button" id="tourReplay"><svg class="ic ic-sm"><use href="#i-sparkle"/></svg>Revoir</button>
@@ -701,6 +718,17 @@
         </form>
     </div>
 
+    <!-- ============ QUESTION DU JOUR : HISTORIQUE ============ -->
+    <div class="modal-backdrop" id="qotdModal" role="dialog" aria-modal="true" aria-labelledby="qotdModalTitle">
+        <div class="modal modal-lg">
+            <div class="modal-head">
+                <h2 id="qotdModalTitle">Nos réponses</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body qotd-history" id="qotdHistory"></div>
+        </div>
+    </div>
+
     <!-- ============ RACCOURCIS ============ -->
     <div class="modal-backdrop" id="shortcutsModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle6">
         <div class="modal modal-sm">
@@ -833,6 +861,7 @@
     <script src="/js/app/chat.js?v=4.1.0"></script>
     <script src="/js/app/hearts.js?v=4.1.0"></script>
     <script src="/js/app/tour.js?v=4.1.0"></script>
+    <script src="/js/app/qotd.js?v=4.1.0"></script>
     <script src="/js/app/nous.js?v=4.1.0"></script>
     <script src="/js/app/account.js?v=4.1.0"></script>
     <script src="/js/app/wishes.js?v=4.1.0"></script>

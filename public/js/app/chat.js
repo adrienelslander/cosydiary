@@ -65,6 +65,7 @@ function initSocket() {
         if (d.type === 'trash' || state.page === 'trash') { if (state.page === 'trash') loadTrash(); }
         deps.forEach(k => { state[k] = null; });
         if (d.type === 'profile') { refreshMe(); return; }
+        if (d.type === 'question') { if (state.page === 'home') loadQotd(); return; }
         if (d.by !== state.user?.id && d.type === 'photos' && state.page !== 'album') {
             toast(`${d.byName} a mis à jour l'album`);
         }

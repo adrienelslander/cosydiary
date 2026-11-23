@@ -5,6 +5,7 @@
 // Profil
 // ==========================================================
 function renderProfile() {
+    loadNotifPrefs();
     const u = state.user || {};
     $('#pfName').value = u.username || '';
     $('#pfEmail').value = u.email || '';
