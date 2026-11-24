@@ -146,7 +146,8 @@ test('messages : temps réel, réponse, double-tap cœur en combo, réaction', a
     await hannah.waitForSelector('#replyCompose:not(.hidden)');
     await hannah.fill('#chatInput', 'Coucou toi');
     await hannah.keyboard.press('Enter');
-    await adrien.waitForSelector('.msg.them .msg-reply span:text("Coucou en direct")');
+    await adrien.waitForSelector('.msg.them .msg-reply span:text("Coucou en direct")', { state: 'attached' });
+    await adrien.waitForSelector('#chatBody .reply-threads .thread-lines path', { state: 'attached' }); // flèche vers le message cité
     const [reply] = await sql('SELECT reply_to FROM messages WHERE content = ?', ['Coucou toi']);
     const [orig] = await sql('SELECT id FROM messages WHERE content = ?', ['Coucou en direct']);
     assert.strictEqual(reply.reply_to, orig.id, 'la réponse pointe vers le bon message');

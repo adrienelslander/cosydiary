@@ -436,6 +436,7 @@ function showPage(page) {
         if (on) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
     });
+    if (typeof placeTabBlob === 'function') placeTabBlob();
     window.scrollTo({ top: 0 });
 
     // Bouton d'action principal (mobile)

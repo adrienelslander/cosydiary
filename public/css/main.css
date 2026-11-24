@@ -2302,3 +2302,40 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 .film-avg.on-poster { position: absolute; left: .4rem; bottom: .4rem; background: rgba(255, 255, 255, .92); color: #111111; box-shadow: 0 2px 8px rgba(0, 0, 0, .2); }
 .film-avg.on-poster .ic { color: var(--honey); }
 .menu.floating { position: fixed; right: auto; z-index: 80; }
+
+/* ---------- Barre du bas liquide ---------- */
+.tab-blob { display: none; }
+@media (max-width: 900px) {
+    .tabbar { touch-action: none; -webkit-user-select: none; user-select: none; }
+    .tab-blob {
+        display: block; position: absolute; left: 0; top: 50%; width: 50px; height: 50px; margin-top: -25px;
+        border-radius: 25px; background: var(--accent-fill); z-index: 0; pointer-events: none;
+        transform-origin: center; will-change: transform;
+        transition: transform .5s cubic-bezier(.3, 1.4, .5, 1), opacity .2s;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, .25), 0 4px 12px -4px color-mix(in srgb, var(--accent-fill) 70%, transparent);
+    }
+    .tab-blob.hidden { opacity: 0; }
+    .tabbar.dragging .tab-blob { transition: transform .08s linear; }
+    .tab-blob.pressed { filter: brightness(1.08); }
+    .tab { position: relative; z-index: 1; background: transparent !important; transition: color .2s; }
+    .tab.active { color: #FFFFFF; }
+    .tabbar.dragging .tab.active { color: var(--ink); }
+    .tabbar.dragging .tab.hot { color: #FFFFFF; }
+}
+
+/* ---------- Fils de réponses (flèches) ---------- */
+.chat-body { position: relative; }
+.reply-threads { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; z-index: 0; }
+.reply-threads .thread-lines { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+.reply-threads circle { fill: var(--accent); stroke: none; }
+.reply-threads .thread-head { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.chat-body { padding-left: 28px; }
+@media (max-width: 900px) { .chat-body { padding-left: 26px; } }
+.msg > *, .chat-system > * { position: relative; z-index: 1; }
+/* La mention texte ne s'affiche que si la flèche est impossible (message cité non chargé ou supprimé) */
+.msg-reply:not(.visible):not(:focus-visible) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Barre du bas : juste la largeur de ses boutons */
+@media (max-width: 900px) {
+    .tabbar { width: auto; gap: 4px; padding: 0 6px; justify-content: center; }
+}
