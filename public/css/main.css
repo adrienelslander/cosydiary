@@ -2405,3 +2405,7 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
     .toast.tick, .toast.error { animation: none; }
     .toast.tick svg { animation: none; stroke-dashoffset: 0; }
 }
+
+/* Messages : même fond que le reste de l'app */
+.chat-box, .chat-body, .chat-head, .chat-form, .chat-hint { background: var(--bg) !important; }
+.chat-box { box-shadow: none; border-color: var(--line); }

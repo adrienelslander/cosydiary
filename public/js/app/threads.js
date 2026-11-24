@@ -53,7 +53,13 @@ function drawReplyThreads() {
             const ar = av && rel(av.getBoundingClientRect());
             return ar && ar.right > ar.left && y >= ar.top - THREAD_GAP && y <= ar.bottom + THREAD_GAP ? Math.min(r.left, ar.left) : r.left;
         };
-        links.push({ from: row.dataset.msg, to: target.dataset.msg, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } });
+        // Réponse juste après le message cité, de l'autre côté : une courbe directe (pas de détour par la marge)
+        let between = false;
+        for (let n = target.nextElementSibling; n && n !== row; n = n.nextElementSibling) {
+            if (n.matches('[data-msg], .qotd-chat, .typing-row')) { between = true; break; }
+        }
+        const direct = !between && ra.left - rb.right > 40;
+        links.push({ from: row.dataset.msg, to: target.dataset.msg, direct, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } });
     });
     if (!links.length) return;
 
@@ -61,9 +67,10 @@ function drawReplyThreads() {
     const parent = new Map();
     const find = (x) => { while (parent.get(x) !== x) x = parent.get(x); return x; };
     const add = (x) => { if (!parent.has(x)) parent.set(x, x); };
-    links.forEach(l => { add(l.from); add(l.to); parent.set(find(l.from), find(l.to)); });
+    const laneLinks = links.filter(l => !l.direct);
+    laneLinks.forEach(l => { add(l.from); add(l.to); parent.set(find(l.from), find(l.to)); });
     const threads = new Map();
-    links.forEach(l => {
+    laneLinks.forEach(l => {
         const k = find(l.from);
         const t = threads.get(k) || { top: Infinity, bottom: -Infinity, links: [] };
         t.top = Math.min(t.top, l.b.top); t.bottom = Math.max(t.bottom, l.a.bottom);
@@ -105,6 +112,16 @@ function drawReplyThreads() {
             paths += `<path d="M${x1} ${y1} H${x + r} Q${x} ${y1} ${x} ${y1 + up * r} V${y2 - up * r} Q${x} ${y2} ${x + r} ${y2} H${x2}" marker-end="url(#${maskId}a)"/>`;
             paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
         });
+    });
+    // Courbes directes : de la réponse vers la fin du message cité, juste au-dessus
+    links.filter(l => l.direct).forEach(l => {
+        const y1 = (l.a.top + l.a.bottom) / 2;
+        const y2 = (l.b.top + l.b.bottom) / 2;
+        const x1 = l.a.left - 6;
+        const x2 = l.b.right + 9;
+        const pull = Math.min(60, (x1 - x2) / 2);
+        paths += `<path d="M${x1} ${y1} C${x1 - pull} ${y1} ${x2 + pull} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+        paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
     });
     // Le masque efface la flèche partout où elle croiserait un élément
     const holes = obstacles.map(o => `<rect x="${o.left - THREAD_GAP}" y="${o.top - THREAD_GAP}" width="${o.right - o.left + THREAD_GAP * 2}" height="${o.bottom - o.top + THREAD_GAP * 2}" rx="8"/>`).join('');
