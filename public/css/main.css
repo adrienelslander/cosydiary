@@ -2329,8 +2329,7 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 .reply-threads .thread-lines { fill: none; stroke: var(--accent); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
 .reply-threads circle { fill: var(--accent); stroke: none; }
 .reply-threads .thread-head { fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.chat-body { padding-left: 28px; }
-@media (max-width: 900px) { .chat-body { padding-left: 26px; } }
+.chat-body { padding-left: 34px; }
 .msg > *, .chat-system > * { position: relative; z-index: 1; }
 /* La mention texte ne s'affiche que si la flèche est impossible (message cité non chargé ou supprimé) */
 .msg-reply:not(.visible):not(:focus-visible) { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

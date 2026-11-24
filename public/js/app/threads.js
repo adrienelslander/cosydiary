@@ -13,10 +13,11 @@
    d'origine reste affichée à la place.
    ============================================================ */
 
-const THREAD_LANE0 = 7;      // position de la première ligne (px depuis le bord gauche)
-const THREAD_LANE_GAP = 6;   // écart entre deux lignes
+const THREAD_LANE0 = 5;      // position de la première ligne (px depuis le bord gauche)
+const THREAD_LANE_GAP = 5;   // écart entre deux lignes
 const THREAD_LANES = 3;
 const THREAD_GAP = 5;        // espace laissé autour des éléments traversés
+const THREAD_HEAD = 10;      // dernier tronçon tout droit : le trait arrive dans l'axe de la pointe, sans toucher ses branches
 let threadsFrame = 0;
 
 function scheduleReplyThreads() {
@@ -108,7 +109,7 @@ function drawReplyThreads() {
             const x1 = l.a.left - 6;
             const x2 = l.b.left - 7;
             const x = t.x;
-            const r = Math.min(R, Math.abs(y1 - y2) / 2, Math.max(0, x1 - x), Math.max(0, x2 - x));
+            const r = Math.min(R, Math.abs(y1 - y2) / 2, Math.max(0, x1 - x), Math.max(0, x2 - x - THREAD_HEAD));
             const up = y2 < y1 ? -1 : 1;
             paths += `<path d="M${x1} ${y1} H${x + r} Q${x} ${y1} ${x} ${y1 + up * r} V${y2 - up * r} Q${x} ${y2} ${x + r} ${y2} H${x2}" marker-end="url(#${maskId}a)"/>`;
             paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
@@ -122,18 +123,20 @@ function drawReplyThreads() {
         if (l.direct === 'hook') {
             const x2 = l.b.left - 7;
             const bulge = Math.max(2, Math.min(x1, x2) - 22);
-            paths += `<path d="M${x1} ${y1} C${bulge} ${y1} ${bulge} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+            const xe = x2 - THREAD_HEAD;
+            paths += `<path d="M${x1} ${y1} C${bulge} ${y1} ${bulge} ${y2} ${xe} ${y2} H${x2}" marker-end="url(#${maskId}a)"/>`;
         } else {
             const x2 = l.b.right + 9;
-            const pull = Math.min(60, (x1 - x2) / 2);
-            paths += `<path d="M${x1} ${y1} C${x1 - pull} ${y1} ${x2 + pull} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+            const xe = x2 + THREAD_HEAD;
+            const pull = Math.max(0, Math.min(60, (x1 - xe) / 2));
+            paths += `<path d="M${x1} ${y1} C${x1 - pull} ${y1} ${xe + pull} ${y2} ${xe} ${y2} H${x2}" marker-end="url(#${maskId}a)"/>`;
         }
         paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
     });
     // Le masque efface la flèche partout où elle croiserait un élément
     const holes = obstacles.map(o => `<rect x="${o.left - THREAD_GAP}" y="${o.top - THREAD_GAP}" width="${o.right - o.left + THREAD_GAP * 2}" height="${o.bottom - o.top + THREAD_GAP * 2}" rx="8"/>`).join('');
     svg.innerHTML = `<defs>
-        <marker id="${maskId}a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" class="thread-head"/></marker>
+        <marker id="${maskId}a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9" class="thread-head"/></marker>
         <mask id="${maskId}" maskUnits="userSpaceOnUse" x="0" y="0" width="${body.scrollWidth}" height="${body.scrollHeight}">
             <rect width="100%" height="100%" fill="#fff"/><g fill="#000">${holes}</g>
         </mask></defs>
