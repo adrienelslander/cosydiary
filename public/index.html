@@ -94,6 +94,8 @@
         <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M8 5.5v13a1 1 0 0 0 1.5.86l11-6.5a1 1 0 0 0 0-1.72l-11-6.5A1 1 0 0 0 8 5.5z"/></symbol>
         <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></symbol>
         <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4h3.5v16H7zM13.5 4H17v16h-3.5z"/></symbol>
+        <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2.5"/><path d="M7 3v18M17 3v18M3 8h4M3 12h4M3 16h4M17 8h4M17 12h4M17 16h4"/></symbol>
+        <symbol id="i-star-fill" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.8 2.75 5.6 6.15.9-4.45 4.35 1.05 6.1L12 16.85 6.5 19.75l1.05-6.1L3.1 9.3l6.15-.9z"/></symbol>
         <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
     </svg>
 
@@ -111,6 +113,7 @@
                 <a class="nav-item" href="#journal" data-nav="journal"><svg class="ic"><use href="#i-book"/></svg>Journal</a>
                 <a class="nav-item" href="#album" data-nav="album"><svg class="ic"><use href="#i-image"/></svg>Album photo</a>
                 <a class="nav-item" href="#envies" data-nav="envies"><svg class="ic"><use href="#i-wish"/></svg>Nos envies</a>
+                <a class="nav-item" href="#films" data-nav="films"><svg class="ic"><use href="#i-film"/></svg>Nos films</a>
                 <a class="nav-item" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-chat"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
                 <a class="nav-item" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg>Nous deux</a>
             </nav>
@@ -299,6 +302,10 @@
                         <h1 class="page-title">Nos envies</h1>
                         <p class="page-sub" id="wishesSub">Voyages, restos, expériences… notre liste de choses à vivre à deux.</p>
                     </div>
+                    <nav class="segmented page-switch" aria-label="Envies ou films">
+                        <a href="#envies" data-nav="envies"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wish"/></svg>Envies</a>
+                        <a href="#films" data-nav="films"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-film"/></svg>Films</a>
+                    </nav>
                 </div>
                 <form class="card wish-add" id="wishForm" autocomplete="off">
                     <input class="input" id="wishTitle" maxlength="255" placeholder="Une envie ? « Dormir dans une cabane dans les arbres »" aria-label="Nouvelle envie">
@@ -306,6 +313,31 @@
                     <button class="btn btn-primary" type="submit"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Ajouter</button>
                 </form>
                 <div id="wishList"></div>
+            </section>
+
+            <!-- ============ FILMS ============ -->
+            <section class="page hidden" id="page-films" data-page="films">
+                <div class="page-head">
+                    <div>
+                        <span class="eyebrow">À regarder ensemble</span>
+                        <h1 class="page-title">Nos films</h1>
+                        <p class="page-sub" id="filmsSub">Les films qu'on veut voir, et ceux qu'on a aimés (ou pas).</p>
+                    </div>
+                    <nav class="segmented page-switch" aria-label="Envies ou films">
+                        <a href="#envies" data-nav="envies"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wish"/></svg>Envies</a>
+                        <a href="#films" data-nav="films"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-film"/></svg>Films</a>
+                    </nav>
+                </div>
+                <form class="card film-add" id="filmForm" autocomplete="off">
+                    <div class="film-search">
+                        <svg class="ic" aria-hidden="true"><use href="#i-search"/></svg>
+                        <input class="input" id="filmTitle" maxlength="255" placeholder="Rechercher un film…" aria-label="Titre du film à ajouter"
+                               role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="filmResults">
+                        <div class="film-results hidden" id="filmResults" role="listbox" aria-label="Films trouvés"></div>
+                    </div>
+                    <button class="btn btn-primary" type="submit"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Ajouter</button>
+                </form>
+                <div id="filmList"></div>
             </section>
 
             <!-- ============ MESSAGES ============ -->
@@ -757,6 +789,33 @@
         </form>
     </div>
 
+    <!-- ============ FILM VU / NOTE ============ -->
+    <div class="modal-backdrop" id="filmRateModal" role="dialog" aria-modal="true" aria-labelledby="filmRateTitle">
+        <form class="modal modal-sm" id="filmRateForm" novalidate>
+            <div class="modal-head">
+                <h2 id="filmRateTitle">Vous l'avez vu !</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="frId">
+                <input type="hidden" id="frMode">
+                <div class="film-rate-head" id="frFilm"></div>
+                <div class="field">
+                    <span class="label" id="frStarsLabel">Votre note</span>
+                    <div class="stars-picker" id="frStars" role="radiogroup" aria-labelledby="frStarsLabel"></div>
+                </div>
+                <div class="field"><label class="label" for="frComment">Un commentaire <span class="opt">(facultatif)</span></label>
+                    <textarea class="textarea" id="frComment" maxlength="2000" placeholder="Qu'en avez-vous pensé ?"></textarea></div>
+                <div class="field" id="frDateField"><label class="label" for="frDate">Vu le</label><input type="date" class="input" id="frDate" required></div>
+                <p class="form-error" id="frError" role="alert"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" id="frLater">Noter plus tard</button>
+                <button type="submit" class="btn btn-primary">Enregistrer</button>
+            </div>
+        </form>
+    </div>
+
     <!-- ============ QUESTION DU JOUR : HISTORIQUE ============ -->
     <div class="modal-backdrop" id="qotdModal" role="dialog" aria-modal="true" aria-labelledby="qotdModalTitle">
         <div class="modal modal-lg">
@@ -906,6 +965,7 @@
     <script src="/js/app/map.js?v=4.1.0"></script>
     <script src="/js/app/voice.js?v=4.1.0"></script>
     <script src="/js/app/outbox.js?v=4.1.0"></script>
+    <script src="/js/app/films.js?v=4.1.0"></script>
     <script src="/js/app/nous.js?v=4.1.0"></script>
     <script src="/js/app/account.js?v=4.1.0"></script>
     <script src="/js/app/wishes.js?v=4.1.0"></script>

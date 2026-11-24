@@ -155,8 +155,8 @@ async function backupNow() {
     renderBackupState();
 }
 
-const TRASH_LABEL = { photo: 'Photo', activity: 'Souvenir', wish: 'Envie', date: 'Date' };
-const TRASH_ICON = { photo: 'image', activity: 'book', wish: 'sparkle', date: 'calendar' };
+const TRASH_LABEL = { photo: 'Photo', activity: 'Souvenir', wish: 'Envie', date: 'Date', film: 'Film' };
+const TRASH_ICON = { photo: 'image', activity: 'book', wish: 'wish', date: 'calendar', film: 'film' };
 
 async function loadTrash() {
     $('#trashList').innerHTML = '<div class="skeleton" style="height:120px"></div>';

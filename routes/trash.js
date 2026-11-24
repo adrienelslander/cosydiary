@@ -7,7 +7,7 @@ const { TYPES, RETENTION_DAYS, destroy } = require('../lib/trash');
 
 router.use(authenticateToken);
 
-const REALTIME_TYPE = { photo: 'photos', activity: 'activities', wish: 'wishes', date: 'dates' };
+const REALTIME_TYPE = { photo: 'photos', activity: 'activities', wish: 'wishes', date: 'dates', film: 'films' };
 
 // Contenu de la corbeille du couple
 router.get('/', async (req, res) => {
@@ -15,7 +15,7 @@ router.get('/', async (req, res) => {
         if (!req.user.coupleId) return res.json({ items: [], retentionDays: RETENTION_DAYS });
         const c = req.user.coupleId;
         const q = (sql) => promisePool.query(sql, [c]).then(r => r[0]);
-        const [photos, activities, wishes, dates] = await Promise.all([
+        const [photos, activities, wishes, dates, films] = await Promise.all([
             q(`SELECT 'photo' AS type, p.id, COALESCE(p.caption, '') AS title, p.filename, NULLIF(p.thumb_filename, '') AS thumb,
                       p.deleted_at, u.username AS deleted_by_name
                FROM photos p LEFT JOIN users u ON u.id = p.deleted_by WHERE p.couple_id = ? AND p.deleted_at IS NOT NULL`),
@@ -24,9 +24,11 @@ router.get('/', async (req, res) => {
             q(`SELECT 'wish' AS type, w.id, w.title, NULL AS filename, NULL AS thumb, w.deleted_at, u.username AS deleted_by_name
                FROM wishes w LEFT JOIN users u ON u.id = w.deleted_by WHERE w.couple_id = ? AND w.deleted_at IS NOT NULL`),
             q(`SELECT 'date' AS type, d.id, d.title, NULL AS filename, NULL AS thumb, d.deleted_at, u.username AS deleted_by_name, d.date AS extra
-               FROM special_dates d LEFT JOIN users u ON u.id = d.deleted_by WHERE d.couple_id = ? AND d.deleted_at IS NOT NULL`)
+               FROM special_dates d LEFT JOIN users u ON u.id = d.deleted_by WHERE d.couple_id = ? AND d.deleted_at IS NOT NULL`),
+            q(`SELECT 'film' AS type, f.id, f.title, NULL AS filename, NULL AS thumb, f.deleted_at, u.username AS deleted_by_name
+               FROM films f LEFT JOIN users u ON u.id = f.deleted_by WHERE f.couple_id = ? AND f.deleted_at IS NOT NULL`)
         ]);
-        const items = [...photos, ...activities, ...wishes, ...dates]
+        const items = [...photos, ...activities, ...wishes, ...dates, ...films]
             .map(i => ({ ...i, purge_at: new Date(new Date(i.deleted_at).getTime() + RETENTION_DAYS * 86400000) }))
             .sort((a, b) => new Date(b.deleted_at) - new Date(a.deleted_at));
         res.json({ items, retentionDays: RETENTION_DAYS });

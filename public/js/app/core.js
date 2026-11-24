@@ -25,7 +25,7 @@ const state = {
     editingWish: null
 };
 
-const PAGES = ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile', 'trash'];
+const PAGES = ['home', 'journal', 'album', 'envies', 'films', 'chat', 'nous', 'profile', 'trash'];
 const PAGE_ALIASES = { dashboard: 'home', activities: 'journal', photos: 'album', partner: 'nous' };
 
 const CATEGORIES = [
@@ -414,7 +414,8 @@ function showPage(page) {
     state.page = page;
     $$('.page').forEach(p => p.classList.toggle('hidden', p.dataset.page !== page));
     $$('[data-nav]').forEach(a => {
-        const on = a.dataset.nav === page && !a.classList.contains('brand');
+        // Films est une partie d'« Envies » dans la barre du bas
+        const on = !a.classList.contains('brand') && (a.dataset.nav === page || (page === 'films' && a.dataset.nav === 'envies' && a.classList.contains('tab')));
         a.classList.toggle('active', on);
         if (on) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');
@@ -422,7 +423,7 @@ function showPage(page) {
     window.scrollTo({ top: 0 });
 
     // Bouton d'action principal (mobile)
-    const fab = { journal: ['new-activity', 'Nouveau souvenir'], album: ['upload-photos', 'Ajouter des photos'], envies: ['focus-wish', 'Nouvelle envie'] }[page];
+    const fab = { journal: ['new-activity', 'Nouveau souvenir'], album: ['upload-photos', 'Ajouter des photos'], envies: ['focus-wish', 'Nouvelle envie'], films: ['focus-film', 'Ajouter un film'] }[page];
     $('#fab').classList.toggle('hidden', !fab);
     if (fab) {
         $('#fab').dataset.action = fab[0];
@@ -430,7 +431,7 @@ function showPage(page) {
         $('#fab').title = fab[1];
     }
 
-    const titles = { home: 'Accueil', journal: 'Journal', album: 'Album photo', envies: 'Nos envies', chat: 'Messages', nous: 'Nous deux', profile: 'Mon profil', trash: 'Corbeille' };
+    const titles = { home: 'Accueil', journal: 'Journal', album: 'Album photo', envies: 'Nos envies', films: 'Nos films', chat: 'Messages', nous: 'Nous deux', profile: 'Mon profil', trash: 'Corbeille' };
     document.title = `${titles[page]} · Cosy Diary`;
 
     ({
@@ -438,6 +439,7 @@ function showPage(page) {
         journal: loadJournal,
         album: loadAlbum,
         envies: loadWishes,
+        films: loadFilms,
         chat: loadChat,
         nous: loadNous,
         profile: renderProfile,
@@ -470,6 +472,7 @@ function bindGlobalEvents() {
             'expand-msg': () => { action.parentElement.querySelector('.bubble')?.classList.remove('clamp'); action.remove(); },
             'more-dates': () => { state.datesExpanded = !state.datesExpanded; renderDates(); },
             'focus-wish': () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#wishTitle').focus(), 250); },
+            'focus-film': () => { window.scrollTo({ top: 0, behavior: 'smooth' }); setTimeout(() => $('#filmTitle').focus(), 250); },
             'upload-photos': () => openUploadModal(),
             'open-photo': () => openLightboxById(Number(id), action.dataset.scope, Number(action.dataset.activity)),
             'copy-code': copyCode,

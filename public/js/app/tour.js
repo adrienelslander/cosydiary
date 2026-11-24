@@ -46,7 +46,7 @@ const TOUR_STEPS = [
     {
         page: 'envies', target: (phone) => (phone ? '.tabbar [data-nav="envies"]' : '.sidebar [data-nav="envies"]'),
         title: 'Nos envies',
-        text: 'Ce que vous rêvez de faire ensemble. Une fois réalisée, cochez l\'envie : elle peut devenir un souvenir du journal, avec la date.'
+        text: 'Ce que vous rêvez de faire ensemble ; une envie réalisée peut devenir un souvenir. En haut, « Films » : vos films à regarder, à cocher une fois vus avec une note chacun.'
     },
     {
         page: 'chat', target: () => ($('#chatBox:not(.hidden)') ? '#chatForm' : '#page-chat'),

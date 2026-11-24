@@ -59,6 +59,7 @@ function initSocket() {
             photos: ['photos', 'stats', 'activities'],
             dates: ['dates'],
             wishes: ['wishes', 'activities', 'stats'],
+            films: ['films'],
             profile: [],
             trash: []
         }[d.type] || [];
@@ -77,7 +78,7 @@ const refreshCurrentPage = debounce(() => {
     // Ne pas perturber une saisie ou la visionneuse : rafraîchissement à la fermeture
     if ($('.modal-backdrop.open') || $('#lightbox.open')) { state.pendingRefresh = true; return; }
     state.pendingRefresh = false;
-    if (['home', 'journal', 'album', 'envies', 'nous', 'trash'].includes(state.page)) showPage(state.page);
+    if (['home', 'journal', 'album', 'envies', 'films', 'nous', 'trash'].includes(state.page)) showPage(state.page);
 }, 400);
 
 async function refreshMe() {

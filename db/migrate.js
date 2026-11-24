@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -215,6 +215,37 @@ async function createTables(conn, log) {
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
                 UNIQUE KEY uniq_answer (couple_id, day, user_id),
                 KEY idx_answers_couple_day (couple_id, day),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        films: `
+            CREATE TABLE films (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                user_id INT DEFAULT NULL,
+                title VARCHAR(255) NOT NULL,
+                year SMALLINT DEFAULT NULL,
+                tmdb_id INT DEFAULT NULL,
+                poster VARCHAR(255) DEFAULT NULL,
+                overview TEXT DEFAULT NULL,
+                genres VARCHAR(255) DEFAULT NULL,
+                watched TINYINT(1) NOT NULL DEFAULT 0,
+                watched_at DATE DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                deleted_at DATETIME DEFAULT NULL,
+                deleted_by INT DEFAULT NULL,
+                KEY idx_films_couple (couple_id, deleted_at),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+            ) ${TABLE_OPTS}`,
+        film_ratings: `
+            CREATE TABLE film_ratings (
+                film_id INT NOT NULL,
+                user_id INT NOT NULL,
+                rating TINYINT NOT NULL,
+                comment TEXT DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (film_id, user_id),
+                FOREIGN KEY (film_id) REFERENCES films(id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ${TABLE_OPTS}`,
         places: `

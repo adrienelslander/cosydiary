@@ -148,6 +148,16 @@ Si un serveur web (nginx…) est placé devant l'application, il doit accepter d
 client_max_body_size 300M;
 ```
 
+### Films (affiches automatiques)
+
+Dans Envies → Films, la recherche propose les films avec leur affiche, leur année et leur genre, grâce à la base gratuite TMDB. Pour l'activer :
+
+1. Créez un compte sur [themoviedb.org](https://www.themoviedb.org/signup), puis allez dans Paramètres → API et demandez une clé (usage personnel).
+2. Ajoutez-la dans `.env` : `TMDB_API_KEY=votre_clé` (ou `TMDB_TOKEN=` avec le « jeton d'accès en lecture »).
+3. Redémarrez l'application.
+
+Seul le titre tapé est envoyé à TMDB. Les affiches sont téléchargées une fois par votre serveur et servies par lui : les téléphones ne contactent jamais TMDB. Sans clé, tout fonctionne quand même, on ajoute alors les films par leur titre.
+
 ### Carte des souvenirs
 
 La vue « Carte » du journal place vos souvenirs selon leur lieu. Pour trouver les coordonnées, le serveur envoie **seulement le nom du lieu** (par exemple « Annecy ») au service gratuit OpenStreetMap Nominatim. Chaque lieu n'est cherché qu'une fois et gardé en base. Le fond de carte vient d'OpenStreetMap. Pour désactiver la carte : `GEOCODING=false` dans `.env`.

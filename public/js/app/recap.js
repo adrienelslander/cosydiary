@@ -88,6 +88,15 @@ function recapSlides(d) {
                 <ol class="rc-list">${unique.slice(0, 5).map((w, i) => `<li style="--i:${i}">${icon('check', 'ic-sm')}<span>${esc(w)}</span></li>`).join('')}</ol>`
         });
     }
+    if (d.films) {
+        s.push({
+            theme: 'plum',
+            html: `<div class="rc-eyebrow">Nos films</div>
+                <div class="rc-big" data-count="${d.films}">0</div>
+                <p class="rc-label">${d.films > 1 ? 'films vus ensemble' : 'film vu ensemble'}</p>
+                ${d.bestFilm ? `<div class="rc-card rc-film">${d.bestFilm.poster ? `<img src="/uploads/${esc(d.bestFilm.poster)}" alt="">` : ''}<div><p class="rc-meta">Votre préféré</p><h3>${esc(d.bestFilm.title)}</h3><p class="rc-meta">${String(d.bestFilm.avg).replace('.', ',')} / 5</p></div></div>` : ''}`
+        });
+    }
     if (d.questions) {
         s.push({
             theme: 'sky',

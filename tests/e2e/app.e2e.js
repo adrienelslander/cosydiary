@@ -183,6 +183,26 @@ test('hors ligne : le message attend puis part au retour du réseau', async (t) 
     assert.ok(sent, 'envoyé au retour du réseau');
 });
 
+test('films : ajout, coché « vu », une note chacun', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#films`);
+    await hannah.goto(`${BASE}/app#films`);
+    await adrien.fill('#filmTitle', 'Le film du dimanche');
+    await adrien.click('#filmForm button[type=submit]');
+    await hannah.waitForSelector('.film-card:has-text("Le film du dimanche")');
+    await adrien.click('.film-card:has-text("Le film du dimanche") .film-seen-btn');
+    await adrien.click('#frStars [data-star="4"]');
+    await adrien.fill('#frComment', 'Très chouette');
+    await adrien.click('#filmRateForm button[type=submit]');
+    await hannah.waitForSelector('.film-row [data-action="film-rate"]');
+    await hannah.click('.film-row [data-action="film-rate"]');
+    await hannah.click('#frStars [data-star="5"]');
+    await hannah.click('#filmRateForm button[type=submit]');
+    await adrien.waitForSelector('.film-avg:has-text("4,5")');
+    const [row] = await sql('SELECT COUNT(*) AS n FROM film_ratings');
+    assert.strictEqual(row.n, 2, 'une note chacun');
+});
+
 test('téléphone dans le navigateur : écran « Installez l\'application »', async (t) => {
     if (skip) return t.skip(skip);
     const context = await browser.newContext({ ...playwright.devices['iPhone 13'], locale: 'fr-FR' });
@@ -197,7 +217,7 @@ test('accessibilité : aucune violation axe-core sur les pages principales', asy
     if (skip) return t.skip(skip);
     if (!axeSource) return t.skip('axe-core absent (npm i -D axe-core)');
     const problems = [];
-    for (const pg of ['home', 'journal', 'album', 'envies', 'chat', 'nous', 'profile']) {
+    for (const pg of ['home', 'journal', 'album', 'envies', 'films', 'chat', 'nous', 'profile']) {
         await hannah.goto(`${BASE}/app#${pg}`);
         await wait(700);
         await hannah.addScriptTag({ content: axeSource });

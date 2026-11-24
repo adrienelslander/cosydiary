@@ -175,6 +175,7 @@ app.use('/api/export', require('./routes/export'));
 app.use('/api/trash', require('./routes/trash'));
 app.use('/api/system', require('./routes/system'));
 app.use('/api/questions', require('./routes/questions'));
+app.use('/api/films', require('./routes/films'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable.' }));
 

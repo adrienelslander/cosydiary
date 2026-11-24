@@ -126,6 +126,13 @@ router.get('/year/:year', async (req, res) => {
             [c, year]
         );
         const [qa] = await q('SELECT COUNT(DISTINCT day) AS n FROM question_answers WHERE couple_id = ? AND YEAR(day) = ?', [c, year]);
+        // Films vus dans l'année et le mieux noté (moyenne de vos deux notes)
+        const filmsSeen = await q(
+            `SELECT f.title, f.poster, AVG(r.rating) AS avg FROM films f LEFT JOIN film_ratings r ON r.film_id = f.id
+             WHERE f.couple_id = ? AND f.deleted_at IS NULL AND f.watched = 1 AND YEAR(f.watched_at) = ?
+             GROUP BY f.id ORDER BY avg DESC`,
+            [c, year]
+        );
         const [couple] = await q('SELECT couple_start_date FROM couples WHERE id = ?', [c]);
 
         // Lieux et catégories les plus fréquents
@@ -177,6 +184,8 @@ router.get('/year/:year', async (req, res) => {
             chattiest: perSender[0] && perSender.length > 1 && perSender[0].n !== perSender[1].n ? perSender[0].username : null,
             wishesDone: wishesDone.map(w => w.title),
             questions: Number(qa.n),
+            films: filmsSeen.length,
+            bestFilm: filmsSeen[0] && filmsSeen[0].avg ? { title: filmsSeen[0].title, poster: filmsSeen[0].poster, avg: Math.round(Number(filmsSeen[0].avg) * 10) / 10 } : null,
             daysTogether
         });
     } catch (error) {
