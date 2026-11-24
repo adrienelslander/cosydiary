@@ -2409,3 +2409,19 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 /* Messages : même fond que le reste de l'app */
 .chat-box, .chat-body, .chat-head, .chat-form, .chat-hint { background: var(--bg) !important; }
 .chat-box { box-shadow: none; border-color: var(--line); }
+
+/* ---------- Finitions Lettre : rétrospective, encadrés, boutons clairs ---------- */
+.recap { --rc-bg: #A4133C; }
+.recap[data-theme="honey"] { --rc-bg: #1E1B21; }
+.recap[data-theme="sage"] { --rc-bg: #7E0E2E; }
+.recap[data-theme="sky"] { --rc-bg: #2A262B; }
+.recap[data-theme="plum"] { --rc-bg: #A4133C; }
+.recap[data-theme="rose"] { --rc-bg: #6E0B27; }
+.recap::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 20% 0%, rgba(255, 255, 255, .10), transparent 55%), repeating-linear-gradient(180deg, transparent 0 39px, rgba(255, 255, 255, .05) 39px 40px); }
+.recap, .recap .rc-eyebrow { color: #FFFFFF; }
+.rc-hearts { color: #FFFFFF; }
+.btn-light { background: #FFFFFF; color: #A4133C; }
+.btn-light:hover { background: #FFFFFF; color: #7E0E2E; }
+.auth-note { background: transparent; border: 1.5px dashed var(--accent); color: var(--ink); border-radius: var(--r-md); }
+.auth-note.warn { background: transparent; border-color: var(--ink-3); }
+.auth-note code, .auth-note pre { font-size: .85em; }
