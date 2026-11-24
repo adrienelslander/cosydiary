@@ -136,7 +136,7 @@ const fxHeart = () => '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M20
 
 /** Gerbe de petits cœurs qui jaillissent de la bulle */
 function heartBurst(el, count) {
-    const r = el.querySelector('.heart-main').getBoundingClientRect();
+    const r = (el.querySelector('.heart-main') || el).getBoundingClientRect();
     const x = r.left + r.width / 2;
     const y = r.top + r.height / 2;
     for (let i = 0; i < count; i++) {

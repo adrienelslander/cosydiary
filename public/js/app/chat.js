@@ -31,16 +31,25 @@ function initSocket() {
 
     socket.on('new-message', (m) => {
         pushMessage(m);
+        noteMoodMessage(m);
         showTyping(false);
         if (state.page === 'chat' && document.visibilityState === 'visible') {
             api('/api/chat/mark-read', { method: 'POST' }).catch(() => {});
         } else {
-            toast(`${m.sender_name} : ${m.content.length > 60 ? m.content.slice(0, 60) + '…' : m.content}`);
+            toast(m.kind === 'mood' ? moodSentence(m.content, false, m.sender_name) : `${m.sender_name} : ${messageExcerpt(m, 60)}`);
             refreshUnread();
         }
     });
-    socket.on('message-sent', (m) => pushMessage(m));
+    socket.on('message-sent', (m) => { pushMessage(m); noteMoodMessage(m); });
+    socket.on('message-updated', ({ id, content }) => {
+        const m = state.messages.find(x => x.id === id);
+        if (!m) return;
+        m.content = content;
+        noteMoodMessage(m);
+        if (state.page === 'chat') renderMessages();
+    });
     socket.on('message-hearts', receiveHearts);
+    socket.on('reaction', receiveReaction);
     socket.on('messages-read', () => {
         state.messages.forEach(m => { if (m.sender_id === state.user.id) m.is_read = 1; });
         if (state.page === 'chat') renderMessages();
@@ -50,6 +59,7 @@ function initSocket() {
     socket.on('partner-unlinked', () => refreshMe());
     socket.on('message-deleted', ({ id }) => {
         state.messages = state.messages.filter(m => m.id !== id);
+        forgetReplies(id);
         if (state.page === 'chat') renderMessages();
     });
     // Une donnée a changé (sur un autre appareil ou chez votre moitié) → rafraîchir
@@ -151,6 +161,7 @@ async function loadChat(silent = false) {
     setPartnerOnline(state.partnerOnline);
     setUnread(0);
     loadQotd(); // question du jour (affichée dans la conversation)
+    loadMoods(); // humeurs du moment
 
     try {
         const unreadBefore = state.messages.length ? 0 : await api('/api/chat/unread').then(d => d.unreadCount).catch(() => 0);
@@ -255,14 +266,18 @@ function renderMessages(stickToBottom = false) {
         if (state.unreadMarker && m.id === state.unreadMarker) {
             html += '<div class="chat-unread"><span>Nouveaux messages</span></div>';
         }
+        const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        // Changement d'humeur : une ligne « système », au centre
+        if (m.kind === 'mood') { html += moodRowHtml(m, time); return; }
         const prev = timeline[i - 1]?.m;
         const next = timeline[i + 1]?.m;
-        const close = (a, b) => a && b && a.sender_id === b.sender_id && Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60000 &&
+        const close = (a, b) => a && b && a.kind !== 'mood' && b.kind !== 'mood' && a.sender_id === b.sender_id &&
+            Math.abs(new Date(b.created_at) - new Date(a.created_at)) < 5 * 60000 &&
             new Date(a.created_at).toDateString() === new Date(b.created_at).toDateString();
-        const first = !close(prev, m);
-        const last = !close(m, next);
+        // Une réponse ouvre toujours un nouveau groupe (sa flèche se lit mieux)
+        const first = !close(prev, m) || !!m.reply_to;
+        const last = !close(m, next) || !!next?.reply_to;
         const mine = m.sender_id === me;
-        const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
         const voice = m.kind === 'voice';
         const heart = !voice && isHeartMessage(m.content);
         const emoji = !heart && !voice && EMOJI_ONLY.test(m.content.trim());
@@ -276,11 +291,18 @@ function renderMessages(stickToBottom = false) {
         html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''}" data-msg="${m.id}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
+                ${m.reply_to ? replyRefHtml(m) : ''}
                 <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${voice ? voiceBubbleHtml(m) : heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
+                ${reactionRowHtml(m)}
                 ${long ? '<button class="msg-more" data-action="expand-msg">Afficher tout le message</button>' : ''}
                 ${last ? `<div class="msg-meta"><time>${time}</time>${status}</div>` : (status ? `<div class="msg-meta">${status}</div>` : '')}
             </div>
-            ${!m.pending ? `<button class="msg-actions-btn" data-action="msg-actions" data-id="${m.id}" aria-label="Actions du message">${icon('more', 'ic-sm')}</button>` : ''}
+            ${!m.pending ? `<div class="msg-tools">
+                <button type="button" class="msg-actions-btn" data-action="rx-pick" data-type="message" data-id="${m.id}" aria-label="Réagir" title="Réagir">${icon('react', 'ic-sm')}</button>
+                <button type="button" class="msg-actions-btn" data-action="msg-reply" data-id="${m.id}" aria-label="Répondre" title="Répondre">${icon('reply', 'ic-sm')}</button>
+                <button type="button" class="msg-actions-btn" data-action="msg-actions" data-id="${m.id}" aria-label="Plus d'actions" title="Plus d'actions">${icon('more', 'ic-sm')}</button>
+            </div>` : ''}
+            <span class="swipe-reply" aria-hidden="true">${icon('reply', 'ic-sm')}</span>
         </div>`;
     });
 
@@ -299,6 +321,70 @@ function scrollChatToBottom(smooth = false) {
     $('#chatJump').classList.add('hidden');
 }
 
+/** Court résumé d'un message (aperçus, notifications) */
+function messageExcerpt(m, max = 90) {
+    const kind = m.kind ?? m.reply_kind;
+    const content = String(m.content ?? m.reply_content ?? '');
+    if (kind === 'voice') return 'Message vocal';
+    if (kind === 'mood') return `Humeur : ${moodDef(content)?.label || ''}`;
+    if (isHeartMessage(content)) return 'Cœur';
+    const t = content.replace(/\s+/g, ' ').trim();
+    return t.length > max ? `${t.slice(0, max)}…` : t;
+}
+
+/** Flèche discrète au-dessus d'une réponse : à quel message elle répond (touchez pour y aller) */
+function replyRefHtml(m) {
+    if (m.reply_content == null) {
+        return `<span class="msg-reply gone">${icon('reply', 'ic-xs')}<span>Message supprimé</span></span>`;
+    }
+    const toMine = m.reply_sender_id === state.user.id;
+    const who = toMine ? (m.sender_id === state.user.id ? 'vous-même' : 'vous') : partnerName();
+    const text = messageExcerpt({ kind: m.reply_kind, content: m.reply_content }, 70);
+    return `<button type="button" class="msg-reply" data-action="jump-reply" data-id="${m.reply_to}" aria-label="${esc(`En réponse à ${who} : ${text}. Afficher ce message`)}">${icon('reply', 'ic-xs')}<span>${esc(text)}</span></button>`;
+}
+
+/** Le message cité a été supprimé : les réponses l'indiquent */
+function forgetReplies(id) {
+    state.messages.forEach(x => { if (x.reply_to === id) x.reply_content = null; });
+}
+
+/** Aller au message cité (en chargeant l'historique si besoin) et le faire briller */
+async function jumpToMessage(id) {
+    for (let i = 0; i < 8 && !state.messages.some(m => String(m.id) === String(id)) && state.hasMoreMessages; i++) {
+        await loadOlderMessages();
+    }
+    const el = $(`#chatBody [data-msg="${id}"]`);
+    if (!el) { toast('Ce message n\'est plus disponible'); return; }
+    el.scrollIntoView({ block: 'center', behavior: lessMotion() ? 'auto' : 'smooth' });
+    restartAnim(el, 'flash');
+}
+
+/* ---------- Répondre ---------- */
+function startReply(id) {
+    const m = state.messages.find(x => String(x.id) === String(id));
+    if (!m || m.pending) return;
+    if (state.qotdComposing) stopQotdCompose(false);
+    state.replyTo = m.id;
+    const mine = m.sender_id === state.user.id;
+    $('#replyLabel').textContent = mine ? 'Réponse à vous-même' : `Réponse à ${partnerName()}`;
+    $('#replyExcerpt').textContent = messageExcerpt(m, 120);
+    $('#replyCompose').classList.remove('hidden');
+    navigator.vibrate?.(10);
+    $('#chatInput').focus();
+}
+
+function cancelReply() {
+    state.replyTo = null;
+    $('#replyCompose')?.classList.add('hidden');
+}
+
+/** Infos de réponse pour un message en cours d'envoi (affichage immédiat) */
+function pendingReplyFields() {
+    const r = state.replyTo && state.messages.find(x => x.id === state.replyTo);
+    if (!r) return {};
+    return { reply_to: r.id, reply_sender_id: r.sender_id, reply_kind: r.kind || 'text', reply_content: String(r.content).slice(0, 140) };
+}
+
 function linkify(html) {
     return html.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
@@ -309,8 +395,12 @@ function openMessageActions(id) {
     if (!m || m.pending) return;
     const mine = m.sender_id === state.user.id;
     const voice = m.kind === 'voice';
-    $('#msgSheetPreview').textContent = voice ? `Message vocal (${fmtVoice(Number(m.duration) || 0)})` : m.content.length > 160 ? `${m.content.slice(0, 160)}…` : m.content;
-    $('#msgCopy').classList.toggle('hidden', voice);
+    const mood = m.kind === 'mood';
+    $('#msgSheetRx').innerHTML = sheetReactionsHtml(m);
+    $('#msgSheetPreview').textContent = voice ? `Message vocal (${fmtVoice(Number(m.duration) || 0)})`
+        : mood ? moodSentence(m.content, mine, m.sender_name || partnerName())
+            : m.content.length > 160 ? `${m.content.slice(0, 160)}…` : m.content;
+    $('#msgCopy').classList.toggle('hidden', voice || mood || isHeartMessage(m.content));
     $('#msgDelete').classList.toggle('hidden', !mine);
     $('#msgSheet').dataset.id = m.id;
     openModal('msgSheet');
@@ -320,6 +410,8 @@ async function deleteMessage(id) {
     try {
         await api(`/api/chat/messages/${id}`, { method: 'DELETE' });
         state.messages = state.messages.filter(m => m.id !== id);
+        forgetReplies(id);
+        if (state.replyTo === id) cancelReply();
         renderMessages();
         toast('Message supprimé');
     } catch (err) { toast(err.message, 'error'); }
@@ -418,8 +510,8 @@ function bindChatInput() {
         window.getSelection()?.removeAllRanges();
     };
     body.addEventListener('touchstart', (e) => {
-        const msg = e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row)');
-        if (!msg || e.target.closest('a')) return;
+        const msg = e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row), .chat-system[data-msg]:not(.pending)');
+        if (!msg || e.target.closest('a, .rx-row, .msg-reply')) return;
         pressTimer = setTimeout(() => {
             pressFired = true;
             document.addEventListener('selectstart', noSelect);
@@ -432,12 +524,26 @@ function bindChatInput() {
     body.addEventListener('touchend', endPress, { passive: false });
     body.addEventListener('touchcancel', endPress, { passive: true });
     body.addEventListener('contextmenu', (e) => {
-        const msg = e.target.closest('.msg[data-msg]:not(.pending)');
+        const msg = e.target.closest('.msg[data-msg]:not(.pending), .chat-system[data-msg]:not(.pending)');
         if (!msg || e.target.closest('a')) return;
         e.preventDefault();
         openMessageActions(msg.dataset.msg);
     });
 
+    bindMessageGestures(body);
+
+    $('#msgSheetRx').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-sheet-rx]');
+        if (!b) return;
+        const id = $('#msgSheet').dataset.id;
+        closeModal('msgSheet');
+        toggleReaction('message', id, b.dataset.sheetRx);
+    });
+    $('#msgReply').addEventListener('click', () => {
+        const id = $('#msgSheet').dataset.id;
+        closeModal('msgSheet');
+        startReply(id);
+    });
     $('#msgCopy').addEventListener('click', async () => {
         const m = state.messages.find(x => String(x.id) === $('#msgSheet').dataset.id);
         closeModal('msgSheet');
@@ -452,6 +558,112 @@ function bindChatInput() {
 
     bindChatViewport();
     updateSendButton();
+}
+
+/**
+ * Gestes sur les messages :
+ *  - double-tap (ou double-clic) : un cœur ; on continue de taper pour un combo ;
+ *  - glisser vers la droite (téléphone) : répondre à ce message.
+ */
+function bindMessageGestures(body) {
+    const target = (e) => {
+        if (e.target.closest('a, button, .voice, .rx-row, .msg-reply')) return null;
+        return e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row), .chat-system[data-msg]:not(.pending)');
+    };
+    const tap = (msg) => heartTap('message', msg.dataset.msg);
+    // Les clics « simulés » après un toucher sont ignorés (le toucher est déjà compté)
+    let lastTouchAt = 0;
+    const fromTouch = () => Date.now() - lastTouchAt < 900;
+
+    // Ordinateur : double-clic (sans sélectionner le texte)
+    body.addEventListener('mousedown', (e) => { if (e.detail > 1 && !fromTouch() && target(e)) e.preventDefault(); });
+    body.addEventListener('dblclick', (e) => {
+        const msg = target(e);
+        if (!msg || fromTouch()) return;
+        window.getSelection()?.removeAllRanges();
+        tap(msg);
+    });
+    body.addEventListener('click', (e) => {
+        const msg = target(e);
+        if (msg && e.detail === 1 && !fromTouch() && inRxCombo('message', msg.dataset.msg)) tap(msg);
+    });
+
+    // Téléphone : double-tap et glisser pour répondre
+    let lastTap = { id: null, t: 0 };
+    let swipe = null;
+    const SWIPE_AT = 56;
+    body.addEventListener('touchstart', (e) => {
+        lastTouchAt = Date.now();
+        const msg = target(e);
+        if (!msg || e.touches.length > 1) { swipe = null; return; }
+        const t = e.touches[0];
+        swipe = { msg, x: t.clientX, y: t.clientY, dx: 0, active: false, done: false, moved: false };
+    }, { passive: true });
+    body.addEventListener('touchmove', (e) => {
+        if (!swipe) return;
+        const t = e.touches[0];
+        const dx = t.clientX - swipe.x;
+        const dy = t.clientY - swipe.y;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) swipe.moved = true;
+        if (!swipe.active) {
+            if (dx > 12 && Math.abs(dx) > Math.abs(dy) * 1.6 && swipe.msg.classList.contains('msg')) {
+                swipe.active = true;
+                swipe.msg.classList.add('swiping');
+            } else if (Math.abs(dy) > 10) { swipe = null; return; }
+        }
+        if (!swipe.active) return;
+        if (e.cancelable) e.preventDefault(); // pas de défilement pendant le glissé
+        swipe.dx = Math.max(0, Math.min(dx, 90));
+        const shift = swipe.dx < SWIPE_AT ? swipe.dx : SWIPE_AT + (swipe.dx - SWIPE_AT) * 0.3;
+        swipe.msg.style.setProperty('--swipe', `${shift}px`);
+        swipe.msg.style.setProperty('--swipe-p', Math.min(1, swipe.dx / SWIPE_AT));
+        if (swipe.dx >= SWIPE_AT && !swipe.done) { swipe.done = true; navigator.vibrate?.(10); }
+        if (swipe.dx < SWIPE_AT) swipe.done = false;
+    }, { passive: false });
+    const endSwipe = () => {
+        if (!swipe) return;
+        const s = swipe;
+        swipe = null;
+        if (s.active) {
+            s.msg.classList.remove('swiping');
+            s.msg.style.removeProperty('--swipe');
+            s.msg.style.removeProperty('--swipe-p');
+            if (s.done) startReply(s.msg.dataset.msg);
+            return;
+        }
+        if (s.moved) return;
+        // Tap simple : double-tap = cœur ; pendant un combo, chaque tap ajoute un cœur
+        const id = s.msg.dataset.msg;
+        const now = Date.now();
+        if (inRxCombo('message', id) || (lastTap.id === id && now - lastTap.t < 320)) {
+            lastTap = { id: null, t: 0 };
+            tap(s.msg);
+        } else {
+            lastTap = { id, t: now };
+        }
+    };
+    body.addEventListener('touchend', (e) => { lastTouchAt = Date.now(); endSwipe(e); }, { passive: true });
+    body.addEventListener('touchcancel', () => {
+        if (swipe?.active) {
+            swipe.msg.classList.remove('swiping');
+            swipe.msg.style.removeProperty('--swipe');
+        }
+        swipe = null;
+    }, { passive: true });
+
+    // Boutons des messages (ordinateur) et flèche de réponse
+    body.addEventListener('click', (e) => {
+        const r = e.target.closest('[data-action="msg-reply"]');
+        if (r) { startReply(r.dataset.id); return; }
+        const j = e.target.closest('[data-action="jump-reply"]');
+        if (j) jumpToMessage(j.dataset.id);
+    });
+    document.addEventListener('click', (e) => {
+        if (e.target.closest('[data-action="reply-cancel"]')) { cancelReply(); $('#chatInput').focus(); }
+    });
+    $('#chatInput').addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.replyTo) { e.stopPropagation(); cancelReply(); }
+    });
 }
 
 /**
@@ -522,19 +734,24 @@ async function sendMessage(forced) {
     }
 
     const clientId = `c${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
-    const pending = { id: clientId, client_id: clientId, pending: true, sender_id: state.user.id, content, created_at: new Date().toISOString() };
+    const replyTo = forced ? null : state.replyTo;
+    const pending = {
+        id: clientId, client_id: clientId, pending: true, sender_id: state.user.id, content, created_at: new Date().toISOString(),
+        reactions: [], ...(replyTo ? pendingReplyFields() : {})
+    };
+    if (!forced) cancelReply();
     state.messages.push(pending);
     renderMessages(true);
 
     const fallback = async () => {
         try {
-            const m = await api('/api/chat/messages', { method: 'POST', body: { content } });
+            const m = await api('/api/chat/messages', { method: 'POST', body: { content, replyTo } });
             state.messages = state.messages.filter(x => x !== pending);
             pushMessage(m);
         } catch (err) {
             if (isOfflineError(err)) {
                 // Hors ligne : le message attend sur l'appareil et partira au retour du réseau
-                queueRequest({ type: 'message', path: '/api/chat/messages', method: 'POST', body: { content }, clientId });
+                queueRequest({ type: 'message', path: '/api/chat/messages', method: 'POST', body: { content, replyTo }, clientId });
                 pending.queued = true;
                 renderMessages(true);
                 return;
@@ -542,6 +759,7 @@ async function sendMessage(forced) {
             state.messages = state.messages.filter(x => x !== pending);
             renderMessages();
             if (content !== HEART_MESSAGE) input.value = content;
+            if (replyTo && !state.replyTo) startReply(replyTo);
             updateSendButton();
             toast(err.message, 'error');
         }
@@ -549,7 +767,7 @@ async function sendMessage(forced) {
 
     if (state.socket?.connected && navigator.onLine) {
         const timer = setTimeout(() => { if (pending.pending) fallback(); }, 8000);
-        state.socket.emit('send-message', { content, clientId }, (res) => {
+        state.socket.emit('send-message', { content, clientId, replyTo }, (res) => {
             clearTimeout(timer);
             if (!res?.ok && pending.pending) fallback();
         });

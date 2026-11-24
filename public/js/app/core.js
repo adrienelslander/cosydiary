@@ -555,7 +555,6 @@ function bindGlobalEvents() {
     // On choisit la date (la roue iOS remplit d'abord la date du jour), puis on valide
     ['input', 'change'].forEach(ev => $('#lbDateInput').addEventListener(ev, syncQuickDate));
     $('#chatForm').addEventListener('submit', (e) => { e.preventDefault(); sendMessage(); });
-    $('#chatHeart').addEventListener('click', () => sendMessage(HEART_MESSAGE));
 
     // Thème
     $$('[data-theme-set]').forEach(b => b.addEventListener('click', () => {

@@ -93,8 +93,8 @@ test.before(async () => {
         stdio: ['ignore', 'pipe', 'pipe']
     });
     let log = '';
-    server.stdout.on('data', d => { log += d; });
-    server.stderr.on('data', d => { log += d; });
+    server.stdout.on('data', d => { log += d; if (process.env.E2E_LOG) process.stderr.write(d); });
+    server.stderr.on('data', d => { log += d; if (process.env.E2E_LOG) process.stderr.write(d); });
     if (!(await waitFor(async () => (await fetch(`${BASE}/api/health`)).ok, 20000))) throw new Error(`Le serveur ne démarre pas :\n${log}`);
     db = await mysql.createConnection(DB);
 
@@ -126,11 +126,11 @@ test('souvenir : ajout depuis le journal', async (t) => {
     await adrien.fill('#acPlace', 'Annecy');
     await adrien.click('#acSave');
     await adrien.waitForSelector('.activity-title:text("Pique-nique de test")');
-    const [row] = await sql('SELECT lieu FROM activities WHERE activite = ?', ['Pique-nique de test']);
-    assert.strictEqual(row.lieu, 'Annecy');
+    const row = await waitFor(async () => (await sql('SELECT lieu FROM activities WHERE activite = ?', ['Pique-nique de test']))[0]);
+    assert.strictEqual(row?.lieu, 'Annecy');
 });
 
-test('messages : temps réel et combo de cœurs (un seul message)', async (t) => {
+test('messages : temps réel, réponse, double-tap cœur en combo, réaction', async (t) => {
     if (skip) return t.skip(skip);
     await adrien.goto(`${BASE}/app#chat`);
     await hannah.goto(`${BASE}/app#chat`);
@@ -139,15 +139,53 @@ test('messages : temps réel et combo de cœurs (un seul message)', async (t) =>
     await adrien.click('#chatSend');
     await hannah.waitForSelector('.msg.them .bubble:text("Coucou en direct")');
 
+    // Hannah répond (au survol : « Répondre »)
+    const theirs = hannah.locator('.msg.them').last();
+    await theirs.hover();
+    await theirs.locator('[data-action="msg-reply"]').click();
+    await hannah.waitForSelector('#replyCompose:not(.hidden)');
+    await hannah.fill('#chatInput', 'Coucou toi');
+    await hannah.keyboard.press('Enter');
+    await adrien.waitForSelector('.msg.them .msg-reply span:text("Coucou en direct")');
+    const [reply] = await sql('SELECT reply_to FROM messages WHERE content = ?', ['Coucou toi']);
+    const [orig] = await sql('SELECT id FROM messages WHERE content = ?', ['Coucou en direct']);
+    assert.strictEqual(reply.reply_to, orig.id, 'la réponse pointe vers le bon message');
+
+    // Adrien : double-tap = cœur, puis des taps en combo → un seul enregistrement, compteur qui monte
     const before = (await sql('SELECT COUNT(*) AS n FROM messages'))[0].n;
-    for (let i = 0; i < 5; i++) { await adrien.click('#chatHeart'); await wait(i ? 120 : 600); }
-    const hearts = await waitFor(async () => {
-        const [m] = await sql('SELECT hearts FROM messages ORDER BY id DESC LIMIT 1');
-        return m.hearts === 5 && m.hearts;
+    const bubble = adrien.locator('.msg.them .bubble').last();
+    await bubble.tap(); await wait(60); await bubble.tap(); await wait(250);
+    for (let i = 0; i < 4; i++) { await bubble.tap(); await wait(120); }
+    const count = await waitFor(async () => {
+        const [r] = await sql("SELECT count FROM reactions WHERE target_type = 'message' AND reaction = 'heart'");
+        return r?.count === 5 && r.count;
     });
-    assert.strictEqual(hearts, 5, 'le compteur du cœur atteint 5');
-    assert.strictEqual((await sql('SELECT COUNT(*) AS n FROM messages'))[0].n - before, 1, 'un seul message pour 5 appuis');
-    await hannah.waitForSelector('.heart-count:text("×5")');
+    assert.strictEqual(count, 5, 'le combo atteint 5 cœurs');
+    assert.strictEqual((await sql('SELECT COUNT(*) AS n FROM messages'))[0].n, before, 'aucun message ajouté');
+    await hannah.waitForSelector('.msg.me .rx-chip[data-rx="heart"] b:text("5")');
+
+    // Hannah réagit avec un rire à « Coucou en direct »
+    const first = hannah.locator('.msg.them').last();
+    await first.hover();
+    await first.locator('[data-action="rx-pick"]').click();
+    await hannah.click('#rxPicker [data-rx="haha"]');
+    await adrien.waitForSelector('.msg.me .rx-chip[data-rx="haha"]');
+});
+
+test('humeur : message système et humeur affichée chez l\'autre', async (t) => {
+    if (skip) return t.skip(skip);
+    await adrien.goto(`${BASE}/app#chat`);
+    await hannah.goto(`${BASE}/app#chat`);
+    await adrien.click('#chatMood');
+    await adrien.click('#moodGrid [data-mood="tired"]');
+    await hannah.waitForSelector('.mood-row span:text("Adrien est à plat")');
+    await hannah.waitForSelector('#chatMoodPill span:text("Fatigue")');
+    // Changement rapproché : le même message système est mis à jour
+    await adrien.click('#chatMood');
+    await adrien.click('#moodGrid [data-mood="joy"]');
+    await hannah.waitForSelector('.mood-row span:text("Adrien est de bonne humeur")');
+    const rows = await sql("SELECT content FROM messages WHERE kind = 'mood'");
+    assert.deepStrictEqual(rows.map(r => r.content), ['joy']);
 });
 
 test('question du jour dans la conversation : réponse cachée tant qu\'on n\'a pas répondu', async (t) => {

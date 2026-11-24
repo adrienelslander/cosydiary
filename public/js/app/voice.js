@@ -129,10 +129,13 @@ async function onVoiceStop() {
 
 async function sendVoice(blob, duration) {
     const clientId = `v${Date.now()}${Math.random().toString(36).slice(2, 6)}`;
+    const replyTo = state.replyTo;
     const pending = {
         id: clientId, client_id: clientId, pending: true, sender_id: state.user.id, kind: 'voice',
-        content: 'Message vocal', duration: Math.round(duration), localUrl: URL.createObjectURL(blob), created_at: new Date().toISOString()
+        content: 'Message vocal', duration: Math.round(duration), localUrl: URL.createObjectURL(blob), created_at: new Date().toISOString(),
+        reactions: [], ...(replyTo ? pendingReplyFields() : {})
     };
+    cancelReply();
     state.messages.push(pending);
     renderMessages(true);
     const fd = new FormData();
@@ -140,6 +143,7 @@ async function sendVoice(blob, duration) {
     fd.append('audio', blob, `vocal.${ext}`);
     fd.append('duration', String(Math.round(duration)));
     fd.append('clientId', clientId);
+    if (replyTo) fd.append('replyTo', String(replyTo));
     try {
         const res = await fetch('/api/chat/voice', {
             method: 'POST', body: fd, credentials: 'same-origin',

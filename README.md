@@ -16,7 +16,8 @@ Le journal intime des couples : souvenirs, album photo chronologique, messages e
   - miniatures WebP générées par le serveur (si `sharp` est disponible), favorites, recherche par légende, partage vers les applis du téléphone ;
   - photos rattachées à un souvenir du journal.
 - **Nos envies** : la liste des choses à vivre à deux ; une envie réalisée devient un souvenir en un clic.
-- **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour, liens cliquables, suppression de ses messages.
+- **Messages** : chat temps réel (Socket.IO) multi-appareils, indicateur de frappe, « Vu », historique paginé, séparateurs par jour, liens cliquables, suppression de ses messages ; réactions (double-tap = cœur, en combo si l'on continue), réponse à un message précis (glisser vers la droite sur téléphone), humeur du moment (8 visages, signalée dans la conversation et conservée pour de futures statistiques).
+- **Réactions** sur les souvenirs et les photos (double-tap sur une photo = cœur), une par personne, sans commentaires.
 - **Nous deux** : liaison des comptes sur invitation ou par code (à accepter par l'autre), durée du couple, dates importantes (anniversaires automatiques + dates personnalisées).
 - **Profil** : photo de profil, informations, date de début du couple, objectif annuel, mot de passe, thème clair / sombre / auto, export complet des données (.zip), déconnexion de tous les appareils.
 - **Corbeille** : tout ce qui est supprimé (photos, souvenirs, envies, dates) reste restaurable 30 jours ; bouton « Annuler » juste après une suppression.
@@ -44,7 +45,7 @@ npm test            # tests unitaires et d'API (base MariaDB de test)
 npm run test:e2e    # parcours complets dans un vrai navigateur, à deux personnes
 ```
 
-Pour `test:e2e`, il faut une fois `npm i --no-save playwright && npx playwright install chromium`. Les tests utilisent une base de test (`TEST_DB_USER`, `TEST_DB_PASSWORD`…) qui est recréée à chaque lancement. Ils couvrent : un souvenir, les messages en direct et le combo de cœurs, la question du jour, l'écriture hors ligne, l'écran d'installation sur téléphone, l'accessibilité (axe-core) et l'absence d'erreur JavaScript.
+Pour `test:e2e`, il faut une fois `npm i --no-save playwright && npx playwright install chromium`. Les tests utilisent une base de test (`TEST_DB_USER`, `TEST_DB_PASSWORD`…) qui est recréée à chaque lancement. Ils couvrent : un souvenir, les messages en direct (réponse, cœurs en combo, réactions), l'humeur du moment, la question du jour, l'écriture hors ligne, l'écran d'installation sur téléphone, l'accessibilité (axe-core) et l'absence d'erreur JavaScript.
 ## 🚀 Installation
 
 Prérequis : Node.js 18+, MariaDB 10.5+ (ou MySQL 8), PM2, `mysqldump` (pour les sauvegardes).
@@ -183,7 +184,8 @@ Les alertes arrivent en notification sur les appareils de l'administrateur, et p
 | Photos | `GET /api/photos`, `POST /api/photos` (`photos` multiple + `meta` JSON `[{caption, takenAt, activityId}]`), `PUT/DELETE /api/photos/:id` |
 | Dates, envies | `GET/POST /api/dates`, `PUT/DELETE /api/dates/:id`, `GET/POST /api/wishes`, `PUT/DELETE /api/wishes/:id`, `POST /api/wishes/:id/complete` |
 | Corbeille | `GET /api/trash`, `POST /api/trash/:type/:id/restore`, `DELETE /api/trash/:type/:id`, `DELETE /api/trash` |
-| Chat | `GET /api/chat/messages?before=<id>`, `POST /api/chat/messages`, `DELETE /api/chat/messages/:id`, `GET /api/chat/unread`, `POST /api/chat/mark-read` |
+| Chat | `GET /api/chat/messages?before=<id>`, `POST /api/chat/messages` (`replyTo` facultatif), `DELETE /api/chat/messages/:id`, `GET /api/chat/unread`, `POST /api/chat/mark-read`, `POST /api/chat/mood`, `GET /api/chat/moods` |
+| Réactions | `PUT /api/reactions/:type/:id` (`message`, `activity`, `photo` ; `{ reaction }` ou `null`), `POST /api/reactions/:type/:id/hearts` |
 | Divers | `GET /api/stats`, `GET /api/export`, `GET /api/push/key`, `POST /api/push/subscribe|unsubscribe|test`, `GET /api/system/status`, `POST /api/system/backup`, `GET /api/health` |
 
 Les fichiers `/uploads/*` ne sont servis qu'aux membres du couple concerné.

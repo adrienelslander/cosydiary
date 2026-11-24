@@ -10,6 +10,17 @@ const path = require('path');
 const crypto = require('crypto');
 const multer = require('multer');
 const { UPLOAD_DIR } = require('../lib/images');
+const { attachReactions, removeFor } = require('../lib/reactions');
+const { MOODS } = require('../lib/moods');
+
+/** Message auquel on répond : vérifié (même couple) et résumé pour l'affichage */
+async function replyInfo(replyTo, coupleId) {
+    const id = parseInt(replyTo, 10);
+    if (!id) return { reply_to: null };
+    const [[r]] = await promisePool.query('SELECT id, sender_id, content, kind FROM messages WHERE id = ? AND couple_id = ?', [id, coupleId]);
+    if (!r) return { reply_to: null };
+    return { reply_to: r.id, reply_sender_id: r.sender_id, reply_kind: r.kind, reply_content: String(r.content).slice(0, 140) };
+}
 
 // ---------- Messages vocaux ----------
 const VOICE_DIR = path.join(UPLOAD_DIR, 'voice');
@@ -65,9 +76,11 @@ router.get('/messages', async (req, res) => {
 
         const [rows] = await promisePool.query(
             `SELECT m.id, m.sender_id, m.receiver_id, m.couple_id, m.content, m.is_read, m.created_at, m.hearts, m.kind, m.attachment, m.duration,
+                    m.reply_to, r.sender_id AS reply_sender_id, r.kind AS reply_kind, LEFT(r.content, 140) AS reply_content,
                     u.username AS sender_name
              FROM messages m
              JOIN users u ON m.sender_id = u.id
+             LEFT JOIN messages r ON r.id = m.reply_to AND r.couple_id = m.couple_id
              WHERE ${where}
              ORDER BY m.id DESC
              LIMIT ?`,
@@ -75,7 +88,7 @@ router.get('/messages', async (req, res) => {
         );
 
         const hasMore = rows.length > limit;
-        const messages = rows.slice(0, limit).reverse();
+        const messages = await attachReactions('message', rows.slice(0, limit).reverse());
 
         if (!before) {
             await promisePool.query(
@@ -105,9 +118,10 @@ router.post('/messages', sendLimiter, async (req, res) => {
             return res.status(400).json({ error: 'Le message ne peut pas être vide.' });
         }
 
+        const reply = await replyInfo(req.body.replyTo, coupleId);
         const [result] = await promisePool.query(
-            'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)',
-            [userId, partnerId, content, coupleId]
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, reply_to) VALUES (?, ?, ?, ?, ?)',
+            [userId, partnerId, content, coupleId, reply.reply_to]
         );
 
         const message = {
@@ -118,7 +132,9 @@ router.post('/messages', sendLimiter, async (req, res) => {
             content,
             is_read: false,
             created_at: new Date(),
-            sender_name: username
+            sender_name: username,
+            reactions: [],
+            ...reply
         };
 
         const io = req.app.get('io');
@@ -151,13 +167,14 @@ router.post('/voice', voiceLimiter, (req, res, next) => {
         const duration = Math.max(1, Math.min(600, Math.round(Number(req.body.duration) || 1)));
         const attachment = `voice/${file.filename}`;
         const content = 'Message vocal';
+        const reply = await replyInfo(req.body.replyTo, coupleId);
         const [r] = await promisePool.query(
-            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind, attachment, duration) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [userId, partnerId, content, coupleId, 'voice', attachment, duration]
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind, attachment, duration, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [userId, partnerId, content, coupleId, 'voice', attachment, duration, reply.reply_to]
         );
         const message = {
             id: r.insertId, sender_id: userId, receiver_id: partnerId, couple_id: coupleId, content, is_read: false,
-            created_at: new Date(), sender_name: username, kind: 'voice', attachment, duration, hearts: 1,
+            created_at: new Date(), sender_name: username, kind: 'voice', attachment, duration, hearts: 1, reactions: [], ...reply,
             client_id: req.body.clientId ? String(req.body.clientId).slice(0, 40) : null
         };
         const io = req.app.get('io');
@@ -211,6 +228,7 @@ router.delete('/messages/:id', async (req, res) => {
         if (!rows.length) return res.status(404).json({ error: 'Message introuvable.' });
         if (rows[0].sender_id !== req.user.id) return res.status(403).json({ error: 'Vous ne pouvez supprimer que vos messages.' });
         await promisePool.query('DELETE FROM messages WHERE id = ?', [req.params.id]);
+        await removeFor('message', [Number(req.params.id)]);
         // Fichier audio : supprimé s'il n'est plus utilisé (une copie de couple peut le partager)
         if (rows[0].attachment) {
             const [[used]] = await promisePool.query('SELECT COUNT(*) AS n FROM messages WHERE attachment = ?', [rows[0].attachment]);
@@ -222,6 +240,73 @@ router.delete('/messages/:id', async (req, res) => {
         res.status(204).send();
     } catch (error) {
         console.error('Erreur suppression message:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// ---------- Humeur du moment ----------
+// Chaque changement est signalé dans la conversation par un message « système ».
+// Plusieurs changements rapprochés (moins de 10 min, rien d'autre écrit entre-temps)
+// modifient ce même message au lieu d'en empiler plusieurs.
+const MOOD_MERGE_MS = 10 * 60 * 1000;
+const moodLimiter = rateLimit({ windowMs: 60 * 1000, max: 30, message: 'Doucement : votre humeur change bien vite !' });
+
+async function currentMoods(coupleId) {
+    const [rows] = await promisePool.query(
+        `SELECT m.user_id, m.mood, m.created_at FROM moods m
+         JOIN (SELECT user_id, MAX(id) AS id FROM moods WHERE couple_id = ? GROUP BY user_id) last ON last.id = m.id`,
+        [coupleId]
+    );
+    return rows.map(r => ({ userId: r.user_id, mood: r.mood, at: r.created_at }));
+}
+
+router.get('/moods', async (req, res) => {
+    try {
+        res.json({ moods: req.user.coupleId ? await currentMoods(req.user.coupleId) : [] });
+    } catch (error) {
+        console.error('Humeurs :', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+router.post('/mood', moodLimiter, async (req, res) => {
+    try {
+        const { id: userId, partnerId, coupleId, username } = req.user;
+        const mood = String(req.body.mood || '');
+        if (!MOODS[mood]) return res.status(400).json({ error: 'Humeur inconnue.' });
+        if (!partnerId || !coupleId) return res.status(400).json({ error: 'Liez d\'abord vos comptes.' });
+
+        const [[last]] = await promisePool.query(
+            'SELECT id, sender_id, kind, created_at FROM messages WHERE couple_id = ? ORDER BY id DESC LIMIT 1',
+            [coupleId]
+        );
+        const io = req.app.get('io');
+        if (last && last.kind === 'mood' && last.sender_id === userId && Date.now() - new Date(last.created_at).getTime() < MOOD_MERGE_MS) {
+            await promisePool.query('UPDATE messages SET content = ?, is_read = FALSE WHERE id = ?', [mood, last.id]);
+            const [[lm]] = await promisePool.query('SELECT MAX(id) AS id FROM moods WHERE user_id = ? AND couple_id = ?', [userId, coupleId]);
+            if (lm?.id) await promisePool.query('UPDATE moods SET mood = ? WHERE id = ?', [mood, lm.id]);
+            else await promisePool.query('INSERT INTO moods (couple_id, user_id, mood) VALUES (?, ?, ?)', [coupleId, userId, mood]);
+            const data = { id: last.id, content: mood };
+            io?.to(`user:${partnerId}`).emit('message-updated', data);
+            io?.to(`user:${userId}`).emit('message-updated', data);
+            return res.json({ id: last.id, mood, merged: true, moods: await currentMoods(coupleId) });
+        }
+
+        await promisePool.query('INSERT INTO moods (couple_id, user_id, mood) VALUES (?, ?, ?)', [coupleId, userId, mood]);
+        const [r] = await promisePool.query(
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind) VALUES (?, ?, ?, ?, ?)',
+            [userId, partnerId, mood, coupleId, 'mood']
+        );
+        const message = {
+            id: r.insertId, sender_id: userId, receiver_id: partnerId, couple_id: coupleId, content: mood, kind: 'mood',
+            is_read: false, created_at: new Date(), sender_name: username, reactions: []
+        };
+        io?.to(`user:${partnerId}`).emit('new-message', message);
+        io?.to(`user:${userId}`).emit('message-sent', message);
+        notifyMessage(message);
+        res.status(201).json({ ...message, moods: await currentMoods(coupleId) });
+    } catch (error) {
+        console.error('Humeur :', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
@@ -268,7 +353,7 @@ async function notifyMessage(message) {
     } catch (e) { /* pastille sans nombre */ }
     push.notifyUser(message.receiver_id, {
         title: message.sender_name,
-        body: message.kind === 'voice' ? `Message vocal (${Math.floor(message.duration / 60)}:${String(message.duration % 60).padStart(2, '0')})` : message.content.trim() === '\u2665' ? 'vous envoie un cœur' : body,
+        body: message.kind === 'mood' ? `Humeur du moment : ${MOODS[message.content]?.label || message.content}` : message.kind === 'voice' ? `Message vocal (${Math.floor(message.duration / 60)}:${String(message.duration % 60).padStart(2, '0')})` : message.content.trim() === '\u2665' ? 'vous envoie un cœur' : body,
         url: '/app#chat',
         tag: 'chat',
         badge
@@ -277,3 +362,4 @@ async function notifyMessage(message) {
 
 module.exports = router;
 module.exports.notifyMessage = notifyMessage;
+module.exports.replyInfo = replyInfo;

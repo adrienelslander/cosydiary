@@ -143,6 +143,41 @@ test('photo : GPS retiré, accès réservé au couple', async (t) => {
     assert.strictEqual(list.data[0].display_date, '2024-07-14');
 });
 
+test('réactions : une par personne, réservées au couple ; réponse vérifiée', async (t) => {
+    if (!available) return t.skip();
+    const m = await adrien('/api/chat/messages', { method: 'POST', body: { content: 'Bonjour' } });
+    assert.strictEqual(m.status, 201);
+    const r = await hannah('/api/chat/messages', { method: 'POST', body: { content: 'Salut', replyTo: m.data.id } });
+    assert.strictEqual(r.data.reply_to, m.data.id);
+    assert.strictEqual(r.data.reply_content, 'Bonjour');
+    const ok = await hannah(`/api/reactions/message/${m.data.id}`, { method: 'PUT', body: { reaction: 'wow' } });
+    assert.strictEqual(ok.status, 200);
+    await hannah(`/api/reactions/message/${m.data.id}`, { method: 'PUT', body: { reaction: 'haha' } });
+    const combo = await hannah(`/api/reactions/message/${m.data.id}/hearts`, { method: 'POST', body: { add: 4 } });
+    assert.deepStrictEqual(combo.data.reactions.map(x => [x.reaction, x.count]), [['heart', 4]], 'une seule réaction, remplacée');
+    assert.strictEqual((await hannah(`/api/reactions/message/${m.data.id}`, { method: 'PUT', body: { reaction: 'nope' } })).status, 400);
+    assert.ok([401, 404].includes((await intrus(`/api/reactions/message/${m.data.id}`, { method: 'PUT', body: { reaction: 'wow' } })).status), 'hors du couple : refusé');
+    const photo = await adrien(`/api/reactions/photo/${ctx.photo.id}`, { method: 'PUT', body: { reaction: 'fire' } });
+    assert.strictEqual(photo.status, 200);
+    assert.strictEqual((await hannah('/api/photos')).data[0].reactions[0].reaction, 'fire');
+    const list = (await adrien('/api/chat/messages')).data.messages;
+    assert.strictEqual(list.find(x => x.id === m.data.id).reactions[0].count, 4);
+    assert.notStrictEqual((await intrus('/api/chat/messages', { method: 'POST', body: { content: 'x', replyTo: m.data.id } })).status, 201);
+});
+
+test('humeur : enregistrée, signalée dans la conversation, regroupée si rapprochée', async (t) => {
+    if (!available) return t.skip();
+    const a = await adrien('/api/chat/mood', { method: 'POST', body: { mood: 'calm' } });
+    assert.strictEqual(a.status, 201);
+    assert.strictEqual(a.data.kind, 'mood');
+    const b = await adrien('/api/chat/mood', { method: 'POST', body: { mood: 'joy' } });
+    assert.strictEqual(b.data.merged, true);
+    assert.strictEqual(b.data.id, a.data.id);
+    const moods = (await hannah('/api/chat/moods')).data.moods;
+    assert.strictEqual(moods.find(x => x.mood).mood, 'joy');
+    assert.strictEqual((await adrien('/api/chat/mood', { method: 'POST', body: { mood: 'nope' } })).status, 400);
+});
+
 test('corbeille : suppression réversible puis effacement définitif', async (t) => {
     if (!available) return t.skip();
     const del = await hannah(`/api/photos/${ctx.photo.id}`, { method: 'DELETE' });

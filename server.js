@@ -26,7 +26,7 @@ const release = require('./lib/release');
 const trash = require('./lib/trash');
 const { protectedUploads } = require('./lib/uploads-access');
 const { rateLimit } = require('./lib/ratelimit');
-const { notifyMessage } = require('./routes/chat');
+const { notifyMessage, replyInfo } = require('./routes/chat');
 const pkg = require('./package.json');
 
 const app = express();
@@ -176,6 +176,7 @@ app.use('/api/trash', require('./routes/trash'));
 app.use('/api/system', require('./routes/system'));
 app.use('/api/questions', require('./routes/questions'));
 app.use('/api/films', require('./routes/films'));
+app.use('/api/reactions', require('./routes/reactions'));
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable.' }));
 
@@ -277,9 +278,10 @@ io.on('connection', (socket) => {
             const content = String(data?.content || '').trim().substring(0, 5000);
             if (!content) return reply({ ok: false });
 
+            const replyTo = await replyInfo(data?.replyTo, socket.coupleId);
             const [result] = await promisePool.query(
-                'INSERT INTO messages (sender_id, receiver_id, content, couple_id) VALUES (?, ?, ?, ?)',
-                [socket.userId, socket.partnerId, content, socket.coupleId]
+                'INSERT INTO messages (sender_id, receiver_id, content, couple_id, reply_to) VALUES (?, ?, ?, ?, ?)',
+                [socket.userId, socket.partnerId, content, socket.coupleId, replyTo.reply_to]
             );
             const message = {
                 id: result.insertId,
@@ -290,7 +292,9 @@ io.on('connection', (socket) => {
                 is_read: false,
                 created_at: new Date(),
                 sender_name: socket.username,
-                client_id: data?.clientId || null
+                client_id: data?.clientId || null,
+                reactions: [],
+                ...replyTo
             };
             io.to(room(socket.partnerId)).emit('new-message', message);
             io.to(room(socket.userId)).emit('message-sent', message);

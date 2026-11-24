@@ -126,6 +126,7 @@ function openActivityView(id) {
         <button data-action="open-photo" data-id="${ph.id}" data-scope="activity" data-activity="${a.id}" aria-label="Photo"><img src="${thumbUrl(ph)}" alt="" loading="lazy"></button>`).join('');
     $('#avBy').textContent = a.author_name ? `Ajouté par ${a.author_name}` : '';
     $('#activityView').dataset.id = a.id;
+    $('#avReact').innerHTML = a.queued ? '' : reactBarHtml('activity', a.id, a.reactions || []);
     openModal('activityView');
 }
 

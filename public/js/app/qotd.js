@@ -55,7 +55,7 @@ function qotdCardHtml(q) {
     else if (q.isToday) theirs = `<div class="qotd-wait">${icon('hourglass', 'ic-sm')}<span>${q.mine ? `En attente de la réponse de ${esc(partner)}…` : `${esc(partner)} n'a pas encore répondu`}</span></div>`;
     else theirs = `<div class="qotd-wait">${esc(partner)} n'avait pas répondu</div>`;
 
-    return `<section class="qotd-chat ${q.isToday ? 'is-today' : ''}" aria-label="Question du jour">
+    return `<section class="qotd-chat ${q.isToday ? 'is-today' : ''}" aria-label="${q.isToday ? 'Question du jour' : esc(`Question du ${fmtDate(parseDate(q.day), { day: 'numeric', month: 'long', year: 'numeric' })}`)}">
         <div class="qotd-chat-head">${icon('sparkle', 'ic-sm')}<span>Question du jour</span>${q.isToday ? '' : `<time>${fmtDate(parseDate(q.day), { day: 'numeric', month: 'long' })}</time>`}</div>
         <p class="qotd-chat-q">${esc(q.question)}</p>
         <div class="qotd-answers">${mine}${theirs}</div>
@@ -69,6 +69,7 @@ function qotdBubble(name, text, mine) {
 /* ---------- Répondre avec le champ du chat ---------- */
 function startQotdCompose(prefill = '') {
     if (!state.qotd) return;
+    cancelReply();
     state.qotdComposing = true;
     const bar = $('#qotdCompose');
     bar.querySelector('.qc-q').textContent = state.qotd.question;

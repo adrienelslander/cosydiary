@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { attachReactions } = require('../lib/reactions');
 const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
@@ -79,7 +80,8 @@ router.get('/', async (req, res) => {
             if (!byActivity.has(p.activity_id)) byActivity.set(p.activity_id, []);
             byActivity.get(p.activity_id).push({ id: p.id, filename: p.filename, thumb: p.thumb, caption: p.caption });
         }
-        res.json(results.map(a => ({ ...a, photos: byActivity.get(a.id) || [] })));
+        const list = results.map(a => ({ ...a, photos: byActivity.get(a.id) || [] }));
+        res.json(await attachReactions('activity', list));
     } catch (error) {
         console.error('Erreur lors de la récupération des activités:', error);
         res.status(500).json({ error: 'Erreur serveur.' });

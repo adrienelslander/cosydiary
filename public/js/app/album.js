@@ -153,6 +153,7 @@ function showLightboxPhoto() {
         ? fmtDate(dateOnly(p.taken_at), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
         : `Ajoutée le ${fmtDate(photoDate(p))}${p.author_name ? ` par ${p.author_name}` : ''}`;
     $('#lbCount').textContent = `${index + 1} / ${list.length}`;
+    $('#lbReact').innerHTML = reactBarHtml('photo', p.id, p.reactions || []);
     $('#lbQuickDate').classList.toggle('hidden', !!p.taken_at);
     if (!p.taken_at) { $('#lbDateInput').value = ''; syncQuickDate(); }
     $('#lbFav').setAttribute('aria-pressed', p.is_favorite ? 'true' : 'false');
@@ -193,6 +194,30 @@ function bindLightbox() {
     $('#lbPrev').addEventListener('click', () => lightboxStep(-1));
     $('#lbNext').addEventListener('click', () => lightboxStep(1));
     $('#lbStage').addEventListener('click', (e) => { if (e.target.id === 'lbStage') closeLightbox(); });
+    // Double-tap (ou double-clic) sur la photo : un cœur, en combo si on continue
+    const lbHeart = (x, y) => {
+        const p = state.lightbox.list[state.lightbox.index];
+        if (!p) return;
+        bigHeartAt(x, y);
+        heartTap('photo', p.id);
+    };
+    let lbLastTap = 0;
+    let lbTouchAt = 0;
+    $('#lbImg').addEventListener('dblclick', (e) => { if (Date.now() - lbTouchAt > 900) lbHeart(e.clientX, e.clientY); });
+    $('#lbImg').addEventListener('touchend', (e) => {
+        lbTouchAt = Date.now();
+        if (e.changedTouches.length !== 1) return;
+        const t = e.changedTouches[0];
+        const now = Date.now();
+        const p = state.lightbox.list[state.lightbox.index];
+        if (now - lbLastTap < 320 || (p && inRxCombo('photo', p.id))) {
+            lbLastTap = 0;
+            if (e.cancelable) e.preventDefault();
+            lbHeart(t.clientX, t.clientY);
+        } else {
+            lbLastTap = now;
+        }
+    });
     document.addEventListener('keydown', (e) => {
         if (!$('#lightbox.open') || $('.modal-backdrop.open')) return;
         if (e.key === 'ArrowLeft') lightboxStep(-1);

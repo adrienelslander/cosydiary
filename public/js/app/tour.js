@@ -51,7 +51,9 @@ const TOUR_STEPS = [
     {
         page: 'chat', target: () => ($('#chatBox:not(.hidden)') ? '#chatForm' : '#page-chat'),
         title: 'Les messages',
-        text: (phone) => `Votre messagerie privée, en direct. Le cœur à gauche : appuyez plusieurs fois pour un combo. ${phone ? 'Maintenez' : 'Maintenez (ou gardez Espace sur)'} le micro pour un message vocal. Et chaque jour, une question du jour à deux apparaît dans la conversation.`
+        text: (phone) => (phone
+            ? 'Votre messagerie privée, en direct. Le visage à gauche : votre humeur du moment. Touchez deux fois un message pour un cœur (continuez pour un combo), glissez-le vers la droite pour y répondre, maintenez-le pour réagir. Maintenez le micro pour un message vocal. Et chaque jour, une question du jour à deux.'
+            : 'Votre messagerie privée, en direct. Le visage à gauche : votre humeur du moment. Double-cliquez sur un message pour un cœur ; au survol, réagissez ou répondez. Maintenez le micro (ou Espace) pour un message vocal. Et chaque jour, une question du jour à deux.')
     },
     {
         page: 'nous', target: (phone) => (phone ? '.tabbar [data-nav="nous"]' : '.sidebar [data-nav="nous"]'),

@@ -172,13 +172,13 @@ async function loadTrash() {
             const visual = i.type === 'photo'
                 ? `<img class="trash-thumb" src="/uploads/${esc(i.thumb || i.filename)}" alt="" loading="lazy">`
                 : `<div class="event-ic">${icon(TRASH_ICON[i.type])}</div>`;
-            return `<div class="event">
+            return `<div class="event trash-item">
                 ${visual}
                 <div class="event-body">
                     <div class="event-title">${esc(i.title || (i.type === 'photo' ? 'Photo sans légende' : TRASH_LABEL[i.type]))}</div>
                     <div class="event-date">${TRASH_LABEL[i.type]} · supprimé${i.deleted_by_name ? ` par ${esc(i.deleted_by_name)}` : ''} le ${fmtDate(i.deleted_at, { day: 'numeric', month: 'short' })} · effacé dans ${left} j</div>
                 </div>
-                <div style="display:flex;gap:.3rem;flex-shrink:0">
+                <div class="trash-actions">
                     <button class="btn btn-secondary btn-sm" data-action="restore" data-type="${i.type}" data-id="${i.id}">Restaurer</button>
                     <button class="btn btn-ghost btn-sm danger-text" data-action="destroy" data-type="${i.type}" data-id="${i.id}" title="Supprimer définitivement" aria-label="Supprimer définitivement">${icon('trash', 'ic-sm')}<span class="hide-sm">Supprimer</span></button>
                 </div>

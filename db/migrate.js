@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 10;
+const SCHEMA_VERSION = 11;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -248,6 +248,34 @@ async function createTables(conn, log) {
                 FOREIGN KEY (film_id) REFERENCES films(id) ON DELETE CASCADE,
                 FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
             ) ${TABLE_OPTS}`,
+        // Réactions (une par personne) sur un message, un souvenir ou une photo
+        reactions: `
+            CREATE TABLE reactions (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                target_type VARCHAR(10) NOT NULL,
+                target_id INT NOT NULL,
+                user_id INT NOT NULL,
+                reaction VARCHAR(16) NOT NULL,
+                count SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY uniq_reaction (target_type, target_id, user_id),
+                KEY idx_reactions_couple (couple_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        // Humeurs successives de chacun (pour l'humeur du moment, et des statistiques plus tard)
+        moods: `
+            CREATE TABLE moods (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                user_id INT NOT NULL,
+                mood VARCHAR(16) NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_moods_couple (couple_id, created_at),
+                KEY idx_moods_user (user_id, created_at),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
         places: `
             CREATE TABLE places (
                 name_key VARCHAR(191) PRIMARY KEY,
@@ -295,6 +323,8 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'messages', 'kind', "VARCHAR(10) NOT NULL DEFAULT 'text'", log);
     await addColumn(conn, 'messages', 'attachment', 'VARCHAR(255) DEFAULT NULL', log);
     await addColumn(conn, 'messages', 'duration', 'SMALLINT UNSIGNED DEFAULT NULL', log);
+    // Réponse à un message précis
+    await addColumn(conn, 'messages', 'reply_to', 'INT DEFAULT NULL', log);
     // Préférences de notifications : souvenirs du jour, question du jour
     await addColumn(conn, 'users', 'notify_memories', 'TINYINT(1) NOT NULL DEFAULT 1', log);
     await addColumn(conn, 'users', 'notify_question', 'TINYINT(1) NOT NULL DEFAULT 1', log);

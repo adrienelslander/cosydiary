@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { attachReactions } = require('../lib/reactions');
 const multer = require('multer');
 const fs = require('fs');
 const crypto = require('crypto');
@@ -128,7 +129,7 @@ router.get('/', async (req, res) => {
             const tie = d || (new Date(a.created_at) - new Date(b.created_at)) || (a.id - b.id);
             return asc ? tie : -tie;
         });
-        res.json(photos);
+        res.json(await attachReactions('photo', photos));
     } catch (error) {
         console.error('Erreur lors de la récupération des photos:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
