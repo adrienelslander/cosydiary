@@ -28,16 +28,18 @@ function renderHomeHero() {
     $('#heroGreet').innerHTML = `${icon(h >= 18 || h < 5 ? 'moon' : 'sun', 'ic-sm')}<span>${esc(`${hello} ${u.username || ''}`)}</span>`;
 
     if (hasPartner()) {
-        $('#heroTitle').innerHTML = `${esc(u.username)} <em>&amp;</em> ${esc(partnerName())}`;
+        $('#heroTitle').innerHTML = `${esc(u.username)} <em>&amp;</em> ${esc(partnerName())},`;
     } else {
         $('#heroTitle').textContent = 'Votre journal à deux';
     }
+
+    $('#homeEnvelope')?.classList.toggle('hidden', !hasPartner());
 
     const start = parseDate(u.coupleStartDate);
     if (start) {
         const days = daysBetween(start, today());
         $('#daysTogether').textContent = days.toLocaleString('fr-FR');
-        $('#daysTogetherLbl').textContent = days > 1 ? 'jours ensemble' : 'jour ensemble';
+        $('#daysTogetherLbl').textContent = days > 1 ? 'jours' : 'jour';
         const { y, m } = duration(start);
         $('#heroText').textContent = y > 0
             ? `Ensemble depuis ${plural(y, 'an')}${m ? ` et ${m} mois` : ''}. Chaque petit moment compte.`
@@ -46,8 +48,8 @@ function renderHomeHero() {
     } else {
         $('#heroCounter').classList.add('hidden');
         $('#heroText').innerHTML = hasPartner()
-            ? 'Indiquez <a href="#profile" data-nav="profile" style="color:#fff;text-decoration:underline">la date de début de votre histoire</a> pour voir vos jours ensemble.'
-            : 'Commencez par <a href="#nous" data-nav="nous" style="color:#fff;text-decoration:underline">relier vos deux comptes</a>';
+            ? 'Indiquez <a href="#profile" data-nav="profile">la date de début de votre histoire</a> pour voir vos jours ensemble.'
+            : 'Commencez par <a href="#nous" data-nav="nous">relier vos deux comptes</a>';
     }
 }
 

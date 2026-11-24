@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
     <meta name="description" content="Cosy Diary — votre journal intime à deux : souvenirs, album photo, messages et dates importantes.">
-    <meta name="theme-color" content="#FAF5EE">
+    <meta name="theme-color" content="#FFFFFF">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Cosy Diary">
@@ -134,7 +134,7 @@
                 <a class="nav-item" href="#album" data-nav="album"><svg class="ic"><use href="#i-image"/></svg>Album photo</a>
                 <a class="nav-item" href="#envies" data-nav="envies"><svg class="ic"><use href="#i-wish"/></svg>Nos envies</a>
                 <a class="nav-item" href="#films" data-nav="films"><svg class="ic"><use href="#i-film"/></svg>Nos films</a>
-                <a class="nav-item" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-chat"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
+                <a class="nav-item" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-mail"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
                 <a class="nav-item" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg>Nous deux</a>
             </nav>
             <div class="sidebar-foot">
@@ -165,20 +165,26 @@
             <!-- ============ ACCUEIL ============ -->
             <section class="page hidden" id="page-home" data-page="home">
                 <div class="hero">
-                    <div style="position:relative;z-index:1">
-                        <div class="hero-greet" id="heroGreet">Bonjour</div>
-                        <h1 class="hero-title" id="heroTitle">Votre journal à deux</h1>
-                        <p class="hero-text" id="heroText">Chaque petit moment compte.</p>
-                        <div class="hero-actions">
-                            <button class="btn btn-light" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
-                            <button class="btn btn-outline-light" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
-                        </div>
-                    </div>
+                    <div class="hero-greet" id="heroGreet">Bonjour</div>
+                    <h1 class="hero-title" id="heroTitle">Votre journal à deux</h1>
                     <div class="hero-counter" id="heroCounter">
                         <span class="num" id="daysTogether">–</span>
-                        <span class="lbl" id="daysTogetherLbl">jours ensemble</span>
+                        <span class="lbl" id="daysTogetherLbl">jours</span>
+                    </div>
+                    <svg class="hero-scribble" viewBox="0 0 220 14" aria-hidden="true"><path d="M2 9c32-6 64-7 104-4s72 4 112-3"/></svg>
+                    <p class="hero-text" id="heroText">Chaque petit moment compte.</p>
+                    <div class="hero-actions">
+                        <button class="btn btn-primary" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
+                        <button class="btn btn-secondary" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
                     </div>
                 </div>
+
+                <a class="envelope hidden" id="homeEnvelope" href="#chat" data-nav="chat" aria-label="La question du jour vous attend : ouvrir les messages">
+                    <svg class="envelope-flap" viewBox="0 0 340 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0 L170 58 L340 0"/></svg>
+                    <span class="envelope-seal" aria-hidden="true">?</span>
+                    <span class="envelope-text"><span class="envelope-kicker">Question du jour</span>Une question vous attend</span>
+                    <span class="envelope-open" aria-hidden="true">ouvrir</span>
+                </a>
 
                 <div class="card install-card hidden" id="installCard">
                     <div class="stat-ic terra"><svg class="ic"><use href="#i-phone"/></svg></div>
@@ -646,11 +652,11 @@
 
         <!-- Barre d'onglets (mobile) -->
         <nav class="tabbar" aria-label="Navigation">
-            <a class="tab" href="#home" data-nav="home"><svg class="ic"><use href="#i-home"/></svg>Accueil</a>
-            <a class="tab" href="#journal" data-nav="journal" data-group="souvenirs"><svg class="ic"><use href="#i-book"/></svg>Souvenirs</a>
-            <a class="tab" href="#envies" data-nav="envies" data-group="envies"><svg class="ic"><use href="#i-wish"/></svg>Envies</a>
-            <a class="tab" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-chat"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
-            <a class="tab" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg>Nous</a>
+            <a class="tab" href="#home" data-nav="home"><svg class="ic"><use href="#i-home"/></svg><span class="tab-label">Accueil</span></a>
+            <a class="tab" href="#journal" data-nav="journal" data-group="souvenirs"><svg class="ic"><use href="#i-book"/></svg><span class="tab-label">Souvenirs</span></a>
+            <a class="tab" href="#envies" data-nav="envies" data-group="envies"><svg class="ic"><use href="#i-wish"/></svg><span class="tab-label">Envies</span></a>
+            <a class="tab" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-mail"/></svg><span class="tab-label">Messages</span><span class="nav-badge hidden" data-unread>0</span></a>
+            <a class="tab" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg><span class="tab-label">Nous</span></a>
         </nav>
     </div>
 
