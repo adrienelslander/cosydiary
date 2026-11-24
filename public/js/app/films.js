@@ -50,40 +50,76 @@ function renderFilms() {
         return;
     }
     const me = state.user.id;
+    const todoCards = todo.map(f => `
+        <article class="film-card" data-film="${f.id}">
+            <div class="film-card-media">${filmPoster(f)}
+                <button class="film-seen-btn" type="button" data-action="film-watched" data-id="${f.id}" aria-label="« ${esc(f.title)} » : vu ! Le cocher et le noter">${icon('check', 'ic-sm')}<span>Vu</span></button>
+            </div>
+            <div class="film-card-body">
+                <h3 title="${esc(f.title)}">${esc(f.title)}</h3>
+                <p>${[f.year, f.author_name && `proposé par ${esc(f.author_name)}`].filter(Boolean).join(' · ')}</p>
+            </div>
+            ${filmMenu(f)}
+        </article>`).join('');
+    const seenCards = seen.map(f => {
+        const mine = f.ratings.find(r => r.userId === me);
+        const avg = f.ratings.length ? f.ratings.reduce((s, r) => s + r.rating, 0) / f.ratings.length : 0;
+        return `<article class="film-card film-card-seen" data-film="${f.id}">
+            <div class="film-card-media">${filmPoster(f)}
+                ${avg ? `<span class="film-avg on-poster" title="Moyenne de vos notes">${icon('star-fill', 'ic-sm')}${avg.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</span>` : ''}
+            </div>
+            <div class="film-card-body">
+                <h3 title="${esc(f.title)}">${esc(f.title)}</h3>
+                <p>${[f.year, f.watched_at && `vu le ${fmtDate(dateOnly(f.watched_at), { day: 'numeric', month: 'short', year: 'numeric' })}`].filter(Boolean).join(' · ')}</p>
+                <div class="film-ratings">${f.ratings.map(r => `
+                    <div class="film-rating"><span class="who">${esc(r.userId === me ? 'Vous' : r.name)}</span>${filmStars(r.rating)}${r.comment ? `<p>${esc(r.comment)}</p>` : ''}</div>`).join('')}
+                    ${!mine ? `<button class="btn btn-secondary btn-sm" type="button" data-action="film-rate" data-id="${f.id}">${icon('wish', 'ic-sm')}Donner ma note</button>` : ''}
+                </div>
+            </div>
+            ${filmMenu(f)}
+        </article>`;
+    }).join('');
+    const rail = (id, label, cards) => `<div class="film-rail" id="${id}" tabindex="0" role="region" aria-label="${label}">${cards}</div>`;
+    const railHead = (title, n, id) => `<div class="film-rail-head"><h2>${title} <span class="count">${n}</span></h2>
+        <div class="rail-nav"><button class="icon-btn" type="button" data-rail="${id}" data-dir="-1" aria-label="Défiler vers la gauche">${icon('left', 'ic-sm')}</button><button class="icon-btn" type="button" data-rail="${id}" data-dir="1" aria-label="Défiler vers la droite">${icon('right', 'ic-sm')}</button></div></div>`;
     $('#filmList').innerHTML = `
-        <section class="film-section"><h2>À voir <span class="count">${todo.length}</span></h2>
-            ${todo.length ? `<div class="film-grid">${todo.map(f => `
-                <article class="film-card" data-film="${f.id}">
-                    <div class="film-card-media">${filmPoster(f)}
-                        <button class="film-seen-btn" type="button" data-action="film-watched" data-id="${f.id}" aria-label="« ${esc(f.title)} » : vu ! Le cocher et le noter">${icon('check', 'ic-sm')}<span>Vu</span></button>
-                    </div>
-                    <div class="film-card-body">
-                        <h3 title="${esc(f.title)}">${esc(f.title)}</h3>
-                        <p>${[f.year, f.author_name && `proposé par ${esc(f.author_name)}`].filter(Boolean).join(' · ')}</p>
-                    </div>
-                    ${filmMenu(f)}
-                </article>`).join('')}</div>` : '<p class="muted">Tout est vu ! Ajoutez de nouveaux films.</p>'}
+        <section class="film-section">${railHead('À voir', todo.length, 'railTodo')}
+            ${todo.length ? rail('railTodo', 'Films à voir', todoCards) : '<p class="muted">Tout est vu ! Ajoutez de nouveaux films.</p>'}
         </section>
-        ${seen.length ? `<section class="film-section"><h2>Vus <span class="count">${seen.length}</span></h2>
-            <div class="film-seen-list">${seen.map(f => {
-                const mine = f.ratings.find(r => r.userId === me);
-                const avg = f.ratings.length ? f.ratings.reduce((s, r) => s + r.rating, 0) / f.ratings.length : 0;
-                return `<article class="film-row" data-film="${f.id}">
-                    ${filmPoster(f, 'sm')}
-                    <div class="film-row-body">
-                        <div class="film-row-top">
-                            <div class="film-row-title"><h3>${esc(f.title)}</h3><p>${[f.year, f.watched_at && `vu le ${fmtDate(dateOnly(f.watched_at), { day: 'numeric', month: 'long', year: 'numeric' })}`].filter(Boolean).join(' · ')}</p></div>
-                            ${avg ? `<span class="film-avg" title="Moyenne de vos notes">${icon('star-fill', 'ic-sm')}${avg.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</span>` : ''}
-                            ${filmMenu(f)}
-                        </div>
-                        <div class="film-ratings">${f.ratings.map(r => `
-                            <div class="film-rating"><span class="who">${esc(r.userId === me ? 'Vous' : r.name)}</span>${filmStars(r.rating)}${r.comment ? `<p>${esc(r.comment)}</p>` : ''}</div>`).join('')}
-                            ${!mine ? `<button class="btn btn-secondary btn-sm" type="button" data-action="film-rate" data-id="${f.id}">${icon('wish', 'ic-sm')}Donner ma note</button>` : ''}
-                        </div>
-                    </div>
-                </article>`;
-            }).join('')}</div></section>` : ''}`;
+        ${seen.length ? `<section class="film-section">${railHead('Vus', seen.length, 'railSeen')}${rail('railSeen', 'Films vus', seenCards)}</section>` : ''}`;
+    $$('#filmList .film-rail').forEach(updateRailNav);
 }
+
+/* ---------- Carrousels ---------- */
+function updateRailNav(r) {
+    const max = r.scrollWidth - r.clientWidth - 2;
+    $$(`[data-rail="${r.id}"]`).forEach(b => {
+        b.disabled = Number(b.dataset.dir) < 0 ? r.scrollLeft <= 2 : r.scrollLeft >= max;
+    });
+}
+document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-rail]');
+    if (b) {
+        const r = document.getElementById(b.dataset.rail);
+        if (r) r.scrollBy({ left: Number(b.dataset.dir) * r.clientWidth * 0.85, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        return;
+    }
+    // Menu « ⋯ » d'une carte dans un carrousel : affiché par-dessus (sinon coupé par le défilement)
+    const t = e.target.closest('.film-rail [data-action="toggle-menu"]');
+    if (!t) return;
+    const menu = t.nextElementSibling;
+    if (!menu?.classList.contains('open')) return;
+    const rect = t.getBoundingClientRect();
+    menu.classList.add('floating');
+    menu.style.top = `${Math.round(rect.bottom + 6)}px`;
+    menu.style.left = `${Math.round(Math.max(8, Math.min(rect.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)))}px`;
+});
+document.addEventListener('scroll', (e) => {
+    const r = e.target.closest?.('.film-rail');
+    if (!r) return;
+    updateRailNav(r);
+    $$('.menu.open.floating', r).forEach(m => m.classList.remove('open'));
+}, { capture: true, passive: true });
 
 function filmMenu(f) {
     const mine = f.watched && f.ratings?.some(r => r.userId === state.user.id);

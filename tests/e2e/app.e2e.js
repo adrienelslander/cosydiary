@@ -232,8 +232,8 @@ test('films : ajout, coché « vu », une note chacun', async (t) => {
     await adrien.click('#frStars [data-star="4"]');
     await adrien.fill('#frComment', 'Très chouette');
     await adrien.click('#filmRateForm button[type=submit]');
-    await hannah.waitForSelector('.film-row [data-action="film-rate"]');
-    await hannah.click('.film-row [data-action="film-rate"]');
+    await hannah.waitForSelector('.film-card-seen [data-action="film-rate"]');
+    await hannah.click('.film-card-seen [data-action="film-rate"]');
     await hannah.click('#frStars [data-star="5"]');
     await hannah.click('#filmRateForm button[type=submit]');
     await adrien.waitForSelector('.film-avg:has-text("4,5")');
