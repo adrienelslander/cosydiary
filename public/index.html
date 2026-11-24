@@ -173,7 +173,7 @@
                         <svg class="hero-scribble" viewBox="0 0 220 14" preserveAspectRatio="none" aria-hidden="true"><path d="M2 9c32-6 64-7 104-4s72 4 112-3"/></svg>
                     </div>
                     <p class="hero-text" id="heroText">Chaque petit moment compte.</p>
-                    <div class="hero-actions">
+                    <div class="hero-actions" id="heroActions">
                         <button class="btn btn-primary" data-action="new-activity"><svg class="ic ic-sm"><use href="#i-plus"/></svg>Nouveau souvenir</button>
                         <button class="btn btn-secondary" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
                     </div>
@@ -207,55 +207,14 @@
                     </div>
                 </section>
 
-                <div class="stats">
-                    <div class="card stat"><div class="stat-ic terra"><svg class="ic"><use href="#i-book"/></svg></div><div><div class="stat-val" id="statActivities">–</div><div class="stat-lbl">souvenirs</div></div></div>
-                    <div class="card stat"><div class="stat-ic sage"><svg class="ic"><use href="#i-image"/></svg></div><div><div class="stat-val" id="statPhotos">–</div><div class="stat-lbl">photos</div></div></div>
-                    <div class="card stat"><div class="stat-ic honey"><svg class="ic"><use href="#i-chat"/></svg></div><div><div class="stat-val" id="statMessages">–</div><div class="stat-lbl">messages</div></div></div>
-                    <div class="card stat"><div class="stat-ic plum"><svg class="ic"><use href="#i-calendar"/></svg></div><div><div class="stat-val" id="statYear">–</div><div class="stat-lbl" id="statYearLbl">cette année</div></div></div>
-                </div>
-
-                <div class="dash-grid">
-                    <div class="dash-col">
-                        <div class="card">
-                            <div class="card-head">
-                                <h2 class="card-title">Derniers souvenirs</h2>
-                                <a href="#journal" class="link-btn" data-nav="journal">Tout voir<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
-                            </div>
-                            <div id="recentActivities"></div>
-                        </div>
-                        <div class="card">
-                            <div class="card-head">
-                                <h2 class="card-title">Dernières photos</h2>
-                                <a href="#album" class="link-btn" data-nav="album">L'album<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
-                            </div>
-                            <div id="recentPhotos"></div>
-                        </div>
-                    </div>
-                    <div class="dash-col">
-                        <div class="card hidden" id="memoriesCard">
-                            <h2 class="card-title"><svg class="ic" style="color:var(--honey)"><use href="#i-sparkle"/></svg>Ce jour-là</h2>
-                            <div class="memories" id="memories"></div>
-                        </div>
-                        <div class="card">
-                            <div class="card-head">
-                                <h2 class="card-title">À venir</h2>
-                                <a href="#nous" class="link-btn" data-nav="nous">Gérer<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
-                            </div>
-                            <div class="event-list" id="upcomingEvents"></div>
-                        </div>
-                        <div class="card">
-                            <div class="card-head">
-                                <h2 class="card-title">Nos envies</h2>
-                                <a href="#envies" class="link-btn" data-nav="envies">Toutes<svg class="ic ic-sm"><use href="#i-right"/></svg></a>
-                            </div>
-                            <div id="homeWishes"></div>
-                        </div>
-                        <div class="card">
-                            <h2 class="card-title"><svg class="ic" style="color:var(--accent)"><use href="#i-target"/></svg>Objectif <span id="goalYear"></span></h2>
-                            <div class="goal-bar"><div class="goal-fill" id="goalFill"></div></div>
-                            <div class="goal-meta"><span id="goalText">–</span><span id="goalPct">0%</span></div>
-                        </div>
-                    </div>
+                <div class="home-feed" id="homeFeed">
+                    <section class="home-block hidden" id="homeMemory" aria-labelledby="homeMemoryTitle"></section>
+                    <section class="home-block hidden" id="homeSoon" aria-labelledby="homeSoonTitle"></section>
+                    <section class="home-block hidden" id="homeLast" aria-labelledby="homeLastTitle"></section>
+                    <section class="home-block hidden" id="homeWish" aria-labelledby="homeWishTitle"></section>
+                    <section class="home-block hidden" id="homeFilm" aria-labelledby="homeFilmTitle"></section>
+                    <section class="home-block hidden" id="homePhotos" aria-labelledby="homePhotosTitle"></section>
+                    <div class="home-empty hidden" id="homeEmpty"></div>
                 </div>
             </section>
 
