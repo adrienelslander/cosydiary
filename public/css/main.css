@@ -2407,8 +2407,8 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 }
 
 /* Messages : même fond que le reste de l'app */
-.chat-box, .chat-body, .chat-head, .chat-form, .chat-hint { background: var(--bg) !important; }
-.chat-box { box-shadow: none; border-color: var(--line); }
+.chat, .chat-body, .chat-head, .chat-form, .chat-hint { background: var(--bg) !important; }
+.chat { box-shadow: none; border-color: var(--line); }
 
 /* ---------- Finitions Lettre : rétrospective, encadrés, boutons clairs ---------- */
 .recap { --rc-bg: #A4133C; }

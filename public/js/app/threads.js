@@ -58,7 +58,8 @@ function drawReplyThreads() {
         for (let n = target.nextElementSibling; n && n !== row; n = n.nextElementSibling) {
             if (n.matches('[data-msg], .qotd-chat, .typing-row')) { between = true; break; }
         }
-        const direct = !between && ra.left - rb.right > 40;
+        // Bulles de chaque côté : courbe en travers ; sinon (même côté, longs messages) : petit crochet collé à gauche
+        const direct = between ? null : ra.left - rb.right > 40 ? 'across' : 'hook';
         links.push({ from: row.dataset.msg, to: target.dataset.msg, direct, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } });
     });
     if (!links.length) return;
@@ -118,9 +119,15 @@ function drawReplyThreads() {
         const y1 = (l.a.top + l.a.bottom) / 2;
         const y2 = (l.b.top + l.b.bottom) / 2;
         const x1 = l.a.left - 6;
-        const x2 = l.b.right + 9;
-        const pull = Math.min(60, (x1 - x2) / 2);
-        paths += `<path d="M${x1} ${y1} C${x1 - pull} ${y1} ${x2 + pull} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+        if (l.direct === 'hook') {
+            const x2 = l.b.left - 7;
+            const bulge = Math.max(2, Math.min(x1, x2) - 22);
+            paths += `<path d="M${x1} ${y1} C${bulge} ${y1} ${bulge} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+        } else {
+            const x2 = l.b.right + 9;
+            const pull = Math.min(60, (x1 - x2) / 2);
+            paths += `<path d="M${x1} ${y1} C${x1 - pull} ${y1} ${x2 + pull} ${y2} ${x2} ${y2}" marker-end="url(#${maskId}a)"/>`;
+        }
         paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
     });
     // Le masque efface la flèche partout où elle croiserait un élément
