@@ -27,6 +27,20 @@ const state = {
 
 const PAGES = ['home', 'journal', 'album', 'envies', 'films', 'chat', 'nous', 'profile', 'trash'];
 const PAGE_ALIASES = { dashboard: 'home', activities: 'journal', photos: 'album', partner: 'nous' };
+/** Onglets regroupés : chaque onglet du bas rouvre la dernière sous-page consultée */
+const PAGE_GROUPS = { souvenirs: ['journal', 'album'], envies: ['envies', 'films'] };
+const groupOf = (page) => Object.keys(PAGE_GROUPS).find(g => PAGE_GROUPS[g].includes(page)) || null;
+function rememberSubpage(page) {
+    const g = groupOf(page);
+    if (g) { try { localStorage.setItem(`cosy-subpage:${g}`, page); } catch (e) { /* stockage indisponible */ } }
+    $$('[data-group]').forEach(tab => {
+        let sub = null;
+        try { sub = localStorage.getItem(`cosy-subpage:${tab.dataset.group}`); } catch (e) { /* stockage indisponible */ }
+        if (!PAGE_GROUPS[tab.dataset.group].includes(sub)) sub = PAGE_GROUPS[tab.dataset.group][0];
+        tab.dataset.nav = sub;
+        tab.setAttribute('href', `#${sub}`);
+    });
+}
 
 const CATEGORIES = [
     { id: 'sortie', label: 'Sortie', icon: 'ticket' },
@@ -412,10 +426,12 @@ function navigate(page) {
 
 function showPage(page) {
     state.page = page;
+    rememberSubpage(page);
     $$('.page').forEach(p => p.classList.toggle('hidden', p.dataset.page !== page));
     $$('[data-nav]').forEach(a => {
-        // Films est une partie d'« Envies » dans la barre du bas
-        const on = !a.classList.contains('brand') && (a.dataset.nav === page || (page === 'films' && a.dataset.nav === 'envies' && a.classList.contains('tab')));
+        // Onglet regroupé (Souvenirs, Envies) : actif sur chacune de ses sous-pages
+        const group = a.dataset.group;
+        const on = !a.classList.contains('brand') && (group ? PAGE_GROUPS[group].includes(page) : a.dataset.nav === page);
         a.classList.toggle('active', on);
         if (on) a.setAttribute('aria-current', 'page');
         else a.removeAttribute('aria-current');

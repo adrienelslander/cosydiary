@@ -23,7 +23,7 @@ const TOUR_STEPS = [
         page: 'home', target: (phone) => (phone ? '.tabbar' : '.sidebar .nav'),
         title: 'La navigation',
         text: (phone) => (phone
-            ? 'Cette barre vous emmène partout : Accueil, Journal, Album, Envies, Messages et Nous. Votre profil est en haut à droite. Une pastille signale les messages non lus.'
+            ? 'Cette barre vous emmène partout : Accueil, Souvenirs (journal et album), Envies (envies et films), Messages et Nous. Chaque onglet rouvre la dernière sous-page consultée. Votre profil est en haut à droite. Une pastille signale les messages non lus.'
             : 'Ce menu vous emmène partout. Astuce : les touches 1 à 7 du clavier ouvrent directement chaque page.')
     },
     {
@@ -44,7 +44,7 @@ const TOUR_STEPS = [
         text: 'Vos photos se rangent toutes seules par date : elle est lue dans la photo, ou ajoutée à la main. « À dater » retrouve celles qui n\'en ont pas. Touchez une photo pour l\'agrandir, la mettre en favorite ou la dater.'
     },
     {
-        page: 'envies', target: (phone) => (phone ? '.tabbar [data-nav="envies"]' : '.sidebar [data-nav="envies"]'),
+        page: 'envies', target: (phone) => (phone ? '.tabbar [data-group="envies"]' : '.sidebar [data-nav="envies"]'),
         title: 'Nos envies',
         text: 'Ce que vous rêvez de faire ensemble ; une envie réalisée peut devenir un souvenir. En haut, « Films » : vos films à regarder, à cocher une fois vus avec une note chacun.'
     },

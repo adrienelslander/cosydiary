@@ -241,6 +241,10 @@
                         <h1 class="page-title">Nos souvenirs</h1>
                         <p class="page-sub" id="journalSub">Tous les moments partagés ensemble</p>
                     </div>
+                    <nav class="segmented page-switch" aria-label="Journal ou album">
+                        <a href="#journal" data-nav="journal"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-book"/></svg>Journal</a>
+                        <a href="#album" data-nav="album"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-image"/></svg>Album</a>
+                    </nav>
                     <div class="page-head-actions">
                         <div class="segmented" role="group" aria-label="Affichage du journal">
                             <button type="button" data-journal-view="list" class="active" aria-pressed="true"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-book"/></svg>Liste</button>
@@ -273,6 +277,10 @@
                         <h1 class="page-title">Nos photos</h1>
                         <p class="page-sub" id="albumSub">Vos souvenirs en images, dans l'ordre chronologique</p>
                     </div>
+                    <nav class="segmented page-switch" aria-label="Journal ou album">
+                        <a href="#journal" data-nav="journal"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-book"/></svg>Journal</a>
+                        <a href="#album" data-nav="album"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-image"/></svg>Album</a>
+                    </nav>
                     <button class="btn btn-primary" data-action="upload-photos"><svg class="ic ic-sm"><use href="#i-upload"/></svg>Ajouter des photos</button>
                 </div>
                 <div class="toolbar">
@@ -614,9 +622,8 @@
         <!-- Barre d'onglets (mobile) -->
         <nav class="tabbar" aria-label="Navigation">
             <a class="tab" href="#home" data-nav="home"><svg class="ic"><use href="#i-home"/></svg>Accueil</a>
-            <a class="tab" href="#journal" data-nav="journal"><svg class="ic"><use href="#i-book"/></svg>Journal</a>
-            <a class="tab" href="#album" data-nav="album"><svg class="ic"><use href="#i-image"/></svg>Album</a>
-            <a class="tab" href="#envies" data-nav="envies"><svg class="ic"><use href="#i-wish"/></svg>Envies</a>
+            <a class="tab" href="#journal" data-nav="journal" data-group="souvenirs"><svg class="ic"><use href="#i-book"/></svg>Souvenirs</a>
+            <a class="tab" href="#envies" data-nav="envies" data-group="envies"><svg class="ic"><use href="#i-wish"/></svg>Envies</a>
             <a class="tab" href="#chat" data-nav="chat"><svg class="ic"><use href="#i-chat"/></svg>Messages<span class="nav-badge hidden" data-unread>0</span></a>
             <a class="tab" href="#nous" data-nav="nous"><svg class="ic"><use href="#i-couple"/></svg>Nous</a>
         </nav>

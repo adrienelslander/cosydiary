@@ -31,6 +31,40 @@ async function ownedFilm(req, res) {
     return rows[0];
 }
 
+/**
+ * Films ajoutés sans affiche (avant la clé TMDB, ou recherche indisponible) :
+ * complétés une fois, en arrière-plan, puis l'écran se met à jour tout seul.
+ */
+const triedPoster = new Set();
+let enriching = false;
+async function enrichMissingPosters(user, films) {
+    if (!tmdb.enabled() || enriching) return;
+    const todo = films.filter(f => !f.poster && !triedPoster.has(f.id));
+    if (!todo.length) return;
+    enriching = true;
+    let changed = 0;
+    try {
+        for (const f of todo) {
+            triedPoster.add(f.id);
+            try {
+                const m = await tmdb.bestMatch(f.title, f.year);
+                if (!m || !m.posterPath) continue;
+                const d = await tmdb.details(m.tmdbId);
+                const poster = await tmdb.savePoster(d.posterPath);
+                if (!poster) continue;
+                await promisePool.query(
+                    'UPDATE films SET tmdb_id = ?, poster = ?, year = COALESCE(year, ?), overview = COALESCE(overview, ?), genres = COALESCE(genres, ?) WHERE id = ? AND poster IS NULL',
+                    [d.tmdbId, poster, d.year, d.overview, d.genres, f.id]
+                );
+                changed++;
+            } catch (e) { /* on réessaiera au prochain démarrage */ }
+        }
+    } finally {
+        enriching = false;
+    }
+    if (changed) realtime.changed(user, 'films');
+}
+
 /** Liste avec les notes de chacun */
 router.get('/', async (req, res) => {
     try {
@@ -49,6 +83,7 @@ router.get('/', async (req, res) => {
              FROM film_ratings r JOIN users u ON u.id = r.user_id WHERE r.film_id IN (?)`,
             [ids]
         ) : [[]];
+        enrichMissingPosters({ ...req.user, socketId: null }, films).catch(() => {});
         res.json({
             tmdb: tmdb.enabled(),
             films: films.map(f => ({
@@ -96,7 +131,13 @@ router.post('/', async (req, res) => {
         let overview = null;
         let genres = null;
         let poster = null;
-        const tmdbId = Number(req.body.tmdbId) || null;
+        let tmdbId = Number(req.body.tmdbId) || null;
+        let guessed = false;
+        // Titre tapé sans choisir dans la liste : on cherche le film le plus probable
+        if (!tmdbId && title && tmdb.enabled()) {
+            const m = await tmdb.bestMatch(title, year).catch(() => null);
+            if (m) { tmdbId = m.tmdbId; guessed = true; }
+        }
         if (tmdbId && tmdb.enabled()) {
             try {
                 const d = await tmdb.details(tmdbId);
@@ -109,6 +150,7 @@ router.post('/', async (req, res) => {
         }
         if (!title) return res.status(400).json({ error: 'Indiquez le titre du film.' });
         if (year && (year < 1880 || year > 2100)) year = null;
+        if (guessed && !poster) tmdbId = null; // rien de fiable trouvé : on garde le titre tel quel
         const [dup] = await promisePool.query(
             'SELECT id FROM films WHERE couple_id = ? AND deleted_at IS NULL AND (tmdb_id = ? OR LOWER(title) = LOWER(?)) LIMIT 1',
             [req.user.coupleId, tmdbId || -1, title]
