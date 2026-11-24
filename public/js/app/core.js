@@ -220,22 +220,50 @@ async function logout(callApi = true) {
 // ==========================================================
 // Toasts, modales, confirmation
 // ==========================================================
+/**
+ * Retours discrets :
+ *  - réussite : une petite coche qui se dessine puis s'efface ;
+ *  - réussite annulable : la coche et un petit bouton (« Annuler ») ;
+ *  - erreur : une courte pastille avec le message (il faut savoir ce qui a échoué) ;
+ *  - info (« info ») : rien à l'écran, seulement annoncé aux lecteurs d'écran.
+ * Le texte complet est toujours annoncé par VoiceOver / TalkBack.
+ */
 function toast(message, type = 'success', action = null) {
+    const box = $('#toasts');
+    const say = document.createElement('span');
+    say.className = 'sr-only';
+    say.textContent = message;
+    box.appendChild(say);
+    setTimeout(() => say.remove(), 4000);
+    if (type === 'info') return;
+
     const el = document.createElement('div');
-    el.className = `toast ${type}`;
-    const text = document.createElement('span');
-    text.textContent = message;
-    el.appendChild(text);
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
+    if (type === 'error') {
+        el.className = 'toast error';
+        el.setAttribute('aria-hidden', 'true');
+        el.innerHTML = `${icon('alert', 'ic-sm')}<span></span>`;
+        el.querySelector('span').textContent = message;
+    } else {
+        // Une seule coche à la fois : on remplace la précédente
+        $$('.toast.tick', box).forEach(t => t.remove());
+        el.className = 'toast tick';
+        el.setAttribute('aria-hidden', 'true');
+        el.innerHTML = '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+    }
     if (action) {
         const btn = document.createElement('button');
         btn.className = 'toast-action';
+        btn.type = 'button';
         btn.textContent = action.label;
+        btn.setAttribute('aria-label', `${action.label} : ${message}`);
         btn.addEventListener('click', () => { close(); action.onClick(); });
+        el.removeAttribute('aria-hidden');
         el.appendChild(btn);
+        el.classList.add('with-action');
     }
-    $('#toasts').appendChild(el);
-    setTimeout(close, action ? 7000 : 3500);
+    box.appendChild(el);
+    setTimeout(close, action ? 6000 : type === 'error' ? 3800 : 1300);
 }
 
 /** Toast « Placé dans la corbeille » avec un bouton Annuler */

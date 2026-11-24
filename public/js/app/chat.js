@@ -14,7 +14,7 @@ function initSocket() {
     });
     socket.on('session-revoked', () => refreshMe());
     socket.on('link-request', (d) => {
-        toast(`${d.from} souhaite relier son compte au vôtre`);
+        toast(`${d.from} souhaite relier son compte au vôtre`, 'info');
         if (state.page === 'nous') loadNous();
     });
     socket.on('authenticated', (data) => {
@@ -36,7 +36,7 @@ function initSocket() {
         if (state.page === 'chat' && document.visibilityState === 'visible') {
             api('/api/chat/mark-read', { method: 'POST' }).catch(() => {});
         } else {
-            toast(m.kind === 'mood' ? moodSentence(m.content, false, m.sender_name) : `${m.sender_name} : ${messageExcerpt(m, 60)}`);
+            toast(m.kind === 'mood' ? moodSentence(m.content, false, m.sender_name) : `${m.sender_name} : ${messageExcerpt(m, 60)}`, 'info');
             refreshUnread();
         }
     });
@@ -78,7 +78,7 @@ function initSocket() {
         if (d.type === 'profile') { refreshMe(); return; }
         if (d.type === 'question') { if (state.page === 'chat') loadQotd(); return; }
         if (d.by !== state.user?.id && d.type === 'photos' && state.page !== 'album') {
-            toast(`${d.byName} a mis à jour l'album`);
+            toast(`${d.byName} a mis à jour l'album`, 'info');
         }
         refreshCurrentPage();
     });
