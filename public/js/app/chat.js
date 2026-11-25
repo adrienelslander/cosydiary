@@ -457,39 +457,13 @@ function bindChatInput() {
         sendMessage();
     });
 
-    // Appui long sur un message (téléphone) → actions
-    // Tant que le doigt reste posé après l'ouverture, iOS ne doit ni sélectionner
-    // le texte de la feuille qui apparaît dessous, ni « cliquer » dessus au relâchement.
-    let pressTimer = null;
-    let pressFired = false;
-    const noSelect = (e) => e.preventDefault();
-    const endPress = (e) => {
-        clearTimeout(pressTimer);
-        if (!pressFired) return;
-        pressFired = false;
-        if (e.type === 'touchend' && e.cancelable) e.preventDefault(); // pas de clic fantôme
-        document.removeEventListener('selectstart', noSelect);
-        window.getSelection()?.removeAllRanges();
-    };
-    body.addEventListener('touchstart', (e) => {
-        const msg = e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row), .chat-system[data-msg]:not(.pending)');
-        if (!msg || isDrawingArrows() || e.target.closest('a, .rx-row')) return;
-        pressTimer = setTimeout(() => {
-            pressFired = true;
-            document.addEventListener('selectstart', noSelect);
-            window.getSelection()?.removeAllRanges();
-            navigator.vibrate?.(12);
-            openMessageActions(msg.dataset.msg);
-        }, 450);
-    }, { passive: true });
-    body.addEventListener('touchmove', () => { if (!pressFired) clearTimeout(pressTimer); }, { passive: true });
-    body.addEventListener('touchend', endPress, { passive: false });
-    body.addEventListener('touchcancel', endPress, { passive: true });
+    // Appui long sur un message (téléphone) : géré avec les flèches (arrows.js) —
+    // maintenu sans glisser → actions ; maintenu puis glissé → une flèche.
     body.addEventListener('contextmenu', (e) => {
         const msg = e.target.closest('.msg[data-msg]:not(.pending), .chat-system[data-msg]:not(.pending)');
         if (!msg || e.target.closest('a')) return;
-        if (isDrawingArrows()) { e.preventDefault(); return; }
         e.preventDefault();
+        if (isInking() || e.pointerType === 'touch' || (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents)) return; // au doigt : géré par l'appui long
         openMessageActions(msg.dataset.msg);
     });
 
@@ -524,7 +498,7 @@ function bindChatInput() {
  */
 function bindMessageGestures(body) {
     const target = (e) => {
-        if (isDrawingArrows() || e.target.closest('a, button, .voice, .rx-row')) return null;
+        if (isInking() || e.target.closest('a, button, .voice, .rx-row')) return null;
         return e.target.closest('.msg[data-msg]:not(.pending):not(.typing-row), .chat-system[data-msg]:not(.pending)');
     };
     const tap = (msg) => heartTap('message', msg.dataset.msg);
@@ -553,7 +527,7 @@ function bindMessageGestures(body) {
         const msg = target(e);
         if (!msg || e.touches.length > 1) { touch = null; return; }
         const t = e.touches[0];
-        touch = { msg, x: t.clientX, y: t.clientY, moved: false };
+        touch = { msg, x: t.clientX, y: t.clientY, moved: false, at: Date.now() };
     }, { passive: true });
     body.addEventListener('touchmove', (e) => {
         if (!touch) return;
@@ -564,7 +538,7 @@ function bindMessageGestures(body) {
         lastTouchAt = Date.now();
         const s = touch;
         touch = null;
-        if (!s || s.moved) return;
+        if (!s || s.moved || Date.now() - s.at > 280) return; // un appui long n'est pas un tap
         // Tap simple : double-tap = cœur ; pendant un combo, chaque tap ajoute un cœur
         const id = s.msg.dataset.msg;
         const now = Date.now();

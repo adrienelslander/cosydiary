@@ -1,32 +1,33 @@
 /* ============================================================
    Flèches dessinées à la main dans la conversation
-   Avec le crayon (en-tête de la conversation), on trace au doigt
-   une flèche qui part d'un message et arrive sur un autre : boucles,
-   cœurs, zigzags… tout est permis, seuls le départ et l'arrivée
-   comptent. Le tracé est adouci, la pointe posée dans l'axe de la
-   fin du trait, et la flèche est coupée partout où elle passerait
-   sur un élément (bulle, heure, humeur, carte…).
-   - un trait commencé sur un message dessine ; commencé dans le
-     vide, il fait défiler la conversation ;
-   - près du haut ou du bas, la conversation défile toute seule ;
-   - le mode crayon se ferme après chaque flèche ;
-   - en mode crayon, toucher une de ses flèches permet de l'effacer
-     (seul son auteur le peut) ;
-   - aucune notification : l'autre la voit en ouvrant la conversation.
+   Geste direct, sans mode à activer :
+   - on maintient un message un court instant : il se soulève ;
+   - on glisse : la flèche se trace sous le doigt (boucles, cœurs,
+     zigzags… tout est permis) ; on relâche sur un autre message ;
+   - relâcher sans avoir bougé ouvre les actions du message ;
+   - un glissé rapide, lui, fait défiler la conversation ;
+   - à la souris : cliquer sur un message et glisser.
+   Le tracé est rééchantillonné puis lissé (le tremblement du doigt
+   disparaît, la forme reste), la pointe suit la fin du trait, et la
+   flèche est coupée partout où elle passerait sur un élément.
+   Toucher une de ses flèches (dans un espace libre) propose de
+   l'effacer ; seul son auteur le peut. Aucune notification.
    Le tracé est enregistré par rapport aux deux messages reliés
-   (voir lib/arrows.js) : chez l'autre, la forme s'étire pour que
-   ses deux bouts retombent sur les bons messages.
+   (voir lib/arrows.js) : chez l'autre, il s'étire pour retomber sur
+   les bons messages, en miroir (sa conversation est inversée).
    ============================================================ */
 
 const ARROW_GAP = 5;          // espace laissé autour des éléments traversés
 const ARROW_TIP = 12;         // dernier tronçon tout droit, dans l'axe de la pointe
 const ARROW_REACH = 24;       // tolérance autour d'une bulle pour commencer / finir
+const ARROW_HOLD = 320;       // appui avant que le message se soulève (ms)
 const ARROW_EDGE = 36;        // zone de défilement automatique (haut et bas)
 const ARROW_DWELL = 300;      // il faut y rester un instant : finir sur un message près du bord ne fait pas défiler
-const arrowsUi = { drawing: false, ink: null, frame: 0, sel: null };
+const arrowsUi = { ink: null, hold: null, frame: 0, sel: null, shapes: [] };
 state.arrows = state.arrows || [];
 
-const isDrawingArrows = () => arrowsUi.drawing;
+/** Un appui long ou un tracé est en cours (les autres gestes du message s'effacent) */
+const isInking = () => !!(arrowsUi.ink || arrowsUi.hold?.armed);
 
 /* ---------- Données ---------- */
 async function loadArrows() {
@@ -35,6 +36,7 @@ async function loadArrows() {
         const temps = state.arrows.filter(a => typeof a.id === 'string');
         state.arrows = [...data.arrows, ...temps];
         scheduleArrows();
+        arrowTipOnce();
     } catch (e) { /* hors ligne : les flèches reviendront */ }
 }
 
@@ -86,6 +88,48 @@ function simplifyPath(pts, eps) {
         if (far > eps && best > 0) { keep[best] = 1; stack.push([i, best], [best, j]); }
     }
     return pts.filter((_, k) => keep[k]);
+}
+
+/** Points espacés régulièrement le long du tracé */
+function resamplePath(pts, step) {
+    const out = [pts[0]];
+    let need = step;
+    for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1];
+        const b = pts[k];
+        const len = dist(a, b);
+        let at = need;
+        while (at <= len) { out.push(lerpPt(a, b, at / len)); at += step; }
+        need = at - len;
+    }
+    const last = pts[pts.length - 1];
+    if (dist(out[out.length - 1], last) > step * 0.35) out.push(last); else out[out.length - 1] = last;
+    return out;
+}
+
+/** Lissage gaussien ; les deux bouts restent exactement en place */
+function gaussPath(pts, sigma) {
+    const n = pts.length;
+    if (n < 3 || sigma <= 0) return pts;
+    const R = Math.ceil(sigma * 2.5);
+    const w = Array.from({ length: R + 1 }, (_, i) => Math.exp(-(i * i) / (2 * sigma * sigma)));
+    return pts.map((p, i) => {
+        const r = Math.min(R, i, n - 1 - i);
+        if (!r) return p;
+        let sx = 0, sy = 0, sw = 0;
+        for (let j = -r; j <= r; j++) {
+            const q = pts[i + j];
+            const k = w[Math.abs(j)];
+            sx += q[0] * k; sy += q[1] * k; sw += k;
+        }
+        return [sx / sw, sy / sw];
+    });
+}
+
+/** Tracé du doigt → courbe propre : régulière, sans tremblement, forme conservée */
+function smoothStroke(pts, sigma = 2.4) {
+    if (pts.length < 3) return pts.slice();
+    return simplifyPath(gaussPath(resamplePath(pts, 4), sigma), 0.3);
 }
 
 /** Courbe douce passant par tous les points (Catmull-Rom → Bézier) */
@@ -200,24 +244,25 @@ function drawArrows() {
     const body = $('#chatBody');
     if (!body || state.page !== 'chat') return;
     body.querySelector('.chat-arrows')?.remove();
+    arrowsUi.shapes = [];
     if (!state.arrows.length) return;
     const rel = bodyRelFn(body);
     const width = body.clientWidth;
     const me = state.user?.id;
 
     let lines = '';
-    let hits = '';
+    arrowsUi.shapes = [];
     const labels = [];
     state.arrows.forEach(a => {
         const placed = placeArrow(a, rel, width);
         if (!placed) return;
-        const pts = trimArrow(placed.pts, placed.ra, placed.rb);
+        const pts = trimArrow(smoothStroke(placed.pts, 1.2), placed.ra, placed.rb);
         if (!pts || pts.length < 2) return;
         const d = arrowD(pts);
         const mine = a.user_id === me;
         const cls = `${mine ? 'mine' : 'theirs'}${arrowsUi.sel === a.id ? ' selected' : ''}`;
         lines += `<path class="arrow-line ${cls}" d="${d}" marker-end="url(#ARROWID${mine ? 'm' : 't'})"/><circle class="arrow-dot ${cls}" cx="${r1(pts[0][0])}" cy="${r1(pts[0][1])}" r="2.2"/>`;
-        if (mine && arrowsUi.drawing && typeof a.id === 'number') hits += `<path class="arrow-hit" data-arrow="${a.id}" d="${d}"/>`;
+        if (mine && typeof a.id === 'number') arrowsUi.shapes.push({ id: a.id, pts });
         labels.push(arrowLabel(a));
     });
     if (!lines) return;
@@ -241,22 +286,11 @@ function drawArrows() {
         <mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="${body.scrollWidth}" height="${body.scrollHeight}">
             <rect width="100%" height="100%" fill="#fff"/><g fill="#000">${holes}</g>
         </mask></defs>
-        <g mask="url(#${id})">${lines.replace(/ARROWID/g, id)}</g>${hits}`;
+        <g mask="url(#${id})">${lines.replace(/ARROWID/g, id)}</g>`;
     body.append(svg);
 }
 
-/* ---------- Mode crayon ---------- */
-function setDrawing(on) {
-    arrowsUi.drawing = on;
-    $('#chatBox').classList.toggle('drawing', on);
-    $('#drawBar').classList.toggle('hidden', !on);
-    const btn = $('#chatDraw');
-    btn.classList.toggle('active', on);
-    btn.setAttribute('aria-pressed', String(on));
-    if (!on) { cancelInk(); hideArrowErase(); }
-    scheduleArrows();
-}
-
+/* ---------- Tracer ---------- */
 /** Message (et sa bulle) sous le doigt, avec un peu de tolérance autour de la bulle */
 function arrowTargetAt(x, y) {
     const el = document.elementFromPoint(x, y);
@@ -266,7 +300,7 @@ function arrowTargetAt(x, y) {
     if (!anchor) return null;
     const r = anchor.getBoundingClientRect();
     if (!inRect([x, y], growRect(r, ARROW_REACH))) return null;
-    return { id: Number(row.dataset.msg) };
+    return { id: Number(row.dataset.msg), row };
 }
 
 function contentPoint(body, x, y) {
@@ -274,27 +308,35 @@ function contentPoint(body, x, y) {
     return [x - b.left + body.scrollLeft, y - b.top + body.scrollTop];
 }
 
-function startInk(e, from) {
+function startInk(from, x, y) {
     const body = $('#chatBody');
     const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
     svg.setAttribute('class', 'chat-ink');
     svg.setAttribute('aria-hidden', 'true');
-    svg.setAttribute('width', body.scrollWidth);
-    svg.setAttribute('height', body.scrollHeight);
     svg.innerHTML = '<path/>';
     body.append(svg);
-    arrowsUi.ink = { from, pid: e.pointerId, pts: [contentPoint(body, e.clientX, e.clientY)], x: e.clientX, y: e.clientY, svg, raf: 0 };
-    try { body.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-    navigator.vibrate?.(8);
+    arrowsUi.ink = { from, pts: [contentPoint(body, x, y)], x, y, svg, raf: 0, edgeSince: 0 };
+    document.addEventListener('selectstart', preventSelect);
+    window.getSelection()?.removeAllRanges();
+    hideArrowErase();
     autoScrollInk();
 }
 
+const preventSelect = (e) => e.preventDefault();
+
 function addInkPoint(x, y) {
     const ink = arrowsUi.ink;
-    const body = $('#chatBody');
-    const p = contentPoint(body, x, y);
-    if (dist(p, ink.pts[ink.pts.length - 1]) < 2) return;
+    const p = contentPoint($('#chatBody'), x, y);
+    if (dist(p, ink.pts[ink.pts.length - 1]) < 1.5) return;
     ink.pts.push(p);
+}
+
+function moveInk(x, y, list) {
+    const ink = arrowsUi.ink;
+    (list && list.length ? list : [{ clientX: x, clientY: y }]).forEach(ev => addInkPoint(ev.clientX, ev.clientY));
+    ink.x = x;
+    ink.y = y;
+    paintInk();
 }
 
 function paintInk() {
@@ -304,7 +346,7 @@ function paintInk() {
     if (!ink.svg.isConnected) body.append(ink.svg);
     ink.svg.setAttribute('width', body.scrollWidth);
     ink.svg.setAttribute('height', body.scrollHeight);
-    const pts = ink.pts.length > 2 ? simplifyPath(ink.pts, 0.8) : ink.pts;
+    const pts = smoothStroke(ink.pts);
     ink.svg.firstChild.setAttribute('d', pts.length > 1 ? smoothD(pts) : `M${pt(pts[0])} l0.1 0`);
 }
 
@@ -332,6 +374,7 @@ function cancelInk(fade = false) {
     if (!ink) return;
     arrowsUi.ink = null;
     cancelAnimationFrame(ink.raf);
+    document.removeEventListener('selectstart', preventSelect);
     if (fade && !lessMotion()) {
         ink.svg.classList.add('fade');
         setTimeout(() => ink.svg.remove(), 400);
@@ -346,12 +389,12 @@ function inkLength(pts) {
     return l;
 }
 
-async function finishInk(e) {
+async function finishInk(x, y) {
     const ink = arrowsUi.ink;
     if (!ink) return;
-    addInkPoint(e.clientX, e.clientY);
-    const to = arrowTargetAt(e.clientX, e.clientY);
-    if (!to || to.id === ink.from.id || ink.pts.length < 3) {
+    addInkPoint(x, y);
+    const to = arrowTargetAt(x, y);
+    if (!to || to.id === ink.from.id || inkLength(ink.pts) < 12) {
         const long = inkLength(ink.pts) > 40;
         cancelInk(true);
         if (long && !to) toast('Terminez la flèche sur un message', 'hint');
@@ -364,25 +407,26 @@ async function finishInk(e) {
     if (!A || !B) { cancelInk(true); return; }
     const ra = rel(A.getBoundingClientRect());
     const rb = rel(B.getBoundingClientRect());
-    const first = ink.pts[0];
-    const last = ink.pts[ink.pts.length - 1];
+    const smooth = smoothStroke(ink.pts);
+    const first = smooth[0];
+    const last = smooth[smooth.length - 1];
     const frac = (p, r) => [
         Math.max(-0.4, Math.min(1.4, (p[0] - r.left) / Math.max(1, r.right - r.left))),
         Math.max(-0.4, Math.min(1.4, (p[1] - r.top) / Math.max(1, r.bottom - r.top)))
     ];
     const width = body.clientWidth;
-    let eps = 1.2;
-    let simple = simplifyPath(ink.pts, eps);
-    while (simple.length > 380) { eps *= 1.5; simple = simplifyPath(ink.pts, eps); }
+    let eps = 0.3;
+    let simple = smooth;
+    while (simple.length > 380) { eps *= 1.5; simple = simplifyPath(smooth, eps); }
     const shape = {
         a: frac(first, ra), b: frac(last, rb), w: width, dy: last[1] - first[1],
-        p: simple.map(([x, y]) => [x / width, y - first[1]])
+        p: simple.map(([px, py]) => [px / width, py - first[1]])
     };
     const temp = { id: `tmp${Date.now()}`, user_id: state.user.id, from_id: ink.from.id, to_id: to.id, shape };
     state.arrows.push(temp);
     cancelInk();
     navigator.vibrate?.(10);
-    setDrawing(false);
+    scheduleArrows();
     try {
         const saved = await api('/api/chat/arrows', { method: 'POST', body: { from: temp.from_id, to: temp.to_id, shape } });
         state.arrows = state.arrows.filter(a => a !== temp);
@@ -395,17 +439,39 @@ async function finishInk(e) {
 }
 
 /* ---------- Effacer une de ses flèches ---------- */
-function showArrowErase(id, e) {
+function distToPolyline(p, pts) {
+    let best = Infinity;
+    for (let k = 1; k < pts.length; k++) {
+        const a = pts[k - 1];
+        const b = pts[k];
+        const l2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / l2));
+        best = Math.min(best, dist(p, lerpPt(a, b, t)));
+    }
+    return best;
+}
+
+/** Une de mes flèches passe-t-elle sous ce point (contenu de la conversation) ? */
+function myArrowNear(p) {
+    let best = null;
+    arrowsUi.shapes.forEach(sh => {
+        const d = distToPolyline(p, sh.pts);
+        if (d < 16 && (!best || d < best.d)) best = { id: sh.id, d };
+    });
+    return best?.id ?? null;
+}
+
+function showArrowErase(id, x, y) {
     hideArrowErase();
     const body = $('#chatBody');
     arrowsUi.sel = id;
-    const [x, y] = contentPoint(body, e.clientX, e.clientY);
+    const [cx, cy] = contentPoint(body, x, y);
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'arrow-erase';
     btn.innerHTML = `${icon('trash', 'ic-sm')}<span>Effacer</span>`;
-    btn.style.left = `${Math.max(60, Math.min(body.clientWidth - 60, x))}px`;
-    btn.style.top = `${Math.max(body.scrollTop + 56, Math.min(body.scrollTop + body.clientHeight - 8, y))}px`;
+    btn.style.left = `${Math.max(60, Math.min(body.clientWidth - 60, cx))}px`;
+    btn.style.top = `${Math.max(body.scrollTop + 56, Math.min(body.scrollTop + body.clientHeight - 8, cy))}px`;
     btn.addEventListener('click', async (ev) => {
         ev.stopPropagation();
         hideArrowErase();
@@ -424,56 +490,131 @@ function hideArrowErase() {
     if (arrowsUi.sel !== null) { arrowsUi.sel = null; scheduleArrows(); }
 }
 
-/* ---------- Branchements ---------- */
+/* ---------- Appui long → soulever → glisser ---------- */
+function liftRow(row, on) {
+    row?.classList.toggle('lifted', on);
+}
+
+function endHold() {
+    const h = arrowsUi.hold;
+    if (!h) return;
+    clearTimeout(h.timer);
+    liftRow(h.target.row, false);
+    arrowsUi.hold = null;
+}
+
+/** Première fois : comment relier deux messages */
+function arrowTipOnce() {
+    try {
+        if (localStorage.getItem('cosy-arrow-tip')) return;
+        localStorage.setItem('cosy-arrow-tip', '1');
+    } catch (e) { return; }
+    setTimeout(() => toast('Astuce : maintenez un message, puis glissez jusqu\'à un autre pour les relier', 'hint'), 1200);
+}
+
 (function bindArrows() {
     const body = $('#chatBody');
     if (!body) return;
+    const blocked = (t) => t.closest('a, button, .rx-row, .arrow-erase');
 
-    $('#chatDraw').addEventListener('click', () => {
-        setDrawing(!arrowsUi.drawing);
-        if (arrowsUi.drawing) $('#chatInput').blur();
-    });
-    $('#drawDone').addEventListener('click', () => setDrawing(false));
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && arrowsUi.drawing) { e.stopPropagation(); setDrawing(false); }
-    }, true);
+    // --- Téléphone : maintenir, puis glisser ---
+    body.addEventListener('touchstart', (e) => {
+        endHold();
+        if (e.touches.length > 1 || arrowsUi.ink || blocked(e.target)) return;
+        const t = e.touches[0];
+        const target = arrowTargetAt(t.clientX, t.clientY);
+        if (!target) return;
+        const hold = { target, x: t.clientX, y: t.clientY, armed: false };
+        hold.timer = setTimeout(() => {
+            hold.armed = true;
+            liftRow(target.row, true);
+            window.getSelection()?.removeAllRanges();
+            navigator.vibrate?.(12);
+        }, ARROW_HOLD);
+        arrowsUi.hold = hold;
+    }, { passive: true });
 
-    body.addEventListener('pointerdown', (e) => {
-        if (!arrowsUi.drawing || arrowsUi.ink || (e.pointerType === 'mouse' && e.button !== 0)) return;
-        if (e.target.closest('.arrow-erase')) return;
-        const hit = e.target.closest('.arrow-hit');
-        if (hit) {
-            e.preventDefault();
-            e.stopPropagation();
-            showArrowErase(Number(hit.dataset.arrow), e);
+    body.addEventListener('touchmove', (e) => {
+        const h = arrowsUi.hold;
+        const t = e.touches[0];
+        if (arrowsUi.ink) {
+            if (e.cancelable) e.preventDefault();
+            moveInk(t.clientX, t.clientY);
             return;
         }
-        hideArrowErase();
-        const from = arrowTargetAt(e.clientX, e.clientY);
-        if (!from) return; // dans le vide : la conversation défile normalement
-        e.preventDefault();
-        e.stopPropagation();
-        startInk(e, from);
-    }, true);
+        if (!h) return;
+        const moved = Math.hypot(t.clientX - h.x, t.clientY - h.y);
+        if (!h.armed) {
+            if (moved > 8) endHold(); // glissé rapide : on fait défiler
+            return;
+        }
+        if (e.cancelable) e.preventDefault(); // soulevé : plus de défilement
+        if (moved > 6) {
+            const from = h.target;
+            liftRow(from.row, false);
+            clearTimeout(h.timer);
+            arrowsUi.hold = null;
+            startInk(from, h.x, h.y);
+            moveInk(t.clientX, t.clientY);
+        }
+    }, { passive: false });
+
+    body.addEventListener('touchend', (e) => {
+        const t = e.changedTouches[0];
+        if (arrowsUi.ink) {
+            if (e.cancelable) e.preventDefault();
+            finishInk(t.clientX, t.clientY);
+            return;
+        }
+        const h = arrowsUi.hold;
+        if (h?.armed) {
+            // Maintenu sans glisser : les actions du message
+            if (e.cancelable) e.preventDefault(); // pas de clic fantôme
+            endHold();
+            openMessageActions(String(h.target.id));
+            return;
+        }
+        endHold();
+    }, { passive: false });
+
+    body.addEventListener('touchcancel', () => { endHold(); cancelInk(true); }, { passive: true });
+
+    // --- Souris : cliquer sur un message et glisser ---
+    let mouse = null;
+    body.addEventListener('pointerdown', (e) => {
+        if (e.pointerType !== 'mouse' || e.button !== 0 || arrowsUi.ink || blocked(e.target)) return;
+        const target = arrowTargetAt(e.clientX, e.clientY);
+        if (!target) return;
+        e.preventDefault(); // pas de sélection de texte en glissant
+        mouse = { target, x: e.clientX, y: e.clientY, id: e.pointerId };
+    });
     body.addEventListener('pointermove', (e) => {
-        const ink = arrowsUi.ink;
-        if (!ink || e.pointerId !== ink.pid) return;
-        e.preventDefault();
-        const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-        (list.length ? list : [e]).forEach(ev => addInkPoint(ev.clientX, ev.clientY));
-        ink.x = e.clientX;
-        ink.y = e.clientY;
-        paintInk();
-    }, true);
+        if (e.pointerType !== 'mouse') return;
+        if (arrowsUi.ink) { moveInk(e.clientX, e.clientY, e.getCoalescedEvents?.()); return; }
+        if (!mouse || Math.hypot(e.clientX - mouse.x, e.clientY - mouse.y) < 6) return;
+        try { body.setPointerCapture(mouse.id); } catch (err) { /* ignore */ }
+        startInk(mouse.target, mouse.x, mouse.y);
+        moveInk(e.clientX, e.clientY);
+        mouse = null;
+    });
     body.addEventListener('pointerup', (e) => {
-        if (arrowsUi.ink && e.pointerId === arrowsUi.ink.pid) finishInk(e);
+        if (e.pointerType !== 'mouse') return;
+        mouse = null;
+        if (arrowsUi.ink) finishInk(e.clientX, e.clientY);
+    });
+
+    // --- Toucher une de ses flèches (dans un espace libre) : l'effacer ---
+    body.addEventListener('click', (e) => {
+        if (e.target.closest('.arrow-erase')) return;
+        if (e.target.closest('.msg-main, .chat-system-in, .qotd-chat, a, button')) { hideArrowErase(); return; }
+        const id = myArrowNear(contentPoint(body, e.clientX, e.clientY));
+        if (id !== null) showArrowErase(id, e.clientX, e.clientY);
+        else hideArrowErase();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && (arrowsUi.ink || arrowsUi.sel !== null)) { e.stopPropagation(); cancelInk(true); hideArrowErase(); }
     }, true);
-    body.addEventListener('pointercancel', (e) => {
-        if (arrowsUi.ink && e.pointerId === arrowsUi.ink.pid) cancelInk(true);
-    }, true);
-    // Pas de sélection de texte ni de loupe pendant le dessin
-    body.addEventListener('selectstart', (e) => { if (arrowsUi.drawing) e.preventDefault(); });
-    body.addEventListener('touchmove', (e) => { if (arrowsUi.ink && e.cancelable) e.preventDefault(); }, { passive: false });
 
     // Redessiner quand la conversation change (nouveau message, réaction, taille, rotation…)
     const ours = (n) => n.classList && (n.classList.contains('chat-arrows') || n.classList.contains('chat-ink') || n.classList.contains('arrow-erase'));

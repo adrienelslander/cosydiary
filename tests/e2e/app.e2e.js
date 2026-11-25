@@ -145,7 +145,6 @@ test('messages : temps réel, flèche dessinée, double-tap cœur en combo, réa
     await adrien.waitForSelector('.msg.them .bubble:text("Coucou toi")');
     await hannah.waitForSelector('.msg.me[data-msg] .bubble:text("Coucou toi")');
     await hannah.waitForFunction(() => /^\d+$/.test([...document.querySelectorAll('.msg.me[data-msg]')].pop().dataset.msg));
-    await hannah.click('#chatDraw');
     const box = async (sel) => (await hannah.locator(sel).last().boundingBox());
     const from = await box('.msg.me .bubble');
     const to = await box('.msg.them .bubble');
@@ -165,25 +164,33 @@ test('messages : temps réel, flèche dessinée, double-tap cœur en combo, réa
     assert.strictEqual(arrow?.from_id, mine.id, 'la flèche part du message de Hannah');
     assert.strictEqual(arrow.to_id, orig.id, 'et arrive sur celui d\'Adrien');
     await adrien.waitForSelector('#chatBody .chat-arrows .arrow-line', { state: 'attached' }); // en direct chez Adrien
-    // Adrien ne peut pas l'effacer ; Hannah, si
-    await adrien.click('#chatDraw');
-    assert.strictEqual(await adrien.locator('#chatBody .arrow-hit').count(), 0, 'seule son autrice peut effacer la flèche');
-    await adrien.click('#drawDone');
-    await hannah.click('#chatDraw');
-    // Toucher un point de sa flèche (au milieu du tracé)
-    await hannah.waitForSelector('#chatBody .arrow-hit', { state: 'attached' });
-    const spot = await hannah.evaluate(() => {
-        const path = document.querySelector('#chatBody .arrow-hit');
+    // Toucher la flèche dans un espace libre : Adrien ne peut pas l'effacer, Hannah si
+    const freeSpot = (page) => page.evaluate(() => {
+        const path = document.querySelector('#chatBody .chat-arrows .arrow-line');
         const body = document.querySelector('#chatBody');
-        const p = path.getPointAtLength(path.getTotalLength() / 2);
         const r = body.getBoundingClientRect();
-        return { x: r.left + p.x - body.scrollLeft, y: r.top + p.y - body.scrollTop };
+        const len = path.getTotalLength();
+        for (let k = 0.5; k < 1; k += 0.02) {
+            for (const s of [k, 1 - k]) {
+                const p = path.getPointAtLength(len * s);
+                const x = r.left + p.x - body.scrollLeft;
+                const y = r.top + p.y - body.scrollTop;
+                const el = document.elementFromPoint(x, y);
+                if (el && !el.closest('.msg-main, .chat-system-in, .qotd-chat, button, a')) return { x, y };
+            }
+        }
+        return null;
     });
-    await hannah.mouse.click(spot.x, spot.y);
+    const spotA = await freeSpot(adrien);
+    await adrien.mouse.click(spotA.x, spotA.y);
+    await wait(200);
+    assert.strictEqual(await adrien.locator('#chatBody .arrow-erase').count(), 0, 'seule son autrice peut effacer la flèche');
+    await hannah.waitForSelector('#chatBody .chat-arrows .arrow-line', { state: 'attached' });
+    const spotH = await freeSpot(hannah);
+    await hannah.mouse.click(spotH.x, spotH.y);
     await hannah.click('#chatBody .arrow-erase');
     await waitFor(async () => !(await sql('SELECT id FROM chat_arrows')).length);
     await adrien.waitForSelector('#chatBody .chat-arrows', { state: 'detached' });
-    await hannah.click('#drawDone');
 
     // Adrien : double-tap = cœur, puis des taps en combo → un seul enregistrement, compteur qui monte
     const before = (await sql('SELECT COUNT(*) AS n FROM messages'))[0].n;
