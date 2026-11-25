@@ -86,6 +86,8 @@ c_info "Processus concerné : $PM2_NAME (les autres applications ne sont pas tou
 # 1. Copie à chaud
 c_info "Copie des photos (le site reste en ligne)…"
 rsync -a "$UPLOADS"/ "$NEW_UPLOADS"/
+# Repère : sans lui (disque non monté), Cosy Diary refuse de démarrer plutôt que d'écrire au mauvais endroit
+date -Iseconds > "$NEW_UPLOADS/.cosydiary-storage"
 [ -d "$NIGHTLY" ] && { c_info "Copie des sauvegardes de chaque nuit…"; rsync -aH "$NIGHTLY"/ "$NEW_NIGHTLY"/; }
 if [ -d "$DEPLOYS" ]; then
     c_info "Copie des sauvegardes de déploiement…"
@@ -104,9 +106,9 @@ restore() {
 trap restore ERR
 c_info "Pause de Cosy Diary le temps de la dernière synchronisation…"
 pm2 stop "$PM2_NAME" >/dev/null
-rsync -a --delete "$UPLOADS"/ "$NEW_UPLOADS"/
-OLD_N=$(find "$UPLOADS" -type f | wc -l); NEW_N=$(find "$NEW_UPLOADS" -type f | wc -l)
-OLD_B=$(du -sb "$UPLOADS" | cut -f1); NEW_B=$(du -sb "$NEW_UPLOADS" | cut -f1)
+rsync -a --delete --exclude .cosydiary-storage "$UPLOADS"/ "$NEW_UPLOADS"/
+OLD_N=$(find "$UPLOADS" -type f ! -name .cosydiary-storage | wc -l); NEW_N=$(find "$NEW_UPLOADS" -type f ! -name .cosydiary-storage | wc -l)
+OLD_B=$(du -sb --exclude .cosydiary-storage "$UPLOADS" | cut -f1); NEW_B=$(du -sb --exclude .cosydiary-storage "$NEW_UPLOADS" | cut -f1)
 [ "$OLD_N" -eq "$NEW_N" ] && [ "$OLD_B" -eq "$NEW_B" ] || { c_err "Copie incomplète ($OLD_N/$NEW_N fichiers)"; false; }
 c_ok "$NEW_N fichiers copiés à l'identique"
 
@@ -117,6 +119,7 @@ set_env() {
 set_env UPLOAD_DIR "$NEW_UPLOADS"
 set_env BACKUP_DIR "$NEW_NIGHTLY"
 set_env DEPLOY_BACKUP_DIR "$NEW_DEPLOYS"
+set_env STORAGE_CHECK true
 
 # 4. Redémarrage et vérification
 pm2 restart "$PM2_NAME" --update-env >/dev/null

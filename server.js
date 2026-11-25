@@ -328,7 +328,23 @@ io.on('connection', (socket) => {
 // Démarrage
 // ===========================================
 
+/**
+ * Données sur un disque à part (STORAGE_CHECK=true, posé par scripts/move-data.sh) : si le disque
+ * n'est pas monté, le dossier est vide → on refuse de démarrer plutôt que d'écrire les nouvelles
+ * photos sur le mauvais disque (et d'afficher un album vide).
+ */
+function checkStorage() {
+    if (process.env.STORAGE_CHECK !== 'true') return;
+    const marker = path.join(images.UPLOAD_DIR, '.cosydiary-storage');
+    if (!fs.existsSync(marker)) {
+        console.error(`❌ Dossier des photos introuvable ou disque non monté : ${images.UPLOAD_DIR} (fichier .cosydiary-storage absent).`);
+        console.error('   Démarrage annulé pour ne rien écrire sur le mauvais disque. Vérifiez le montage du disque, puis : pm2 restart cosydiary');
+        process.exit(1);
+    }
+}
+
 async function start() {
+    checkStorage();
     try {
         console.log('🛠  Vérification de la base de données...');
         const changes = await migrate();
