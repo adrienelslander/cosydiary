@@ -289,7 +289,8 @@ function renderMessages(stickToBottom = false) {
         else if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
         else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
 
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''}" data-msg="${m.id}">
+        const rx = !m.pending && m.reactions?.length;
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''} ${rx ? 'has-rx' : ''}" data-msg="${m.id}" style="${stickerStyle(m, mine, first, long)}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
                 <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${voice ? voiceBubbleHtml(m) : heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
@@ -331,6 +332,23 @@ function messageExcerpt(m, max = 90) {
 }
 
 /** Flèche discrète au-dessus d'une réponse : à quel message elle répond (touchez pour y aller) */
+/**
+ * Chaque message est un sticker, collé un peu de biais. L'angle et le petit décalage
+ * viennent du message lui-même (expéditeur + contenu) : ils ne bougent pas d'un affichage
+ * à l'autre, ni entre l'envoi et la confirmation, et sont les mêmes chez vous deux.
+ * Les messages à la suite se chevauchent par un coin, en zigzag.
+ */
+function stickerStyle(m, mine, first, long) {
+    const key = `${m.sender_id}|${m.kind || 'text'}|${m.content}`;
+    let h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
+    let tilt = (h % 2 ? 1 : -1) * (0.8 + ((h >>> 1) % 18) / 10); // 0,8° à 2,5°, d'un côté ou de l'autre
+    if (long || m.content.length > 140) tilt *= 0.4;       // un long message penche à peine
+    const zig = ((h >>> 8) % 2 ? 1 : 0.4) * (6 + ((h >>> 9) % 9));
+    const nudge = first ? 0 : (mine ? -zig : zig);         // vers l'intérieur, jamais hors de l'écran
+    return `--tilt:${tilt.toFixed(1)}deg;--nudge:${nudge.toFixed(0)}px`;
+}
+
 function linkify(html) {
     return html.replace(/(https?:\/\/[^\s<]+[^\s<.,;:!?)\]'"])/g, '<a href="$1" target="_blank" rel="noopener noreferrer">$1</a>');
 }
