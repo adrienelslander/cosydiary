@@ -35,7 +35,7 @@ async function startVoice() {
     // Relâché pendant la demande d'autorisation : rien n'est enregistré
     if (!press.active) {
         stream.getTracks().forEach(t => t.stop());
-        toast('Maintenez le micro appuyé pendant que vous parlez');
+        toast('Maintenez le micro appuyé pendant que vous parlez', 'hint');
         return;
     }
     voiceRec.stream = stream;
@@ -121,8 +121,8 @@ async function onVoiceStop() {
     const duration = voiceRec.duration || 1;
     const type = (voiceRec.recorder?.mimeType || voiceRec.mime || 'audio/webm').split(';')[0];
     resetVoiceUi();
-    if (cancelled) { toast('Message vocal annulé'); return; }
-    if (duration < 0.8 || !chunks.length) { toast('Maintenez le micro appuyé pendant que vous parlez'); return; }
+    if (cancelled) { toast('Message vocal annulé', 'hint'); return; }
+    if (duration < 0.8 || !chunks.length) { toast('Maintenez le micro appuyé pendant que vous parlez', 'hint'); return; }
     const blob = new Blob(chunks, { type });
     await sendVoice(blob, duration);
 }

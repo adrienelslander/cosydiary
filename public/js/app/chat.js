@@ -354,7 +354,7 @@ async function jumpToMessage(id) {
         await loadOlderMessages();
     }
     const el = $(`#chatBody [data-msg="${id}"]`);
-    if (!el) { toast('Ce message n\'est plus disponible'); return; }
+    if (!el) { toast('Ce message n\'est plus disponible', 'hint'); return; }
     el.scrollIntoView({ block: 'center', behavior: lessMotion() ? 'auto' : 'smooth' });
     restartAnim(el, 'flash');
 }

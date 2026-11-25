@@ -2387,7 +2387,7 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
     align-items: center; gap: .4rem; width: max-content; max-width: calc(100vw - 2rem);
 }
 @media (max-width: 900px) { .toasts { bottom: calc(92px + env(safe-area-inset-bottom)); left: 50%; right: auto; top: auto; } }
-.toast.tick, .toast.error {
+.toast.tick, .toast.error, .toast.hint {
     min-width: 0; width: auto; padding: 0; box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .3); pointer-events: auto;
     display: inline-flex; align-items: center; animation: tickIn .32s cubic-bezier(.3, 1.6, .5, 1);
 }
@@ -2396,12 +2396,13 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 .toast.tick.with-action { width: auto; height: 40px; padding: 0 .4rem 0 .55rem; border-radius: 99px; gap: .35rem; }
 .toast.tick .toast-action { margin: 0; padding: .3rem .7rem; border-radius: 99px; background: rgba(255, 255, 255, .18); color: #FFFFFF; font-size: .82rem; font-weight: 800; }
 .toast.error { gap: .45rem; max-width: 320px; padding: .45rem .8rem; border-radius: 99px; background: var(--card); color: var(--error); border: 1.5px solid var(--error); font-size: .85rem; font-weight: 700; }
-.toast.error span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast.error span, .toast.hint span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast.hint { max-width: 320px; padding: .45rem .9rem; border-radius: 99px; background: var(--card); color: var(--ink); border: 1.5px solid var(--line-strong); font-size: .85rem; font-weight: 700; }
 .toast.out { opacity: 0; transform: scale(.85); transition: opacity .25s, transform .25s; }
 @keyframes tickIn { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
 @keyframes tickDraw { to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) {
-    .toast.tick, .toast.error { animation: none; }
+    .toast.tick, .toast.error, .toast.hint { animation: none; }
     .toast.tick svg { animation: none; stroke-dashoffset: 0; }
 }
 

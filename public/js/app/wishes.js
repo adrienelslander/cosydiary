@@ -86,7 +86,7 @@ function bindWishes() {
                 $('#wishCat').value = '';
                 state.wishes = [...queuedWishes(), ...(state.wishes || []).filter(w => !w.queued)];
                 renderWishes();
-                toast('Hors ligne : l\'envie sera envoyée dès le retour du réseau');
+                toast('Hors ligne : l\'envie sera envoyée dès le retour du réseau', 'hint');
             } else toast(err.message, 'error');
         }
     });

@@ -245,7 +245,7 @@ async function saveActivity(e) {
             // Hors ligne : gardé sur l'appareil, envoyé au retour du réseau
             queueRequest({ type: 'activity', path: '/api/activities', method: 'POST', body });
             closeModal('activityModal');
-            toast('Hors ligne : le souvenir sera envoyé dès le retour du réseau');
+            toast('Hors ligne : le souvenir sera envoyé dès le retour du réseau', 'hint');
             state.activities = [...queuedActivities().slice(-1), ...(state.activities || []).filter(a => !a.queued), ...queuedActivities().slice(0, -1)];
             if (state.page === 'journal') renderJournal();
         } else $('#acError').textContent = err.message;

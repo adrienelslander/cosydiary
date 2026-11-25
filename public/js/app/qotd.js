@@ -106,7 +106,7 @@ async function submitQotdFromChat() {
         state.qotd = await api('/api/questions/today', { method: 'POST', body: { answer } });
         stopQotdCompose(true);
         renderMessages(true);
-        if (state.qotd.theirs) toast(`Découvrez la réponse de ${partnerName()} !`);
+        if (state.qotd.theirs) toast(`Découvrez la réponse de ${partnerName()} !`, 'hint');
     } catch (err) {
         toast(err.message, 'error');
     } finally {

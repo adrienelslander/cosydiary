@@ -225,6 +225,7 @@ async function logout(callApi = true) {
  *  - réussite : une petite coche qui se dessine puis s'efface ;
  *  - réussite annulable : la coche et un petit bouton (« Annuler ») ;
  *  - erreur : une courte pastille avec le message (il faut savoir ce qui a échoué) ;
+ *  - conseil (« hint ») : une courte pastille neutre (rien n'a été fait, il faut savoir pourquoi) ;
  *  - info (« info ») : rien à l'écran, seulement annoncé aux lecteurs d'écran.
  * Le texte complet est toujours annoncé par VoiceOver / TalkBack.
  */
@@ -239,10 +240,10 @@ function toast(message, type = 'success', action = null) {
 
     const el = document.createElement('div');
     const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 300); };
-    if (type === 'error') {
-        el.className = 'toast error';
+    if (type === 'error' || type === 'hint') {
+        el.className = `toast ${type}`;
         el.setAttribute('aria-hidden', 'true');
-        el.innerHTML = `${icon('alert', 'ic-sm')}<span></span>`;
+        el.innerHTML = `${type === 'error' ? icon('alert', 'ic-sm') : ''}<span></span>`;
         el.querySelector('span').textContent = message;
     } else {
         // Une seule coche à la fois : on remplace la précédente
@@ -263,7 +264,7 @@ function toast(message, type = 'success', action = null) {
         el.classList.add('with-action');
     }
     box.appendChild(el);
-    setTimeout(close, action ? 6000 : type === 'error' ? 3800 : 1300);
+    setTimeout(close, action ? 6000 : type === 'error' || type === 'hint' ? 3800 : 1300);
 }
 
 /** Toast « Placé dans la corbeille » avec un bouton Annuler */

@@ -59,7 +59,7 @@ async function linkPartner(e) {
         const data = await api('/api/auth/link-requests', { method: 'POST', body: { coupleCode: code } });
         $('#linkCode').value = '';
         if (data.pending) {
-            toast(data.message);
+            toast(data.message, 'hint');
             loadLinkRequests();
         } else {
             onLinked(data);
