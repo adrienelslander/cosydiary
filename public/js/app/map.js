@@ -43,12 +43,9 @@ async function showJournalMap() {
         if (!journalMap.map) {
             // Écran tactile : on zoome avec deux doigts (les boutons +/− gêneraient les bulles)
             journalMap.map = L.map('journalMap', { zoomControl: !window.matchMedia('(pointer: coarse)').matches, attributionControl: true, scrollWheelZoom: true });
-            L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                maxZoom: 18,
-                // OpenStreetMap demande l'origine du site (le reste de l'app n'envoie aucun « referer »)
-                referrerPolicy: 'strict-origin-when-cross-origin',
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>'
-            }).addTo(journalMap.map);
+            // Fonds de carte servis par notre serveur (mis en cache, le fournisseur ne voit pas les visiteurs)
+            L.tileLayer('/api/tiles/{z}/{x}/{y}', { maxZoom: 18 }).addTo(journalMap.map);
+            api('/api/tiles/info').then(d => journalMap.map?.attributionControl.addAttribution(esc(d.attribution))).catch(() => {});
             journalMap.layer = L.layerGroup().addTo(journalMap.map);
             journalMap.map.setView([46.6, 2.4], 5);
         }

@@ -68,7 +68,7 @@ if (isProduction) {
                 objectSrc: ["'none'"],
                 baseUri: ["'self'"],
                 formAction: ["'self'"],
-                imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
+                imgSrc: ["'self'", 'data:', 'blob:'],
                 connectSrc: ["'self'", 'wss:'],
                 manifestSrc: ["'self'"],
                 frameAncestors: ["'none'"]
@@ -180,6 +180,27 @@ app.use('/api/system', require('./routes/system'));
 app.use('/api/questions', require('./routes/questions'));
 app.use('/api/films', require('./routes/films'));
 app.use('/api/reactions', require('./routes/reactions'));
+
+// Fonds de carte (servis et mis en cache par le serveur : voir lib/tiles.js)
+{
+    const tiles = require('./lib/tiles');
+    const { authenticateToken } = require('./middleware/auth');
+    const tileLimiter = rateLimit({ windowMs: 60 * 1000, max: 900, message: 'Doucement avec la carte.' });
+    app.get('/api/tiles/info', authenticateToken, (req, res) => res.json({ attribution: tiles.ATTRIBUTION }));
+    app.get('/api/tiles/:z/:x/:y', authenticateToken, tileLimiter, async (req, res) => {
+        const t = tiles.parse(req.params.z, req.params.x, req.params.y);
+        if (!t) return res.status(400).end();
+        try {
+            const buf = await tiles.getTile(t);
+            res.setHeader('Content-Type', tiles.typeOf(buf) || 'image/png');
+            res.setHeader('Cache-Control', 'private, max-age=604800');
+            res.send(buf);
+        } catch (e) {
+            console.warn('Carte :', e.message);
+            res.status(502).end();
+        }
+    });
+}
 
 app.use('/api', (req, res) => res.status(404).json({ error: 'Route introuvable.' }));
 

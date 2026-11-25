@@ -31,3 +31,4 @@ build/
 
 package-lock.json
 .env.avant-deplacement
+public/tile-cache/

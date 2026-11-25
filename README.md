@@ -138,6 +138,23 @@ Pour mettre les photos, vidéos, vocaux et toutes les sauvegardes sur un disque 
 
 Le script copie pendant que le site tourne, met en pause seulement Cosy Diary le temps de la dernière synchronisation, vérifie la copie fichier par fichier, met à jour `.env` (`UPLOAD_DIR`, `BACKUP_DIR`, `DEPLOY_BACKUP_DIR`) et revient tout seul à l'ancienne configuration si le site ne redémarre pas. Les anciens dossiers sont conservés : la commande pour les effacer est affichée à la fin.
 
+### Vérifier qu'une sauvegarde se restaure
+
+```bash
+./scripts/test-restore.sh               # la plus récente (ou : ./scripts/test-restore.sh 2026-11-25)
+```
+
+La sauvegarde est restaurée dans une base temporaire, comparée à la base en service, chaque photo et vocal est cherché dans la sauvegarde, puis la base temporaire est supprimée. Rien d'autre n'est modifié. À faire de temps en temps (une fois par mois par exemple).
+
+### Fonds de carte
+
+Ils sont téléchargés par le serveur et gardés en cache 30 jours (`TILE_CACHE_DIR`, par défaut à côté du dossier des photos) : les navigateurs ne contactent jamais le fournisseur. Par défaut : OpenStreetMap, qui convient à un usage modéré. Pour un site public, prenez un fournisseur avec un quota gratuit, par exemple MapTiler (créez une clé sur maptiler.com) :
+
+```env
+MAP_TILES_URL=https://api.maptiler.com/maps/streets-v2/256/{z}/{x}/{y}.png?key=VOTRE_CLE
+MAP_TILES_ATTRIBUTION=© MapTiler © les contributeurs d'OpenStreetMap
+```
+
 ### Ouverture au public : à vérifier
 
 - `REGISTRATION=open` pour que chacun puisse créer son journal (sinon : sur invitation).
