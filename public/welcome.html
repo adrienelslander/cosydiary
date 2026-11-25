@@ -3,8 +3,9 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-    <meta name="description" content="Cosy Diary : votre journal intime à deux. Souvenirs, album photo chronologique, messages et dates importantes, dans un espace privé.">
-    <meta name="theme-color" content="#FFFFFF">
+    <meta name="description" content="Cosy Diary, le journal intime des couples : souvenirs, album photo, conversation à dessiner, dates importantes et envies, dans un espace privé rien qu'à vous deux.">
+    <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#2A262B" media="(prefers-color-scheme: dark)">
     <!-- Aperçu des liens partagés (Messages, WhatsApp…) -->
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Cosy Diary">
@@ -22,72 +23,159 @@
     <meta name="twitter:title" content="Cosy Diary · Notre journal intime à deux">
     <meta name="twitter:description" content="Souvenirs, album photo, mots doux et dates importantes, dans un espace privé rien qu'à vous deux.">
     <meta name="twitter:image" content="%ORIGIN%/icons/og-image.jpg">
+    <link rel="canonical" href="%ORIGIN%/">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <meta name="apple-mobile-web-app-title" content="Cosy Diary">
     <title>Cosy Diary · Le journal intime des couples</title>
     <script src="/js/theme.js?v=4.1.0"></script>
-    <script src="/js/install-gate.js?v=4.1.0"></script>
-    <link rel="preload" href="/fonts/Fraunces-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="preload" href="/fonts/DMSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/NunitoSans-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/Caveat-normal-latin.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/fonts.css?v=4.1.0">
     <link rel="stylesheet" href="/css/main.css?v=4.1.0">
+    <link rel="stylesheet" href="/css/landing.css?v=4.1.0">
     <link rel="icon" href="/icons/favicon-64.png" type="image/png">
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
     <link rel="manifest" href="/manifest.webmanifest">
 </head>
-<body>
-    <header class="landing-nav">
-        <a href="/welcome.html" class="brand"><span class="brand-mark"><svg class="ic" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span><span class="brand-name">Cosy <em>Diary</em></span></a>
-        <div class="actions">
-            <a href="/register.html" class="btn btn-ghost hidden" data-register-link>Créer un compte</a>
-            <a href="/login.html" class="btn btn-primary">Se connecter</a>
-        </div>
+<body class="lp">
+    <a class="skip-link" href="#contenu">Aller au contenu</a>
+
+    <header class="lp-nav">
+        <a href="/" class="brand" aria-label="Cosy Diary, accueil">
+            <span class="brand-mark"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" stroke="none" d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21.2l7.8-7.7 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>
+            <span class="brand-name">Cosy <em>Diary</em></span>
+        </a>
+        <nav class="lp-links" aria-label="Sur cette page">
+            <a href="#tout">Ce qu'on y trouve</a>
+            <a href="#prive">Vie privée</a>
+            <a href="#questions">Questions</a>
+        </nav>
+        <a href="/login.html" class="btn btn-secondary btn-sm">Se connecter</a>
     </header>
-    <main>
-        <section class="landing-hero">
-            <div>
-                <span class="eyebrow">Espace privé · rien que vous deux</span>
-                <h1>Gardez chaque moment <em>précieux</em>, ensemble.</h1>
-                <p class="lead">Un espace rien qu'à vous pour noter vos souvenirs, ranger vos photos dans l'ordre de votre histoire, vous écrire et ne jamais oublier une date importante.</p>
-                <p class="muted hidden" data-invite-only style="margin:-1rem 0 1.6rem">Accès sur invitation : seules les personnes invitées par leur moitié peuvent créer un compte.</p>
-                <div class="cta">
-                    <a href="/login.html" class="btn btn-primary btn-lg">Se connecter</a>
-                    <a href="/register.html" class="btn btn-secondary btn-lg hidden" data-register-link>Créer notre journal</a>
+
+    <main id="contenu">
+        <p class="lp-note hidden" id="lpNote" role="status"></p>
+
+        <!-- ============ Accroche ============ -->
+        <section class="lp-hero">
+            <div class="lp-hero-text">
+                <span class="lp-kicker">Le journal intime des couples</span>
+                <h1>Notre histoire,<br><span class="lp-scribble">à deux.<svg viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 16c40-9 90-12 140-8s58 5 72 2"/></svg></span></h1>
+                <p class="lp-lead">Un espace rien qu'à vous pour garder vos souvenirs, ranger vos photos dans l'ordre de votre histoire, vous écrire et ne jamais oublier une date qui compte.</p>
+                <div class="lp-cta">
+                    <a href="/register.html" class="btn btn-primary btn-lg hidden" data-register-link>Créer notre journal</a>
+                    <a href="/login.html" class="btn btn-secondary btn-lg">J'ai déjà un compte</a>
                 </div>
+                <p class="lp-small hidden" data-invite-only>Pour l'instant, on entre sur invitation : demandez un lien à votre moitié.</p>
+                <p class="lp-small">Aucune publicité · Vos photos restent privées · Fonctionne sur iPhone, Android et ordinateur</p>
             </div>
-            <div class="mock" aria-hidden="true">
-                <div class="card m1"><span style="opacity:.85;font-size:.9rem">Ensemble depuis</span><span class="n">1 024 jours</span><span style="opacity:.85;font-size:.9rem">2 ans, 9 mois et 18 jours</span></div>
-                <div class="card m2">
-                    <div style="font-weight:700;margin-bottom:.6rem">Juillet 2025</div>
-                    <div class="ph"><span style="background:#E9C3A8"></span><span style="background:#C9D4BC"></span><span style="background:#F0D9A6"></span><span style="background:#D8B4C8"></span><span style="background:#B9CBD8"></span><span style="background:#E3A27C"></span></div>
-                </div>
-                <div class="card m3">
-                    <div style="display:flex;gap:.7rem;align-items:center"><div class="event-ic" style="background:var(--accent-soft)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3"/></svg></div><div><div style="font-weight:600">Anniversaire</div><div class="muted" style="font-size:.8rem">dans 12 jours</div></div></div>
+
+            <!-- Aperçu : une page de conversation en stickers, avec une flèche dessinée -->
+            <div class="lp-mock" aria-hidden="true">
+                <div class="lp-paper">
+                    <div class="lp-counter"><span class="lp-hand">Ensemble depuis</span><strong>1 024 jours</strong><svg viewBox="0 0 160 14" preserveAspectRatio="none"><path d="M3 9c30-5 70-7 100-4s40 3 54 0"/></svg></div>
+                    <div class="lp-st them" style="--r:-1deg" data-arrow-to>Tu te souviens du petit resto à Annecy ?</div>
+                    <div class="lp-st me" style="--r:.8deg">Celui avec la terrasse sur le lac !</div>
+                    <div class="lp-st me" style="--r:-.6deg">On y retourne samedi ?</div>
+                    <div class="lp-mood"><span class="lp-face"></span><span class="lp-hand">Hannah est d'humeur câline</span></div>
+                    <div class="lp-st them" style="--r:.9deg" data-arrow-from>Oui !! Je réserve</div>
+                    <svg class="lp-arrow" fill="none"><path class="lp-arrow-line"/><path class="lp-arrow-head"/></svg>
+                    <div class="lp-polaroid" style="--r:5deg"><span></span><em class="lp-hand">Annecy, juin</em></div>
                 </div>
             </div>
         </section>
-        <section class="features">
-            <div class="card feature">
-                <div class="stat-ic terra"><svg class="ic" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></div>
-                <h2>Un journal de souvenirs</h2>
-                <p>Sorties, voyages, petits riens : notez-les avec le lieu, votre ressenti et un coup de cœur. Retrouvez-les en un instant.</p>
+
+        <!-- ============ Tout ce qu'on y trouve ============ -->
+        <section class="lp-section" id="tout">
+            <h2 class="lp-title">Tout ce qu'on y trouve</h2>
+            <p class="lp-sub">Pensé pour deux, simple à prendre en main, agréable à rouvrir des années plus tard.</p>
+            <div class="lp-grid">
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+                    <h3>Le journal</h3><p>Vos sorties, vos voyages, vos petits riens : un souvenir, une date, un lieu, ce que vous avez ressenti. Classés par mois, retrouvés en un instant.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></span>
+                    <h3>L'album</h3><p>Photos et vidéos rangées toutes seules à la date où elles ont été prises. La position GPS est retirée des fichiers avant d'être enregistrée.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><path d="M3.5 17.5c2.5-5 5.5 2.5 8.5-2s4-7.5 8-8.5"/><path d="M16.2 6.2l3.8.8-.9 3.8"/></svg></span>
+                    <h3>Une conversation à dessiner</h3><p>Des messages en stickers, des vocaux, des réactions… et des flèches que vous tracez au doigt pour relier un message à un autre.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"/><path d="M9 9.5h.01M15 9.5h.01"/></svg></span>
+                    <h3>L'humeur du moment</h3><p>Câline, fatiguée, joyeuse, un coup de blues : dites-le d'un geste, votre moitié le voit tout de suite.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></span>
+                    <h3>Les dates qui comptent</h3><p>Votre compteur de jours ensemble, les anniversaires, les dates importantes, avec un rappel pour ne rien oublier.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4z"/></svg></span>
+                    <h3>La question du jour</h3><p>Chaque jour, une question à vous poser à deux. Vous découvrez la réponse de l'autre une fois la vôtre donnée.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-11a7 7 0 0 1 14 0c0 6.6-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg></span>
+                    <h3>Envies, films et carte</h3><p>La liste de tout ce que vous voulez faire, vos films à voir et à noter, et la carte de tous les endroits où vous êtes allés.</p></article>
+                <article class="lp-card"><span class="lp-ic"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v4h4M12 7v5l3 2"/></svg></span>
+                    <h3>Il y a un an…</h3><p>Les souvenirs du jour remontent tout seuls, et chaque fin d'année, une rétrospective et un livre souvenir à feuilleter.</p></article>
             </div>
-            <div class="card feature">
-                <div class="stat-ic sage"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></div>
-                <h2>Un album chronologique</h2>
-                <p>Ajoutez une date (ou laissez-la se lire toute seule) : vos photos se rangent d'elles-mêmes, de la plus ancienne à la plus récente.</p>
+        </section>
+
+        <!-- ============ Vie privée ============ -->
+        <section class="lp-section lp-private" id="prive">
+            <div class="lp-private-text">
+                <h2 class="lp-title">Rien qu'à vous deux</h2>
+                <p class="lp-sub">Vos souvenirs ne sont ni un produit, ni une vitrine.</p>
             </div>
-            <div class="card feature">
-                <div class="stat-ic honey"><svg class="ic" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.9A8 8 0 1 1 21 12z"/></svg></div>
-                <h2>Des mots doux en direct</h2>
-                <p>Une messagerie privée en temps réel, des rappels pour les dates importantes et des souvenirs « ce jour-là ».</p>
+            <ul class="lp-promises">
+                <li><strong>Privé par défaut.</strong> Personne d'autre que vous deux ne peut voir vos souvenirs, vos photos ou vos messages : chaque fichier est vérifié avant d'être servi.</li>
+                <li><strong>Aucune publicité, aucun traceur.</strong> Pas de pisteur publicitaire, pas de réseau social branché dessus, pas de revente de données.</li>
+                <li><strong>Position retirée.</strong> Les coordonnées GPS sont effacées de vos photos et vidéos dès l'envoi.</li>
+                <li><strong>Sauvegardé chaque nuit.</strong> Et une corbeille de 30 jours pour tout ce qui est supprimé par erreur.</li>
+                <li><strong>Vos données vous appartiennent.</strong> Téléchargez tout (souvenirs, messages, photos, vocaux) en un clic, et supprimez votre compte quand vous voulez.</li>
+                <li><strong>Et si l'on se sépare ?</strong> Chacun peut repartir avec une copie complète de vos souvenirs communs.</li>
+            </ul>
+        </section>
+
+        <!-- ============ Comment ça marche ============ -->
+        <section class="lp-section" id="commencer">
+            <h2 class="lp-title">Comment commencer</h2>
+            <ol class="lp-steps">
+                <li><span class="lp-num">1</span><h3>Créez votre journal</h3><p>Un prénom, un email, un mot de passe : c'est prêt.</p></li>
+                <li><span class="lp-num">2</span><h3>Invitez votre moitié</h3><p>Envoyez-lui votre lien d'invitation : vos deux comptes sont reliés dès son inscription.</p></li>
+                <li><span class="lp-num">3</span><h3>Racontez-vous</h3><p>Ajoutez un premier souvenir, quelques photos, et écrivez-vous.</p></li>
+            </ol>
+        </section>
+
+        <!-- ============ Installer ============ -->
+        <section class="lp-section lp-install" id="installer">
+            <h2 class="lp-title">Une vraie appli, sans store</h2>
+            <p class="lp-sub">Cosy Diary s'installe sur l'écran d'accueil depuis le navigateur : en plein écran, avec les notifications, et même sans réseau.</p>
+            <div class="lp-install-grid">
+                <div class="lp-install-card"><h3>iPhone</h3><p>Ouvrez ce site dans <strong>Safari</strong>, touchez <strong>Partager</strong>, puis <strong>Sur l'écran d'accueil</strong>.</p></div>
+                <div class="lp-install-card"><h3>Android</h3><p>Dans <strong>Chrome</strong>, ouvrez le menu <strong>⋮</strong> puis <strong>Installer l'application</strong>.</p></div>
+                <div class="lp-install-card"><h3>Ordinateur</h3><p>Utilisez-le directement dans votre navigateur, ou installez-le depuis la barre d'adresse.</p></div>
+            </div>
+        </section>
+
+        <!-- ============ Questions ============ -->
+        <section class="lp-section" id="questions">
+            <h2 class="lp-title">Questions fréquentes</h2>
+            <div class="lp-faq">
+                <details><summary>Qui peut lire nos souvenirs ?</summary><p>Uniquement vous deux. Vos photos, vos vocaux et vos messages ne sont accessibles qu'aux deux comptes de votre couple, une fois connectés.</p></details>
+                <details><summary>Faut-il télécharger une application ?</summary><p>Non. Cosy Diary s'utilise dans le navigateur et s'installe sur l'écran d'accueil en deux gestes (voir ci-dessus). Il fonctionne sur iPhone, Android et ordinateur.</p></details>
+                <details><summary>Combien de photos peut-on garder ?</summary><p>Chaque couple dispose d'un espace de 5 Go pour ses photos, vidéos et messages vocaux. L'espace utilisé est indiqué dans votre profil.</p></details>
+                <details><summary>Et si l'on se sépare ?</summary><p>Vous pouvez délier vos comptes à tout moment. Chacun peut alors garder une copie complète de vos souvenirs communs.</p></details>
+                <details><summary>Puis-je récupérer mes données ?</summary><p>Oui, à tout moment, depuis votre profil : une archive avec tous vos souvenirs, messages, dates, envies, photos et vocaux.</p></details>
+                <details><summary>Comment supprimer mon compte ?</summary><p>Depuis votre profil, rubrique « Zone sensible ». Si vous êtes en couple, votre moitié garde le journal commun ; sinon, tout est effacé.</p></details>
+            </div>
+        </section>
+
+        <section class="lp-final">
+            <h2 class="lp-hand-title">Votre histoire mérite un joli carnet.</h2>
+            <div class="lp-cta">
+                <a href="/register.html" class="btn btn-primary btn-lg hidden" data-register-link>Créer notre journal</a>
+                <a href="/login.html" class="btn btn-secondary btn-lg">Se connecter</a>
             </div>
         </section>
     </main>
-    <footer class="landing-foot">Fait avec amour pour les amoureux · Cosy Diary</footer>
+
+    <footer class="lp-foot">
+        <span class="brand-name">Cosy <em>Diary</em></span>
+        <span>Fait avec amour, pour les amoureux.</span>
+    </footer>
     <script src="/js/pwa.js?v=4.1.0"></script>
     <script src="/js/auth.js?v=4.1.0"></script>
+    <script src="/js/landing.js?v=4.1.0"></script>
 </body>
 </html>

@@ -39,7 +39,7 @@ router.get('/', async (req, res) => {
 });
 
 async function ownedTrashed(req, res) {
-    const table = TYPES[req.params.type];
+    const table = Object.hasOwn(TYPES, req.params.type) ? TYPES[req.params.type] : null;
     if (!table) {
         res.status(400).json({ error: 'Type inconnu.' });
         return null;

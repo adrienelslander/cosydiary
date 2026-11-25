@@ -10,6 +10,7 @@ const images = require('../lib/images');
 const realtime = require('../lib/realtime');
 const { stripFileLocation } = require('../lib/privacy');
 const { rateLimit } = require('../lib/ratelimit');
+const quota = require('../lib/quota');
 const { hasVideoSignature, stripVideoLocation } = require('../lib/video');
 const path = require('path');
 
@@ -174,6 +175,11 @@ router.post('/', uploadLimiter, (req, res, next) => {
             return res.status(400).json({ error: `Photo trop lourde (15 Mo maximum) : ${heavy.originalname}` });
         }
         if (poster && !hasImageSignature(poster.path)) { removeUploaded([poster]); }
+        const room = await quota.check(req.user.coupleId, files.reduce((n, f) => n + f.size, 0));
+        if (!room.ok) {
+            removeUploaded([...files, poster]);
+            return res.status(413).json({ error: quota.fullMessage(room), quota: true });
+        }
 
         let meta = [];
         try {

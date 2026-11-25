@@ -9,12 +9,12 @@
  * ou manuellement avec `npm run migrate`.
  */
 require('dotenv').config();
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID: uuidv4 } = require('crypto');
 const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 12;
+const SCHEMA_VERSION = 13;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -338,6 +338,7 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'messages', 'kind', "VARCHAR(10) NOT NULL DEFAULT 'text'", log);
     await addColumn(conn, 'messages', 'attachment', 'VARCHAR(255) DEFAULT NULL', log);
     await addColumn(conn, 'messages', 'duration', 'SMALLINT UNSIGNED DEFAULT NULL', log);
+    await addColumn(conn, 'messages', 'attachment_size', 'INT UNSIGNED DEFAULT NULL', log);
     // Réponse à un message précis
     await addColumn(conn, 'messages', 'reply_to', 'INT DEFAULT NULL', log);
     // Préférences de notifications : souvenirs du jour, question du jour

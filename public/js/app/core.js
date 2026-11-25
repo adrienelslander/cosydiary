@@ -526,6 +526,7 @@ function bindGlobalEvents() {
             'edit-date': () => openDateModal(Number(id)),
             'delete-date': () => deleteDate(Number(id)),
             'unlink': unlinkPartner,
+            'delete-account': openDeleteAccount,
             'logout': () => logout(true),
             'load-older': loadOlderMessages,
             'delete-message': () => deleteMessage(Number(id)),
@@ -576,6 +577,7 @@ function bindGlobalEvents() {
     $('#profileForm').addEventListener('submit', saveProfile);
     $('#passwordForm').addEventListener('submit', changePassword);
     $('#unlinkForm').addEventListener('submit', confirmUnlink);
+    $('#deleteAccountForm').addEventListener('submit', confirmDeleteAccount);
     $('#pfEmail').addEventListener('input', () => {
         $('#pfEmailPwField').classList.toggle('hidden', $('#pfEmail').value.trim().toLowerCase() === (state.user?.email || ''));
     });

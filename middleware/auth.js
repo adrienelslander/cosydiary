@@ -66,7 +66,7 @@ async function userFromToken(token) {
     if (!token) return null;
     let decoded;
     try {
-        decoded = jwt.verify(token, getSecret());
+        decoded = jwt.verify(token, getSecret(), { algorithms: ['HS256'] });
     } catch (e) {
         return null;
     }
@@ -97,14 +97,15 @@ function generateToken(user) {
     return jwt.sign(
         { id: user.id, tv: user.tokenVersion ?? user.token_version ?? 0 },
         getSecret(),
-        { expiresIn: JWT_EXPIRES_IN }
+        { expiresIn: JWT_EXPIRES_IN, algorithm: 'HS256' }
     );
 }
 
 function setAuthCookie(req, res, token) {
     res.cookie('token', token, {
         httpOnly: true,
-        secure: req.secure || process.env.COOKIE_SECURE === 'true',
+        // En production, le cookie ne circule qu'en HTTPS (COOKIE_SECURE=false pour un test local en HTTP)
+        secure: process.env.COOKIE_SECURE === 'false' ? false : (req.secure || process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === 'true'),
         sameSite: 'lax',
         path: '/',
         maxAge: COOKIE_MAX_AGE
@@ -125,6 +126,17 @@ function allowedOrigins(req) {
     const host = req.headers['x-forwarded-host'] || req.headers.host;
     if (host) list.push(`http://${host}`, `https://${host}`);
     return list;
+}
+
+/**
+ * Adresse publique du site pour les liens envoyés par e-mail (mot de passe, invitation).
+ * Jamais déduite de l'en-tête Host en production : un attaquant pourrait sinon faire
+ * envoyer à sa victime un lien vers son propre site (et voler le jeton).
+ */
+function publicBase(req) {
+    if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/$/, '');
+    if (process.env.NODE_ENV === 'production') return null;
+    return `${req.protocol}://${req.get('host')}`;
 }
 
 function sameOrigin(req, res, next) {
@@ -151,5 +163,6 @@ module.exports = {
     extractToken,
     loadUser,
     sameOrigin,
-    allowedOrigins
+    allowedOrigins,
+    publicBase
 };

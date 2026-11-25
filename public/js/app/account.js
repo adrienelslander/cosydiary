@@ -120,7 +120,8 @@ async function logoutAll() {
 
 async function renderBackupState() {
     try {
-        const { admin, backup } = await api('/api/system/status');
+        const { admin, backup, storage } = await api('/api/system/status');
+        renderStorage(storage);
         $('#backupCard').classList.toggle('hidden', !admin && !backup);
         $('#backupNow').classList.toggle('hidden', !admin);
         if (!backup) {
@@ -140,6 +141,47 @@ async function renderBackupState() {
             $('#backupHint').textContent = backup.error || 'Consultez les journaux du serveur.';
         }
     } catch (e) { $('#backupCard').classList.add('hidden'); }
+}
+
+const fmtBytes = (b) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1).replace('.', ',')} Go` : `${Math.max(1, Math.round(b / 1024 ** 2))} Mo`);
+
+/** Espace utilisé par le couple (photos, vidéos, vocaux) */
+function renderStorage(st) {
+    const row = $('#storageRow');
+    if (!st || !hasPartner() && !st.used) { row.classList.add('hidden'); return; }
+    row.classList.remove('hidden');
+    const ratio = st.limit ? Math.min(1, st.used / st.limit) : 0;
+    $('#storageText').textContent = st.limit ? `${fmtBytes(st.used)} sur ${fmtBytes(st.limit)}` : `${fmtBytes(st.used)} · sans limite`;
+    $('#storageBar').style.width = `${Math.round(ratio * 100)}%`;
+    $('#storageBar').parentElement.classList.toggle('hidden', !st.limit);
+    $('#storageBar').classList.toggle('full', ratio > 0.9);
+}
+
+// ==========================================================
+// Supprimer son compte
+// ==========================================================
+function openDeleteAccount() {
+    $('#deleteAccountText').textContent = hasPartner()
+        ? `Votre compte sera supprimé et délié. ${partnerName()} garde votre journal commun (souvenirs, photos, conversation), où vous apparaîtrez comme « Ancien compte ».`
+        : 'Votre compte et tout son contenu (souvenirs, photos, messages, envies…) seront effacés définitivement. Pensez à télécharger vos données avant.';
+    $('#deletePassword').value = '';
+    openModal('deleteAccountModal');
+    setTimeout(() => $('#deletePassword').focus(), 150);
+}
+
+async function confirmDeleteAccount(e) {
+    e.preventDefault();
+    const btn = e.submitter || $('#deleteAccountForm button[type=submit]');
+    btn.disabled = true;
+    try {
+        await api('/api/auth/delete-account', { method: 'POST', body: { password: $('#deletePassword').value } });
+        window.CosyPWA?.clearData();
+        localStorage.clear();
+        window.location.href = '/?compte-supprime';
+    } catch (err) {
+        toast(err.message, 'error');
+        btn.disabled = false;
+    }
 }
 
 async function backupNow() {

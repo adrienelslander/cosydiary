@@ -557,6 +557,10 @@
                                 <div><div class="t" id="backupState">—</div><div class="d" id="backupHint">Sauvegarde automatique chaque nuit (base + photos)</div></div>
                                 <button class="btn btn-secondary btn-sm hidden" id="backupNow">Sauvegarder</button>
                             </div>
+                            <div class="setting-row hidden" id="storageRow">
+                                <div class="storage-info"><div class="t">Espace utilisé</div><div class="d" id="storageText">—</div>
+                                    <div class="storage-bar" aria-hidden="true"><span id="storageBar"></span></div></div>
+                            </div>
                             <div class="setting-row">
                                 <div><div class="t">Corbeille</div><div class="d">Les éléments supprimés y restent 30 jours</div></div>
                                 <a class="btn btn-secondary btn-sm" href="#trash" data-nav="trash"><svg class="ic ic-sm"><use href="#i-trash"/></svg>Ouvrir</a>
@@ -577,11 +581,15 @@
                                 <button class="btn btn-secondary btn-sm" data-action="logout-all">Tout déconnecter</button>
                             </div>
                         </div>
-                        <div class="card danger-zone hidden" id="unlinkRow">
+                        <div class="card danger-zone">
                             <h2 class="card-title">Zone sensible</h2>
-                            <div class="setting-row">
+                            <div class="setting-row hidden" id="unlinkRow">
                                 <div><div class="t">Délier nos comptes</div><div class="d">Vous ne partagerez plus votre journal. Chacun peut garder une copie des souvenirs.</div></div>
                                 <button class="btn btn-danger btn-sm" data-action="unlink">Délier</button>
+                            </div>
+                            <div class="setting-row">
+                                <div><div class="t">Supprimer mon compte</div><div class="d" id="deleteAccountHint">Définitif. Pensez à télécharger vos données avant.</div></div>
+                                <button class="btn btn-danger btn-sm" data-action="delete-account">Supprimer</button>
                             </div>
                         </div>
                     </div>
@@ -865,6 +873,24 @@
 
     <!-- ============ DÉPÔT GLOBAL ============ -->
     <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos et vidéos</strong><span>elles seront ajoutées à l'album</span></div></div>
+
+    <!-- ============ SUPPRIMER LE COMPTE ============ -->
+    <div class="modal-backdrop" id="deleteAccountModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitleDel">
+        <form class="modal modal-sm" id="deleteAccountForm">
+            <div class="modal-head"><h2 id="dlgTitleDel">Supprimer votre compte ?</h2></div>
+            <div class="modal-body">
+                <p class="muted" id="deleteAccountText" style="margin-bottom:1rem"></p>
+                <div class="field">
+                    <label for="deletePassword">Votre mot de passe, pour confirmer</label>
+                    <input class="input" type="password" id="deletePassword" autocomplete="current-password" required>
+                </div>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" data-close>Annuler</button>
+                <button type="submit" class="btn btn-danger-solid btn">Supprimer définitivement</button>
+            </div>
+        </form>
+    </div>
 
     <!-- ============ DÉLIER ============ -->
     <div class="modal-backdrop" id="unlinkModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitle8">

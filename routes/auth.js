@@ -7,17 +7,28 @@ const crypto = require('crypto');
 const multer = require('multer');
 const { promisePool } = require('../config/db');
 const {
-    authenticateToken, generateToken, setAuthCookie, clearAuthCookie, loadUser
+    authenticateToken, generateToken, setAuthCookie, clearAuthCookie, loadUser, publicBase
 } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
 const push = require('../lib/push');
 const mailer = require('../lib/mailer');
 const { rateLimit } = require('../lib/ratelimit');
 const { findPartner, giveOwnCouple, copyCoupleData, newCode, COUPLE_TABLES } = require('../lib/couple');
-const { UPLOAD_DIR } = require('../lib/images');
+const images = require('../lib/images');
+const { UPLOAD_DIR } = images;
 const { stripJpegLocation } = require('../lib/privacy');
 
 const SALT_ROUNDS = 12;
+const PASSWORD_MIN = 8;
+const PASSWORD_MAX = 128;
+// Empreinte factice : un email inconnu prend autant de temps qu'un mauvais mot de passe
+const DUMMY_HASH = bcrypt.hashSync('cosy-diary-compte-inexistant', SALT_ROUNDS);
+const passwordError = (p) => {
+    const v = String(p || '');
+    if (v.length < PASSWORD_MIN) return `Le mot de passe doit contenir au moins ${PASSWORD_MIN} caractères.`;
+    if (v.length > PASSWORD_MAX) return `Le mot de passe ne doit pas dépasser ${PASSWORD_MAX} caractères.`;
+    return null;
+};
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const AVATAR_DIR = path.join(UPLOAD_DIR, 'avatars');
@@ -39,6 +50,9 @@ const loginLimiter = rateLimit({
     key: (req) => `${req.ip}|${String(req.body?.email || '').toLowerCase()}`,
     message: 'Trop de tentatives. Réessayez dans quelques minutes.'
 });
+// En plus : beaucoup d'emails différents depuis une même connexion (essais en masse)
+const loginIpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, key: (req) => req.ip, message: 'Trop de tentatives depuis cette connexion. Réessayez dans quelques minutes.' });
+const deleteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, key: (req) => req.ip, message: 'Trop d\'inscriptions depuis cette connexion. Réessayez plus tard.' });
 const linkLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'Trop de demandes de liaison. Réessayez dans une heure.' });
 const forgotLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, key: (req) => req.ip, message: 'Trop de demandes. Réessayez plus tard.' });
@@ -167,7 +181,7 @@ router.post('/register', registerLimiter, async (req, res) => {
     if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Adresse email invalide.' });
     if (username.length > 100) return res.status(400).json({ error: 'Le prénom est trop long.' });
     if (password !== confirmPassword) return res.status(400).json({ error: 'Les mots de passe ne correspondent pas.' });
-    if (String(password).length < 8) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
+    if (passwordError(password)) return res.status(400).json({ error: passwordError(password) });
 
     const connection = await promisePool.getConnection();
     try {
@@ -233,14 +247,15 @@ router.post('/register', registerLimiter, async (req, res) => {
 // -------------------------------------------------------------
 // Connexion / déconnexion
 // -------------------------------------------------------------
-router.post('/login', loginLimiter, async (req, res) => {
+router.post('/login', loginIpLimiter, loginLimiter, async (req, res) => {
     try {
         const email = String(req.body.email || '').trim().toLowerCase();
         const { password } = req.body;
         if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
         const [users] = await promisePool.query('SELECT id, password_hash FROM users WHERE email = ?', [email]);
-        const isValid = users.length > 0 && await bcrypt.compare(String(password), users[0].password_hash);
+        const pass = String(password).slice(0, PASSWORD_MAX);
+        const isValid = await bcrypt.compare(pass, users[0]?.password_hash || DUMMY_HASH) && users.length > 0;
         if (!isValid) return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
 
         loginLimiter.reset(req);
@@ -290,7 +305,7 @@ router.post('/invitations', authenticateToken, async (req, res) => {
             token = crypto.randomBytes(16).toString('hex');
             await promisePool.query('INSERT INTO invitations (token, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL 7 DAY)', [token, req.user.id]);
         }
-        const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
+        const base = publicBase(req) || '';
         res.json({ token, url: `${base}/register.html?invite=${token}`, validDays: 7 });
     } catch (error) {
         console.error('Erreur invitation:', error);
@@ -524,10 +539,10 @@ router.post('/change-password', authenticateToken, async (req, res) => {
     try {
         const { currentPassword, newPassword } = req.body;
         if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Les deux mots de passe sont requis.' });
-        if (String(newPassword).length < 8) return res.status(400).json({ error: 'Le nouveau mot de passe doit contenir au moins 8 caractères.' });
+        if (passwordError(newPassword)) return res.status(400).json({ error: passwordError(newPassword) });
 
         const [[u]] = await promisePool.query('SELECT password_hash FROM users WHERE id = ?', [req.user.id]);
-        if (!(await bcrypt.compare(String(currentPassword), u.password_hash))) {
+        if (!(await bcrypt.compare(String(currentPassword).slice(0, PASSWORD_MAX), u.password_hash))) {
             return res.status(400).json({ error: 'Mot de passe actuel incorrect.' });
         }
         const newHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS);
@@ -547,19 +562,23 @@ router.post('/forgot', forgotLimiter, async (req, res) => {
         if (!mailer.enabled()) {
             return res.status(501).json({ error: 'L\'envoi d\'e-mails n\'est pas configuré sur ce serveur. Demandez à l\'administrateur de réinitialiser votre mot de passe.' });
         }
-        const email = String(req.body.email || '').trim().toLowerCase();
+        const base = publicBase(req);
+        if (!base) {
+            console.error('Mot de passe oublié : PUBLIC_URL doit être défini en production (adresse du site dans les liens).');
+            return res.status(503).json({ error: 'Service momentanément indisponible. Réessayez plus tard.' });
+        }
+        const email = String(req.body.email || '').trim().toLowerCase().slice(0, 254);
         const [users] = await promisePool.query('SELECT id, username FROM users WHERE email = ?', [email]);
         if (!users.length) return res.json(generic);
 
         const token = crypto.randomBytes(32).toString('hex');
         await promisePool.query('INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, NOW() + INTERVAL 1 HOUR)', [sha256(token), users[0].id]);
-        const base = (process.env.PUBLIC_URL || `${req.protocol}://${req.get('host')}`).replace(/\/$/, '');
         const link = `${base}/reset.html?token=${token}`;
         await mailer.send({
             to: email,
             subject: 'Cosy Diary — réinitialisation du mot de passe',
             text: `Bonjour ${users[0].username},\n\nPour choisir un nouveau mot de passe, ouvrez ce lien (valable 1 heure) :\n${link}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\nCosy Diary`,
-            html: `<p>Bonjour ${users[0].username.replace(/[<>&]/g, '')},</p><p>Pour choisir un nouveau mot de passe, cliquez ici (lien valable 1 heure) :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p><p>Cosy Diary</p>`
+            html: `<p>Bonjour ${users[0].username.replace(/[<>&"']/g, '')},</p><p>Pour choisir un nouveau mot de passe, cliquez ici (lien valable 1 heure) :</p><p><a href="${link}">Réinitialiser mon mot de passe</a></p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.</p><p>Cosy Diary</p>`
         });
         res.json(generic);
     } catch (error) {
@@ -572,7 +591,7 @@ router.post('/reset', forgotLimiter, async (req, res) => {
     try {
         const token = String(req.body.token || '');
         const password = String(req.body.password || '');
-        if (password.length < 8) return res.status(400).json({ error: 'Le mot de passe doit contenir au moins 8 caractères.' });
+        if (passwordError(password)) return res.status(400).json({ error: passwordError(password) });
         const [rows] = await promisePool.query(
             'SELECT user_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()',
             [sha256(token)]
@@ -585,6 +604,79 @@ router.post('/reset', forgotLimiter, async (req, res) => {
     } catch (error) {
         console.error('Erreur réinitialisation:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// -------------------------------------------------------------
+// Suppression du compte (RGPD)
+//  - en couple : le compte est anonymisé et délié ; votre moitié garde le journal
+//    commun (souvenirs, photos, conversation), comme dans une messagerie ;
+//  - seul : tout est effacé définitivement, fichiers compris.
+// -------------------------------------------------------------
+const VOICE_DIR = path.join(UPLOAD_DIR, 'voice');
+
+router.post('/delete-account', authenticateToken, deleteLimiter, async (req, res) => {
+    const conn = await promisePool.getConnection();
+    const files = { photos: [], voice: [], avatar: null };
+    try {
+        const [[u]] = await conn.query('SELECT password_hash, avatar_url FROM users WHERE id = ?', [req.user.id]);
+        const ok = u && await bcrypt.compare(String(req.body.password || '').slice(0, PASSWORD_MAX), u.password_hash);
+        if (!ok) return res.status(400).json({ error: 'Mot de passe incorrect.' });
+        files.avatar = u.avatar_url;
+        const { partnerId, coupleId } = req.user;
+
+        await conn.beginTransaction();
+        await conn.query('DELETE FROM push_subscriptions WHERE user_id = ?', [req.user.id]);
+        await conn.query('DELETE FROM link_requests WHERE from_user_id = ? OR to_user_id = ?', [req.user.id, req.user.id]);
+        await conn.query('DELETE FROM invitations WHERE user_id = ?', [req.user.id]);
+        await conn.query('DELETE FROM password_resets WHERE user_id = ?', [req.user.id]);
+
+        if (partnerId) {
+            const scrambled = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 4);
+            await conn.query(
+                `UPDATE users SET email = ?, username = 'Ancien compte', password_hash = ?, couple_id = NULL, partner_id = NULL,
+                        couple_code = ?, birthday = NULL, bio = NULL, avatar_url = NULL, token_version = token_version + 1,
+                        notify_memories = 0, notify_question = 0
+                 WHERE id = ?`,
+                [`supprime-${req.user.id}-${crypto.randomBytes(4).toString('hex')}@compte-supprime.invalid`, scrambled,
+                    `X${crypto.randomBytes(6).toString('hex').toUpperCase()}`, req.user.id]
+            );
+            await conn.query('UPDATE users SET partner_id = NULL WHERE id = ?', [partnerId]);
+            await conn.query('DELETE FROM moods WHERE user_id = ?', [req.user.id]);
+        } else {
+            if (coupleId) {
+                const [photos] = await conn.query('SELECT filename, thumb_filename FROM photos WHERE couple_id = ?', [coupleId]);
+                const [voice] = await conn.query('SELECT attachment FROM messages WHERE couple_id = ? AND attachment IS NOT NULL', [coupleId]);
+                files.photos = photos;
+                files.voice = voice.map(v => v.attachment);
+                await conn.query("DELETE FROM reactions WHERE couple_id = ?", [coupleId]);
+                for (const t of ['chat_arrows', 'moods', 'question_answers', 'messages', 'photos', 'wishes', 'films', 'special_dates', 'activities']) {
+                    await conn.query(`DELETE FROM \`${t}\` WHERE couple_id = ?`, [coupleId]);
+                }
+            }
+            await conn.query('DELETE FROM users WHERE id = ?', [req.user.id]);
+            if (coupleId) await conn.query('DELETE FROM couples WHERE id = ?', [coupleId]);
+        }
+        await conn.commit();
+
+        // Fichiers : après coup (une copie de couple peut partager un fichier)
+        for (const p of files.photos) await images.removePhotoFiles(p.filename, p.thumb_filename).catch(() => {});
+        for (const a of files.voice) {
+            const [[used]] = await promisePool.query('SELECT COUNT(*) AS n FROM messages WHERE attachment = ?', [a]);
+            if (!Number(used.n)) fs.unlink(path.join(VOICE_DIR, path.basename(a)), () => {});
+        }
+        removeAvatarFile(files.avatar);
+
+        realtime.emitTo(req.user.id, 'session-revoked', {});
+        if (partnerId) realtime.emitTo(partnerId, 'partner-unlinked', {});
+        clearAuthCookie(res);
+        res.json({ message: 'Votre compte a été supprimé.' });
+    } catch (error) {
+        await conn.rollback().catch(() => {});
+        console.error('Erreur suppression de compte:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    } finally {
+        conn.release();
     }
 });
 

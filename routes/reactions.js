@@ -22,7 +22,7 @@ const URL = { message: '/app#chat', activity: '/app#journal', photo: '/app#album
 async function check(req, res) {
     const { type } = req.params;
     const id = parseInt(req.params.id, 10);
-    if (!TYPES[type] || !id) { res.status(400).json({ error: 'Élément inconnu.' }); return null; }
+    if (!Object.hasOwn(TYPES, type) || !id) { res.status(400).json({ error: 'Élément inconnu.' }); return null; }
     if (!req.user.coupleId || !(await targetExists(type, id, req.user.coupleId))) {
         res.status(404).json({ error: 'Élément introuvable.' });
         return null;

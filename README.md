@@ -72,13 +72,17 @@ DB_NAME=CosyDiary
 # Serveur
 PORT=45000
 NODE_ENV=production
-PUBLIC_URL=https://cosydiary.space      # liens d'invitation / e-mails, origine autorisée
+PUBLIC_URL=https://cosydiary.space      # OBLIGATOIRE en production : liens des e-mails et invitations
 TZ=Europe/Paris                         # fuseau des dates, rappels et sauvegardes
 
 # Sécurité (si JWT_SECRET est absent, un secret aléatoire est généré et gardé en base)
 JWT_SECRET=une_longue_valeur_secrete
 JWT_EXPIRES_IN=30d
 REGISTRATION=invite                     # invite (défaut) | open | closed
+# COOKIE_SECURE=false                   # seulement pour un test local en HTTP (en production : cookie HTTPS uniquement)
+
+# Espace par couple (photos, vidéos, vocaux, corbeille comprise) : 0 = illimité
+# STORAGE_QUOTA_MB=5120
 # ALLOWED_ORIGINS=https://autre-domaine.fr
 # ADMIN_EMAILS=vous@exemple.fr          # sinon : le tout premier compte
 
@@ -95,6 +99,15 @@ REGISTRATION=invite                     # invite (défaut) | open | closed
 # SMTP_PASS=...
 # SMTP_FROM="Cosy Diary <no-reply@exemple.fr>"
 ```
+
+### Ouverture au public : à vérifier
+
+- `REGISTRATION=open` pour que chacun puisse créer son journal (sinon : sur invitation).
+- `PUBLIC_URL` défini (sinon le « mot de passe oublié » est désactivé en production).
+- HTTPS obligatoire (cookies de session réservés au HTTPS en production).
+- SMTP configuré pour le « mot de passe oublié ».
+- `STORAGE_QUOTA_MB` adapté à la taille du disque.
+- Pages légales (mentions légales, confidentialité, conditions) à publier avant l'ouverture.
 
 ## 📦 Déploiement
 

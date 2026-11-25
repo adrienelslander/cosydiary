@@ -2482,3 +2482,9 @@ p a:not(.btn), .auth-foot a:not(.btn), .muted a:not(.btn), .hint a:not(.btn) { t
 @media (hover: none) {
     .chat-body .bubble, .chat-body .chat-system-in { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 }
+
+/* Espace utilisé */
+.storage-info { flex: 1; min-width: 0; }
+.storage-bar { height: 6px; margin-top: .45rem; border-radius: 99px; background: var(--card-2); overflow: hidden; max-width: 320px; }
+.storage-bar span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--accent-fill); transition: width .4s var(--ease); }
+.storage-bar span.full { background: var(--error); }

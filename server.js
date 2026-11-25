@@ -63,10 +63,13 @@ if (isProduction) {
                 styleSrc: ["'self'", "'unsafe-inline'"],
                 fontSrc: ["'self'", 'data:'],
                 workerSrc: ["'self'"],
-                scriptSrc: ["'self'", "'unsafe-inline'"],
-                scriptSrcAttr: ["'unsafe-inline'"],
+                scriptSrc: ["'self'"],
+                scriptSrcAttr: ["'none'"],
+                objectSrc: ["'none'"],
+                baseUri: ["'self'"],
+                formAction: ["'self'"],
                 imgSrc: ["'self'", 'data:', 'blob:', 'https://tile.openstreetmap.org'],
-                connectSrc: ["'self'", 'ws:', 'wss:'],
+                connectSrc: ["'self'", 'wss:'],
                 manifestSrc: ["'self'"],
                 frameAncestors: ["'none'"]
             }
@@ -292,7 +295,7 @@ io.on('connection', (socket) => {
                 is_read: false,
                 created_at: new Date(),
                 sender_name: socket.username,
-                client_id: data?.clientId || null,
+                client_id: typeof data?.clientId === 'string' ? data.clientId.slice(0, 40) : null,
                 reactions: [],
                 ...replyTo
             };
@@ -337,6 +340,9 @@ async function start() {
         process.exit(1);
     }
 
+    if (isProduction && !process.env.PUBLIC_URL) {
+        console.warn('⚠️  PUBLIC_URL n\'est pas défini : les e-mails de mot de passe oublié sont désactivés (adresse du site requise).');
+    }
     await push.init();
     reminders.start();
     backup.start();
@@ -347,6 +353,7 @@ async function start() {
         await images.stripExistingLocations().catch(e => console.warn('GPS :', e.message));
         await images.backfillThumbs().catch(e => console.warn('Miniatures :', e.message));
         await trash.purgeExpired().catch(e => console.warn('Corbeille :', e.message));
+        await require('./lib/quota').backfillVoiceSizes(images.UPLOAD_DIR).catch(e => console.warn('Quota :', e.message));
     }, 5000).unref();
     setInterval(() => trash.purgeExpired().catch(e => console.warn('Corbeille :', e.message)), 6 * 3600 * 1000).unref();
 

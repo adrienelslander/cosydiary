@@ -13,6 +13,7 @@ const { UPLOAD_DIR } = require('../lib/images');
 const { attachReactions, removeFor } = require('../lib/reactions');
 const { MOODS } = require('../lib/moods');
 const { cleanShape } = require('../lib/arrows');
+const quota = require('../lib/quota');
 
 /** Message auquel on répond : vérifié (même couple) et résumé pour l'affichage */
 async function replyInfo(replyTo, coupleId) {
@@ -165,13 +166,15 @@ router.post('/voice', voiceLimiter, (req, res, next) => {
         if (!file) return res.status(400).json({ error: 'Aucun enregistrement reçu.' });
         if (!partnerId || !coupleId) { fs.unlink(file.path, () => {}); return res.status(400).json({ error: 'Liez d\'abord vos comptes.' }); }
         if (!hasAudioSignature(file.path)) { fs.unlink(file.path, () => {}); return res.status(400).json({ error: 'Enregistrement illisible.' }); }
+        const room = await quota.check(coupleId, file.size);
+        if (!room.ok) { fs.unlink(file.path, () => {}); return res.status(413).json({ error: quota.fullMessage(room), quota: true }); }
         const duration = Math.max(1, Math.min(600, Math.round(Number(req.body.duration) || 1)));
         const attachment = `voice/${file.filename}`;
         const content = 'Message vocal';
         const reply = await replyInfo(req.body.replyTo, coupleId);
         const [r] = await promisePool.query(
-            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind, attachment, duration, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [userId, partnerId, content, coupleId, 'voice', attachment, duration, reply.reply_to]
+            'INSERT INTO messages (sender_id, receiver_id, content, couple_id, kind, attachment, attachment_size, duration, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [userId, partnerId, content, coupleId, 'voice', attachment, file.size, duration, reply.reply_to]
         );
         const message = {
             id: r.insertId, sender_id: userId, receiver_id: partnerId, couple_id: coupleId, content, is_read: false,

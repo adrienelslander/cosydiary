@@ -4,6 +4,7 @@ const { promisePool } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const backup = require('../lib/backup');
 const { rateLimit } = require('../lib/ratelimit');
+const quota = require('../lib/quota');
 
 router.use(authenticateToken);
 
@@ -18,8 +19,10 @@ async function isAdmin(user) {
 router.get('/status', async (req, res) => {
     const last = await backup.getStatus().catch(() => null);
     const admin = await isAdmin(req.user);
+    const used = await quota.usage(req.user.coupleId).catch(() => 0);
     res.json({
         admin,
+        storage: { used, limit: quota.limitBytes() },
         backup: last ? {
             ok: last.ok, at: last.at, method: last.method, photos: last.photos,
             error: admin ? last.error : undefined, dir: admin ? last.dir : undefined,

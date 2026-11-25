@@ -264,3 +264,36 @@ test('santé publique sans détail de version', async (t) => {
     const r = await intrus('/api/health');
     assert.deepStrictEqual(r.data, { status: 'ok' });
 });
+
+test('notifications : seuls les vrais services de notification sont acceptés', async (t) => {
+    if (!available) return t.skip();
+    const keys = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
+    for (const endpoint of ['http://127.0.0.1:3306/x', 'https://localhost/x', 'https://evil.example/push', 'https://fcm.googleapis.com.evil.example/x']) {
+        const r = await adrien('/api/push/subscribe', { method: 'POST', body: { subscription: { endpoint, keys } } });
+        assert.strictEqual(r.status, 400, `refusé : ${endpoint}`);
+    }
+    const ok = await adrien('/api/push/subscribe', { method: 'POST', body: { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys } } });
+    assert.strictEqual(ok.status, 200);
+});
+
+test('types inconnus ou hérités refusés proprement', async (t) => {
+    if (!available) return t.skip();
+    for (const type of ['constructor', '__proto__', 'toString']) {
+        assert.strictEqual((await adrien(`/api/reactions/${type}/1`, { method: 'PUT', body: { reaction: 'wow' } })).status, 400);
+        assert.strictEqual((await adrien(`/api/trash/${type}/1/restore`, { method: 'POST' })).status, 400);
+    }
+});
+
+test('suppression du compte : mot de passe exigé ; en couple, l\'autre garde le journal', async (t) => {
+    if (!available) return t.skip();
+    const before = (await adrien('/api/activities')).data.length;
+    assert.ok(before > 0);
+    assert.strictEqual((await hannah('/api/auth/delete-account', { method: 'POST', body: { password: 'mauvais' } })).status, 400);
+    const del = await hannah('/api/auth/delete-account', { method: 'POST', body: { password: 'motdepasse2' } });
+    assert.strictEqual(del.status, 200);
+    assert.strictEqual((await hannah('/api/auth/me')).status, 401, 'session fermée');
+    assert.strictEqual((await hannah('/api/auth/login', { method: 'POST', body: { email: 'hannah@test.fr', password: 'motdepasse2' } })).status, 401, 'plus de connexion possible');
+    const me = (await adrien('/api/auth/me')).data.user;
+    assert.strictEqual(me.partnerId, null, 'Adrien est délié');
+    assert.strictEqual((await adrien('/api/activities')).data.length, before, 'le journal reste à Adrien');
+});

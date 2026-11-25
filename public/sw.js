@@ -48,6 +48,8 @@ const PRECACHE = [
     `/js/app/desktop.js?v=${VERSION}`,
     `/js/exif.js?v=${VERSION}`,
     `/js/auth.js?v=${VERSION}`,
+    `/js/landing.js?v=${VERSION}`,
+    `/css/landing.css?v=${VERSION}`,
     `/js/pwa.js?v=${VERSION}`,
     '/socket.io/socket.io.js',
     '/fonts/Fraunces-normal-latin.woff2',
