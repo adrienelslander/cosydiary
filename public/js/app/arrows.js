@@ -107,18 +107,26 @@ function resamplePath(pts, step) {
     return out;
 }
 
-/** Lissage gaussien ; les deux bouts restent exactement en place */
+/**
+ * Lissage gaussien. Aux deux bouts, le tracé est prolongé par symétrie (point opposé
+ * par rapport à l'extrémité) : les bouts restent exactement en place et sont lissés
+ * comme le reste — plus de petit crochet au départ ni à l'arrivée.
+ */
 function gaussPath(pts, sigma) {
     const n = pts.length;
     if (n < 3 || sigma <= 0) return pts;
-    const R = Math.ceil(sigma * 2.5);
+    const R = Math.min(Math.ceil(sigma * 2.5), n - 1);
     const w = Array.from({ length: R + 1 }, (_, i) => Math.exp(-(i * i) / (2 * sigma * sigma)));
+    const at = (i) => {
+        if (i < 0) { const q = pts[-i]; return [2 * pts[0][0] - q[0], 2 * pts[0][1] - q[1]]; }
+        if (i > n - 1) { const q = pts[2 * (n - 1) - i]; return [2 * pts[n - 1][0] - q[0], 2 * pts[n - 1][1] - q[1]]; }
+        return pts[i];
+    };
     return pts.map((p, i) => {
-        const r = Math.min(R, i, n - 1 - i);
-        if (!r) return p;
+        if (i === 0 || i === n - 1) return p;
         let sx = 0, sy = 0, sw = 0;
-        for (let j = -r; j <= r; j++) {
-            const q = pts[i + j];
+        for (let j = -R; j <= R; j++) {
+            const q = at(i + j);
             const k = w[Math.abs(j)];
             sx += q[0] * k; sy += q[1] * k; sw += k;
         }
@@ -126,23 +134,29 @@ function gaussPath(pts, sigma) {
     });
 }
 
-/** Tracé du doigt → courbe propre : régulière, sans tremblement, forme conservée */
-function smoothStroke(pts, sigma = 2.4) {
+/**
+ * Tracé du doigt → courbe propre : points réguliers tous les 3 px, deux passes de lissage
+ * (≈ 18 px), puis simplification très fine (la forme reste, le tremblement disparaît).
+ */
+function smoothStroke(pts, sigma = 4.5) {
     if (pts.length < 3) return pts.slice();
-    return simplifyPath(gaussPath(resamplePath(pts, 4), sigma), 0.3);
+    const even = resamplePath(pts, 3);
+    return simplifyPath(gaussPath(gaussPath(even, sigma), sigma * 0.6), 0.2);
 }
 
-/** Courbe douce passant par tous les points (Catmull-Rom → Bézier) */
+/** Courbe passant par tous les points, sans bosse ni boucle parasite (Catmull-Rom centripète → Bézier) */
 function smoothD(pts) {
     let d = `M${pt(pts[0])}`;
     if (pts.length === 2) return `${d} L${pt(pts[1])}`;
+    const len = (a, b) => Math.max(1e-3, Math.sqrt(dist(a, b)));
     for (let k = 0; k < pts.length - 1; k++) {
-        const p0 = pts[k - 1] || pts[k];
         const p1 = pts[k];
         const p2 = pts[k + 1];
-        const p3 = pts[k + 2] || p2;
-        const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-        const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+        const p0 = pts[k - 1] || [2 * p1[0] - p2[0], 2 * p1[1] - p2[1]];
+        const p3 = pts[k + 2] || [2 * p2[0] - p1[0], 2 * p2[1] - p1[1]];
+        const d1 = len(p0, p1), d2 = len(p1, p2), d3 = len(p2, p3);
+        const c1 = [0, 1].map(i => (d1 * d1 * p2[i] - d2 * d2 * p0[i] + (2 * d1 * d1 + 3 * d1 * d2 + d2 * d2) * p1[i]) / (3 * d1 * (d1 + d2)));
+        const c2 = [0, 1].map(i => (d3 * d3 * p1[i] - d2 * d2 * p3[i] + (2 * d3 * d3 + 3 * d3 * d2 + d2 * d2) * p2[i]) / (3 * d3 * (d3 + d2)));
         d += ` C${pt(c1)} ${pt(c2)} ${pt(p2)}`;
     }
     return d;
@@ -256,7 +270,7 @@ function drawArrows() {
     state.arrows.forEach(a => {
         const placed = placeArrow(a, rel, width);
         if (!placed) return;
-        const pts = trimArrow(smoothStroke(placed.pts, 1.2), placed.ra, placed.rb);
+        const pts = trimArrow(smoothStroke(placed.pts, 2.5), placed.ra, placed.rb);
         if (!pts || pts.length < 2) return;
         const d = arrowD(pts);
         const mine = a.user_id === me;
