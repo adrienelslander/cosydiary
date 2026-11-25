@@ -25,6 +25,34 @@ function scheduleReplyThreads() {
     threadsFrame = requestAnimationFrame(() => { threadsFrame = 0; drawReplyThreads(); });
 }
 
+/**
+ * Points de départ (sur la réponse) et d'arrivée (sous le message cité) d'une flèche courte :
+ * l'arrivée évite les éléments sous le message cité (heure, réactions) ; on prend les deux
+ * points les plus proches, à la verticale l'un de l'autre quand c'est possible.
+ */
+function threadGapPoints(a, b, blocked) {
+    if (a[1] < a[0]) a = [(a[0] + a[1]) / 2, (a[0] + a[1]) / 2];
+    if (b[1] < b[0]) b = [(b[0] + b[1]) / 2, (b[0] + b[1]) / 2];
+    let free = [b];
+    blocked.forEach(r => {
+        const lo = r.left - 8, hi = r.right + 8;
+        free = free.flatMap(([s, e]) => [[s, Math.min(e, lo)], [Math.max(s, hi), e]]).filter(([s, e]) => e - s >= 0);
+    });
+    let best = null;
+    free.forEach(([s, e]) => {
+        const lo = Math.max(s, a[0]), hi = Math.min(e, a[1]);
+        let pair;
+        if (lo <= hi) {
+            const x = lo + Math.min(12, (hi - lo) / 2);
+            pair = [x, x];
+        } else if (e < a[0]) pair = [a[0], e];
+        else pair = [a[1], s];
+        const cost = Math.abs(pair[0] - pair[1]);
+        if (!best || cost < best.cost) best = { pair, cost };
+    });
+    return best && best.pair;
+}
+
 function drawReplyThreads() {
     const body = $('#chatBody');
     if (!body || state.page !== 'chat') return;
@@ -54,14 +82,32 @@ function drawReplyThreads() {
             const ar = av && rel(av.getBoundingClientRect());
             return ar && ar.right > ar.left && y >= ar.top - THREAD_GAP && y <= ar.bottom + THREAD_GAP ? Math.min(r.left, ar.left) : r.left;
         };
-        // Réponse juste après le message cité, de l'autre côté : une courbe directe (pas de détour par la marge)
+        // Réponse juste après le message cité : flèche courte, sans détour par la marge
         let between = false;
         for (let n = target.nextElementSibling; n && n !== row; n = n.nextElementSibling) {
-            if (n.matches('[data-msg], .qotd-chat, .typing-row')) { between = true; break; }
+            if (n.matches('[data-msg], .qotd-chat, .typing-row, .chat-day, .chat-unread')) { between = true; break; }
         }
-        // Bulles de chaque côté : courbe en travers ; sinon (même côté, longs messages) : petit crochet collé à gauche
-        const direct = between ? null : ra.left - rb.right > 40 ? 'across' : 'hook';
-        links.push({ from: row.dataset.msg, to: target.dataset.msg, direct, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } });
+        const link = { from: row.dataset.msg, to: target.dataset.msg, direct: null, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } };
+        if (!between) {
+            const y1 = ra.top - 6;          // départ : juste au-dessus de la réponse
+            const y2 = rb.bottom + 6;       // pointe : juste sous le message cité
+            if (y1 - y2 >= THREAD_HEAD + 8) {
+                // Dans l'espace entre les deux : on évite l'heure et les réactions sous le message cité
+                const blocked = $$('.msg-meta, .rx-row:not(:empty)', target)
+                    .map(el => rel(el.getBoundingClientRect()))
+                    .filter(r => r.right > r.left && r.top < ra.top && r.bottom > rb.bottom - 2);
+                const pick = threadGapPoints([ra.left + 10, ra.right - 10], [rb.left + 10, rb.right - 10], blocked);
+                if (pick) link.direct = { kind: 'gap', x1: pick[0], y1, x2: pick[1], y2 };
+            }
+            if (!link.direct) {
+                const mid = (r) => (r.left + r.right) / 2;
+                const half = body.clientWidth / 2;
+                const sameSide = (mid(ra) > half) === (mid(rb) > half);
+                if (sameSide) link.direct = { kind: mid(ra) > half ? 'hookL' : 'hookR' };
+                else if (ra.left - rb.right > 40) link.direct = { kind: 'across' };
+            }
+        }
+        links.push(link);
     });
     if (!links.length) return;
 
@@ -116,11 +162,31 @@ function drawReplyThreads() {
         });
     });
     // Courbes directes : de la réponse vers la fin du message cité, juste au-dessus
+    const maxX = body.clientWidth - 3;
     links.filter(l => l.direct).forEach(l => {
+        const d = l.direct;
+        if (d.kind === 'gap') {
+            // Du haut de la réponse vers le bas du message cité ; arrivée verticale, dans l'axe de la pointe
+            const ye = d.y2 + THREAD_HEAD;
+            const ym = (d.y1 + ye) / 2;
+            const curve = Math.abs(d.x1 - d.x2) < 1 ? '' : `C${d.x1} ${ym} ${d.x2} ${ym} ${d.x2} ${ye} `;
+            paths += `<path d="M${d.x1} ${d.y1} ${curve}V${d.y2}" marker-end="url(#${maskId}a)"/>`;
+            paths += `<circle cx="${d.x1}" cy="${d.y1}" r="2"/>`;
+            return;
+        }
         const y1 = (l.a.top + l.a.bottom) / 2;
         const y2 = (l.b.top + l.b.bottom) / 2;
+        if (d.kind === 'hookR') {
+            // Même côté gauche (messages reçus) : petit crochet à droite des bulles, loin des avatars
+            const x1 = l.a.right + 6;
+            const x2 = l.b.right + 7;
+            const bulge = Math.min(maxX, Math.max(x1, x2) + 22);
+            paths += `<path d="M${x1} ${y1} C${bulge} ${y1} ${bulge} ${y2} ${x2 + THREAD_HEAD} ${y2} H${x2}" marker-end="url(#${maskId}a)"/>`;
+            paths += `<circle cx="${x1}" cy="${y1}" r="2"/>`;
+            return;
+        }
         const x1 = l.a.left - 6;
-        if (l.direct === 'hook') {
+        if (d.kind === 'hookL') {
             const x2 = l.b.left - 7;
             const bulge = Math.max(2, Math.min(x1, x2) - 22);
             const xe = x2 - THREAD_HEAD;
