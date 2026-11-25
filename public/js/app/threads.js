@@ -85,7 +85,9 @@ function drawReplyThreads() {
         // Réponse juste après le message cité : flèche courte, sans détour par la marge
         let between = false;
         for (let n = target.nextElementSibling; n && n !== row; n = n.nextElementSibling) {
-            if (n.matches('[data-msg], .qotd-chat, .typing-row, .chat-day, .chat-unread')) { between = true; break; }
+            // Une ligne d'humeur, un séparateur de jour ou « Nouveaux messages » ne comptent pas :
+            // la flèche passe au travers (coupée là où elle les croise)
+            if (n.matches('.msg[data-msg], .qotd-chat, .typing-row')) { between = true; break; }
         }
         const link = { from: row.dataset.msg, to: target.dataset.msg, direct: null, a: { ...ra, left: edge(ra, row) }, b: { ...rb, left: edge(rb, target) } };
         if (!between) {
