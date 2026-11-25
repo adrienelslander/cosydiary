@@ -256,12 +256,14 @@ function renderMessages(stickToBottom = false) {
     const lastMsg = msgs[msgs.length - 1];
 
     const timeline = [...msgs.map(m => ({ m, t: new Date(m.created_at).getTime() })), ...cards].sort((a, b) => a.t - b.t);
+    let tiltSide = 1;
     timeline.forEach((entry, i) => {
         const d = new Date(entry.t === Infinity ? Date.now() : entry.t);
         const day = d.toDateString();
         if (day !== lastDay) {
             html += `<div class="chat-day"><span>${dayLabel(d)}</span></div>`;
             lastDay = day;
+            tiltSide = hashText(day) % 2 ? 1 : -1; // chaque jour repart d'un côté fixe : stable quand on charge l'historique
         }
         if (entry.html) { html += entry.html; return; }
         const m = entry.m;
@@ -289,8 +291,10 @@ function renderMessages(stickToBottom = false) {
         else if (mine && m.pending) status = '<span class="msg-status">Envoi…</span>';
         else if (mine && m === lastMine && m === lastMsg) status = `<span class="msg-status ${m.is_read ? 'read' : ''}">${m.is_read ? `Vu ${icon('check', 'ic-xs')}` : 'Envoyé'}</span>`;
 
+        const side = tiltSide;
+        tiltSide = -tiltSide; // le message suivant penche de l'autre côté
         const rx = !m.pending && m.reactions?.length;
-        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''} ${rx ? 'has-rx' : ''}" data-msg="${m.id}" style="${stickerStyle(m, mine, first, long)}">
+        html += `<div class="msg ${mine ? 'me' : 'them'} ${first ? 'first' : ''} ${last ? 'last' : ''} ${m.pending ? 'pending' : ''} ${emoji ? 'emoji' : ''} ${heart ? 'heart' : ''} ${voice ? 'voice-msg' : ''} ${rx ? 'has-rx' : ''}" data-msg="${m.id}" style="${stickerStyle(m, mine, first, long, side)}">
             ${!mine ? `<span class="msg-avatar">${last ? `<span class="avatar partner avatar-xs" data-msg-avatar></span>` : ''}</span>` : ''}
             <div class="msg-main">
                 <div class="bubble ${long ? 'clamp' : ''}" title="${esc(d.toLocaleString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}">${voice ? voiceBubbleHtml(m) : heart ? heartBubbleHtml(m) : linkify(esc(m.content))}</div>
@@ -332,21 +336,25 @@ function messageExcerpt(m, max = 90) {
 }
 
 /** Flèche discrète au-dessus d'une réponse : à quel message elle répond (touchez pour y aller) */
-/**
- * Chaque message est un sticker, collé un peu de biais. L'angle et le petit décalage
- * viennent du message lui-même (expéditeur + contenu) : ils ne bougent pas d'un affichage
- * à l'autre, ni entre l'envoi et la confirmation, et sont les mêmes chez vous deux.
- * Les messages à la suite se chevauchent par un coin, en zigzag.
- */
-function stickerStyle(m, mine, first, long) {
-    const key = `${m.sender_id}|${m.kind || 'text'}|${m.content}`;
+function hashText(text) {
     let h = 2166136261;
-    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619) >>> 0;
-    let tilt = (h % 2 ? 1 : -1) * (0.8 + ((h >>> 1) % 18) / 10); // 0,8° à 2,5°, d'un côté ou de l'autre
-    if (long || m.content.length > 140) tilt *= 0.4;       // un long message penche à peine
-    const zig = ((h >>> 8) % 2 ? 1 : 0.4) * (6 + ((h >>> 9) % 9));
+    for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619) >>> 0;
+    return h;
+}
+
+/**
+ * Chaque message est un sticker, collé un peu de biais : deux messages à la suite
+ * ne penchent jamais du même côté (le côté alterne, à partir d'un côté fixe par jour).
+ * L'angle et le petit décalage viennent du message lui-même (expéditeur + contenu) :
+ * ils ne bougent pas entre l'envoi et la confirmation, et sont les mêmes chez vous deux.
+ */
+function stickerStyle(m, mine, first, long, side) {
+    const h = hashText(`${m.sender_id}|${m.kind || 'text'}|${m.content}`);
+    let tilt = side * (0.45 + (h % 7) / 10);              // 0,45° à 1,05°
+    if (long || m.content.length > 140) tilt *= 0.5;       // un long message penche à peine
+    const zig = 3 + ((h >>> 9) % 5);                       // 3 à 7 px
     const nudge = first ? 0 : (mine ? -zig : zig);         // vers l'intérieur, jamais hors de l'écran
-    return `--tilt:${tilt.toFixed(1)}deg;--nudge:${nudge.toFixed(0)}px`;
+    return `--tilt:${tilt.toFixed(2)}deg;--nudge:${nudge}px`;
 }
 
 function linkify(html) {
