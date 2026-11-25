@@ -130,7 +130,7 @@ test('souvenir : ajout depuis le journal', async (t) => {
     assert.strictEqual(row?.lieu, 'Annecy');
 });
 
-test('messages : temps réel, réponse, double-tap cœur en combo, réaction', async (t) => {
+test('messages : temps réel, flèche dessinée, double-tap cœur en combo, réaction', async (t) => {
     if (skip) return t.skip(skip);
     await adrien.goto(`${BASE}/app#chat`);
     await hannah.goto(`${BASE}/app#chat`);
@@ -139,18 +139,51 @@ test('messages : temps réel, réponse, double-tap cœur en combo, réaction', a
     await adrien.click('#chatSend');
     await hannah.waitForSelector('.msg.them .bubble:text("Coucou en direct")');
 
-    // Hannah répond (au survol : « Répondre »)
-    const theirs = hannah.locator('.msg.them').last();
-    await theirs.hover();
-    await theirs.locator('[data-action="msg-reply"]').click();
-    await hannah.waitForSelector('#replyCompose:not(.hidden)');
+    // Hannah écrit, puis relie son message à celui d'Adrien par une flèche dessinée (avec une boucle)
     await hannah.fill('#chatInput', 'Coucou toi');
     await hannah.keyboard.press('Enter');
-    await adrien.waitForSelector('.msg.them .msg-reply span:text("Coucou en direct")', { state: 'attached' });
-    await adrien.waitForSelector('#chatBody .reply-threads .thread-lines path', { state: 'attached' }); // flèche vers le message cité
-    const [reply] = await sql('SELECT reply_to FROM messages WHERE content = ?', ['Coucou toi']);
+    await adrien.waitForSelector('.msg.them .bubble:text("Coucou toi")');
+    await hannah.waitForSelector('.msg.me[data-msg] .bubble:text("Coucou toi")');
+    await hannah.waitForFunction(() => /^\d+$/.test([...document.querySelectorAll('.msg.me[data-msg]')].pop().dataset.msg));
+    await hannah.click('#chatDraw');
+    const box = async (sel) => (await hannah.locator(sel).last().boundingBox());
+    const from = await box('.msg.me .bubble');
+    const to = await box('.msg.them .bubble');
+    const sx = from.x + 8, sy = from.y + from.height / 2;
+    const ex = to.x + to.width / 2, ey = to.y + to.height / 2;
+    await hannah.mouse.move(sx, sy);
+    await hannah.mouse.down();
+    for (let i = 1; i <= 30; i++) {
+        const k = i / 30;
+        await hannah.mouse.move(sx + (ex - sx) * k - Math.sin(k * Math.PI) * 60 + Math.sin(k * 12) * 10, sy + (ey - sy) * k);
+    }
+    await hannah.mouse.move(ex, ey);
+    await hannah.mouse.up();
     const [orig] = await sql('SELECT id FROM messages WHERE content = ?', ['Coucou en direct']);
-    assert.strictEqual(reply.reply_to, orig.id, 'la réponse pointe vers le bon message');
+    const [mine] = await sql('SELECT id FROM messages WHERE content = ?', ['Coucou toi']);
+    const arrow = await waitFor(async () => (await sql('SELECT * FROM chat_arrows'))[0]);
+    assert.strictEqual(arrow?.from_id, mine.id, 'la flèche part du message de Hannah');
+    assert.strictEqual(arrow.to_id, orig.id, 'et arrive sur celui d\'Adrien');
+    await adrien.waitForSelector('#chatBody .chat-arrows .arrow-line', { state: 'attached' }); // en direct chez Adrien
+    // Adrien ne peut pas l'effacer ; Hannah, si
+    await adrien.click('#chatDraw');
+    assert.strictEqual(await adrien.locator('#chatBody .arrow-hit').count(), 0, 'seule son autrice peut effacer la flèche');
+    await adrien.click('#drawDone');
+    await hannah.click('#chatDraw');
+    // Toucher un point de sa flèche (au milieu du tracé)
+    await hannah.waitForSelector('#chatBody .arrow-hit', { state: 'attached' });
+    const spot = await hannah.evaluate(() => {
+        const path = document.querySelector('#chatBody .arrow-hit');
+        const body = document.querySelector('#chatBody');
+        const p = path.getPointAtLength(path.getTotalLength() / 2);
+        const r = body.getBoundingClientRect();
+        return { x: r.left + p.x - body.scrollLeft, y: r.top + p.y - body.scrollTop };
+    });
+    await hannah.mouse.click(spot.x, spot.y);
+    await hannah.click('#chatBody .arrow-erase');
+    await waitFor(async () => !(await sql('SELECT id FROM chat_arrows')).length);
+    await adrien.waitForSelector('#chatBody .chat-arrows', { state: 'detached' });
+    await hannah.click('#drawDone');
 
     // Adrien : double-tap = cœur, puis des taps en combo → un seul enregistrement, compteur qui monte
     const before = (await sql('SELECT COUNT(*) AS n FROM messages'))[0].n;

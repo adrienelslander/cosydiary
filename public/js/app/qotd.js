@@ -69,7 +69,6 @@ function qotdBubble(name, text, mine) {
 /* ---------- Répondre avec le champ du chat ---------- */
 function startQotdCompose(prefill = '') {
     if (!state.qotd) return;
-    cancelReply();
     state.qotdComposing = true;
     const bar = $('#qotdCompose');
     bar.querySelector('.qc-q').textContent = state.qotd.question;

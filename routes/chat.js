@@ -12,6 +12,7 @@ const multer = require('multer');
 const { UPLOAD_DIR } = require('../lib/images');
 const { attachReactions, removeFor } = require('../lib/reactions');
 const { MOODS } = require('../lib/moods');
+const { cleanShape } = require('../lib/arrows');
 
 /** Message auquel on répond : vérifié (même couple) et résumé pour l'affichage */
 async function replyInfo(replyTo, coupleId) {
@@ -240,6 +241,66 @@ router.delete('/messages/:id', async (req, res) => {
         res.status(204).send();
     } catch (error) {
         console.error('Erreur suppression message:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+// ---------- Flèches dessinées ----------
+// Chacun peut relier deux messages par une flèche tracée au doigt ; seul son auteur peut l'effacer.
+// Aucune notification : l'autre la découvre en ouvrant la conversation (ou en direct s'il y est).
+const arrowLimiter = rateLimit({ windowMs: 60 * 1000, max: 60, message: 'Doucement avec les flèches !' });
+const arrowJson = (r) => ({ id: r.id, user_id: r.user_id, from_id: r.from_id, to_id: r.to_id, shape: typeof r.shape === 'string' ? JSON.parse(r.shape) : r.shape });
+
+router.get('/arrows', async (req, res) => {
+    try {
+        if (!req.user.coupleId) return res.json({ arrows: [] });
+        const [rows] = await promisePool.query(
+            'SELECT id, user_id, from_id, to_id, shape FROM chat_arrows WHERE couple_id = ? ORDER BY id DESC LIMIT 2000',
+            [req.user.coupleId]
+        );
+        res.json({ arrows: rows.reverse().map(arrowJson) });
+    } catch (error) {
+        console.error('Erreur flèches:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+router.post('/arrows', arrowLimiter, async (req, res) => {
+    try {
+        const { id: userId, partnerId, coupleId } = req.user;
+        if (!coupleId) return res.status(400).json({ error: 'Vous devez être lié à votre moitié.' });
+        const from = parseInt(req.body.from, 10);
+        const to = parseInt(req.body.to, 10);
+        const shape = cleanShape(req.body.shape);
+        if (!from || !to || from === to || !shape) return res.status(400).json({ error: 'Flèche invalide.' });
+        const [found] = await promisePool.query('SELECT id FROM messages WHERE id IN (?, ?) AND couple_id = ?', [from, to, coupleId]);
+        if (found.length !== 2) return res.status(404).json({ error: 'Message introuvable.' });
+        const [r] = await promisePool.query(
+            'INSERT INTO chat_arrows (couple_id, user_id, from_id, to_id, shape) VALUES (?, ?, ?, ?, ?)',
+            [coupleId, userId, from, to, JSON.stringify(shape)]
+        );
+        const arrow = { id: r.insertId, user_id: userId, from_id: from, to_id: to, shape };
+        realtime.emitTo(userId, 'arrow-added', arrow);
+        realtime.emitTo(partnerId, 'arrow-added', arrow);
+        res.status(201).json(arrow);
+    } catch (error) {
+        console.error('Erreur flèche:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+router.delete('/arrows/:id', async (req, res) => {
+    try {
+        const [[row]] = await promisePool.query('SELECT user_id, couple_id FROM chat_arrows WHERE id = ?', [req.params.id]);
+        if (!row || row.couple_id !== req.user.coupleId) return res.status(404).json({ error: 'Flèche introuvable.' });
+        if (row.user_id !== req.user.id) return res.status(403).json({ error: 'Seul son auteur peut effacer cette flèche.' });
+        await promisePool.query('DELETE FROM chat_arrows WHERE id = ?', [req.params.id]);
+        const data = { id: Number(req.params.id) };
+        realtime.emitTo(req.user.id, 'arrow-removed', data);
+        realtime.emitTo(req.user.partnerId, 'arrow-removed', data);
+        res.status(204).send();
+    } catch (error) {
+        console.error('Erreur suppression flèche:', error);
         res.status(500).json({ error: 'Erreur serveur.' });
     }
 });

@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -285,6 +285,21 @@ async function createTables(conn, log) {
                 label VARCHAR(255) DEFAULT NULL,
                 found TINYINT(1) NOT NULL DEFAULT 0,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ${TABLE_OPTS}`,
+        // Flèches dessinées à la main dans la conversation, d'un message à un autre
+        chat_arrows: `
+            CREATE TABLE chat_arrows (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                couple_id INT NOT NULL,
+                user_id INT NOT NULL,
+                from_id INT NOT NULL,
+                to_id INT NOT NULL,
+                shape MEDIUMTEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_arrows_couple (couple_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (from_id) REFERENCES messages(id) ON DELETE CASCADE,
+                FOREIGN KEY (to_id) REFERENCES messages(id) ON DELETE CASCADE
             ) ${TABLE_OPTS}`,
         notification_log: `
             CREATE TABLE notification_log (

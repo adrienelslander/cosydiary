@@ -165,6 +165,28 @@ test('réactions : une par personne, réservées au couple ; réponse vérifiée
     assert.notStrictEqual((await intrus('/api/chat/messages', { method: 'POST', body: { content: 'x', replyTo: m.data.id } })).status, 201);
 });
 
+test('flèches dessinées : entre deux messages du couple, effaçables par leur seul auteur', async (t) => {
+    if (!available) return t.skip();
+    const m1 = await adrien('/api/chat/messages', { method: 'POST', body: { content: 'Premier' } });
+    const m2 = await hannah('/api/chat/messages', { method: 'POST', body: { content: 'Second' } });
+    const shape = { a: [0.1, 0.5], b: [0.8, 0.5], w: 390, dy: -80, p: [[0.7, 0], [0.4, -30], [0.5, -60], [0.2, -80]] };
+    const add = await hannah('/api/chat/arrows', { method: 'POST', body: { from: m2.data.id, to: m1.data.id, shape } });
+    assert.strictEqual(add.status, 201);
+    assert.strictEqual(add.data.from_id, m2.data.id);
+    assert.deepStrictEqual((await adrien('/api/chat/arrows')).data.arrows.map(a => a.id), [add.data.id], 'visible des deux');
+    assert.strictEqual((await hannah('/api/chat/arrows', { method: 'POST', body: { from: m2.data.id, to: m2.data.id, shape } })).status, 400, 'pas vers soi-même');
+    assert.strictEqual((await hannah('/api/chat/arrows', { method: 'POST', body: { from: m2.data.id, to: m1.data.id, shape: { ...shape, p: [[0, 0]] } } })).status, 400, 'tracé invalide');
+    assert.notStrictEqual((await intrus('/api/chat/arrows', { method: 'POST', body: { from: m2.data.id, to: m1.data.id, shape } })).status, 201, 'hors du couple');
+    assert.strictEqual((await adrien(`/api/chat/arrows/${add.data.id}`, { method: 'DELETE' })).status, 403, 'seul son auteur peut l\'effacer');
+    assert.strictEqual((await hannah(`/api/chat/arrows/${add.data.id}`, { method: 'DELETE' })).status, 204);
+    assert.strictEqual((await adrien('/api/chat/arrows')).data.arrows.length, 0);
+    // Message supprimé : ses flèches partent avec lui
+    const again = await hannah('/api/chat/arrows', { method: 'POST', body: { from: m2.data.id, to: m1.data.id, shape } });
+    assert.strictEqual(again.status, 201);
+    await hannah(`/api/chat/messages/${m2.data.id}`, { method: 'DELETE' });
+    assert.strictEqual((await adrien('/api/chat/arrows')).data.arrows.length, 0);
+});
+
 test('humeur : enregistrée, signalée dans la conversation, regroupée si rapprochée', async (t) => {
     if (!available) return t.skip();
     const a = await adrien('/api/chat/mood', { method: 'POST', body: { mood: 'calm' } });
