@@ -30,3 +30,4 @@ dist/
 build/
 
 package-lock.json
+.env.avant-deplacement

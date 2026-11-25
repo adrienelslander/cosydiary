@@ -17,9 +17,8 @@ set -Eeuo pipefail
 
 BRANCH="${1:-${BRANCH:-${DEPLOY_BRANCH:-main}}}"
 APP_DIR="${APP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
-BACKUP_ROOT="${BACKUP_ROOT:-$HOME/cosydiary-backups}"
+BACKUP_ROOT="${BACKUP_ROOT:-}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="$BACKUP_ROOT/$STAMP"
 
 cd "$APP_DIR"
 
@@ -45,6 +44,11 @@ DB_PASSWORD="$(env_get DB_PASSWORD)"
 DB_NAME="$(env_get DB_NAME)"; DB_NAME="${DB_NAME:-CosyDiary}"
 PORT="$(env_get PORT)"; PORT="${PORT:-45000}"
 UPLOAD_DIR="$(env_get UPLOAD_DIR)"; UPLOAD_DIR="${UPLOAD_DIR:-public/uploads}"
+# Sauvegardes de déploiement : DEPLOY_BACKUP_DIR dans .env (de préférence sur le même disque que les photos :
+# les photos y sont copiées en liens physiques, ce qui ne marche que sur un même disque)
+[ -n "$BACKUP_ROOT" ] || BACKUP_ROOT="$(env_get DEPLOY_BACKUP_DIR)"
+BACKUP_ROOT="${BACKUP_ROOT:-$HOME/cosydiary-backups}"
+BACKUP_DIR="$BACKUP_ROOT/$STAMP"
 JWT_SECRET_VALUE="$(env_get JWT_SECRET)"
 if [ -z "$JWT_SECRET_VALUE" ] || [ "$JWT_SECRET_VALUE" = "votre_secret_jwt_tres_securise" ]; then
     c_warn "JWT_SECRET absent ou non sûr dans .env : un secret aléatoire sera généré et conservé en base."
@@ -156,8 +160,9 @@ for i in $(seq 1 30); do
         trap - ERR
         c_ok "Cosy Diary $(node -p 'require("./package.json").version') est en ligne 🎉"
         echo "   Sauvegarde : $BACKUP_DIR"
-        # On garde les 10 dernières sauvegardes
-        ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +11 | xargs -r rm -rf
+        # On garde les 10 dernières sauvegardes de déploiement (dossiers datés AAAAMMJJ-HHMMSS uniquement :
+        # jamais « auto/ », les sauvegardes de chaque nuit, qui peut se trouver dans le même dossier)
+        ls -1dt "$BACKUP_ROOT"/[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]/ 2>/dev/null | tail -n +11 | xargs -r rm -rf
         exit 0
     fi
     sleep 1

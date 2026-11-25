@@ -127,6 +127,17 @@ SMTP_FROM="Cosy Diary <vous@gmail.com>"
 
 Après un redémarrage, essayez « Mot de passe oublié » avec votre adresse pour vérifier que les e-mails arrivent (et pas dans les indésirables).
 
+### Photos et sauvegardes sur un autre disque
+
+Pour mettre les photos, vidéos, vocaux et toutes les sauvegardes sur un disque plus grand (la base MariaDB, partagée avec d'autres applications, ne bouge pas) :
+
+```bash
+./scripts/move-data.sh                                   # état des lieux : disques, place libre, taille des données (ne modifie rien)
+./scripts/move-data.sh /point-de-montage/cosydiary       # déplacement
+```
+
+Le script copie pendant que le site tourne, met en pause seulement Cosy Diary le temps de la dernière synchronisation, vérifie la copie fichier par fichier, met à jour `.env` (`UPLOAD_DIR`, `BACKUP_DIR`, `DEPLOY_BACKUP_DIR`) et revient tout seul à l'ancienne configuration si le site ne redémarre pas. Les anciens dossiers sont conservés : la commande pour les effacer est affichée à la fin.
+
 ### Ouverture au public : à vérifier
 
 - `REGISTRATION=open` pour que chacun puisse créer son journal (sinon : sur invitation).
