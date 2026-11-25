@@ -43,14 +43,43 @@ async function saveProfile(e) {
     };
     $('#profileError').textContent = '';
     try {
-        saveSession(await api('/api/auth/profile', { method: 'PUT', body }));
-        renderIdentity();
+        const data = await api('/api/auth/profile', { method: 'PUT', body });
         $('#pfEmailPwField').classList.add('hidden');
         $('#pfEmailPw').value = '';
+        if (data.step === 'email-code') {
+            openEmailCode(data);
+            return;
+        }
+        saveSession(data);
+        renderIdentity();
         toast('Profil enregistré');
     } catch (err) {
         $('#profileError').textContent = err.message;
         if (err.data?.needPassword) { $('#pfEmailPwField').classList.remove('hidden'); $('#pfEmailPw').focus(); }
+    }
+}
+
+/** Nouvelle adresse email : confirmée par le code qu'elle reçoit */
+function openEmailCode(data) {
+    $('#emailCodeText').textContent = `Pour confirmer votre nouvelle adresse, saisissez le code envoyé à ${data.email}. Votre ancienne adresse reste active d'ici là.`;
+    $('#emailCodeForm').dataset.challenge = data.challenge;
+    $('#emailCode').value = '';
+    $('#emailCodeError').textContent = '';
+    openModal('emailCodeModal');
+    setTimeout(() => $('#emailCode').focus(), 150);
+}
+
+async function confirmEmailCode(e) {
+    e.preventDefault();
+    $('#emailCodeError').textContent = '';
+    try {
+        saveSession(await api('/api/auth/verify-email', { method: 'POST', body: { challenge: $('#emailCodeForm').dataset.challenge, code: $('#emailCode').value } }));
+        closeModal('emailCodeModal');
+        renderIdentity();
+        renderProfile();
+        toast('Adresse confirmée');
+    } catch (err) {
+        $('#emailCodeError').textContent = err.message;
     }
 }
 

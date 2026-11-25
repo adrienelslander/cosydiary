@@ -581,6 +581,17 @@
                                 <button class="btn btn-secondary btn-sm" data-action="logout-all">Tout déconnecter</button>
                             </div>
                         </div>
+                        <div class="card">
+                            <h2 class="card-title">À propos</h2>
+                            <div class="setting-row legal-row">
+                                <div><div class="t">Informations légales</div><div class="d">Vos données, vos droits, nos engagements</div></div>
+                                <div class="legal-links">
+                                    <a href="/confidentialite.html" target="_blank" rel="noopener">Confidentialité</a>
+                                    <a href="/conditions.html" target="_blank" rel="noopener">Conditions</a>
+                                    <a href="/mentions-legales.html" target="_blank" rel="noopener">Mentions légales</a>
+                                </div>
+                            </div>
+                        </div>
                         <div class="card danger-zone">
                             <h2 class="card-title">Zone sensible</h2>
                             <div class="setting-row hidden" id="unlinkRow">
@@ -873,6 +884,25 @@
 
     <!-- ============ DÉPÔT GLOBAL ============ -->
     <div class="drop-overlay hidden" id="dropOverlay"><div><svg class="ic"><use href="#i-upload"/></svg><strong>Déposez vos photos et vidéos</strong><span>elles seront ajoutées à l'album</span></div></div>
+
+    <!-- ============ CONFIRMER UNE NOUVELLE ADRESSE EMAIL ============ -->
+    <div class="modal-backdrop" id="emailCodeModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitleMail">
+        <form class="modal modal-sm" id="emailCodeForm">
+            <div class="modal-head"><h2 id="dlgTitleMail">Confirmez votre adresse</h2></div>
+            <div class="modal-body">
+                <p class="muted" id="emailCodeText" style="margin-bottom:1rem"></p>
+                <div class="field">
+                    <label for="emailCode">Code reçu par email</label>
+                    <input class="input code-input" id="emailCode" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required>
+                </div>
+                <p class="form-error" id="emailCodeError" role="alert"></p>
+            </div>
+            <div class="modal-foot">
+                <button type="button" class="btn btn-ghost" data-close>Plus tard</button>
+                <button type="submit" class="btn btn-primary">Confirmer</button>
+            </div>
+        </form>
+    </div>
 
     <!-- ============ SUPPRIMER LE COMPTE ============ -->
     <div class="modal-backdrop" id="deleteAccountModal" role="dialog" aria-modal="true" aria-labelledby="dlgTitleDel">

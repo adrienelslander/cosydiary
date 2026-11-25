@@ -12,6 +12,7 @@ const {
 const realtime = require('../lib/realtime');
 const push = require('../lib/push');
 const mailer = require('../lib/mailer');
+const twofa = require('../lib/twofactor');
 const { rateLimit } = require('../lib/ratelimit');
 const { findPartner, giveOwnCouple, copyCoupleData, newCode, COUPLE_TABLES } = require('../lib/couple');
 const images = require('../lib/images');
@@ -52,6 +53,8 @@ const loginLimiter = rateLimit({
 });
 // En plus : beaucoup d'emails différents depuis une même connexion (essais en masse)
 const loginIpLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 40, key: (req) => req.ip, message: 'Trop de tentatives depuis cette connexion. Réessayez dans quelques minutes.' });
+const codeLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 30, key: (req) => req.ip, message: 'Trop d\'essais. Réessayez dans quelques minutes.' });
+const resendLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 8, key: (req) => req.ip, message: 'Trop d\'envois. Réessayez dans quelques minutes.' });
 const deleteLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: 'Trop de tentatives. Réessayez dans quelques minutes.' });
 const registerLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 5, key: (req) => req.ip, message: 'Trop d\'inscriptions depuis cette connexion. Réessayez plus tard.' });
 const linkLimiter = rateLimit({ windowMs: 60 * 60 * 1000, max: 10, message: 'Trop de demandes de liaison. Réessayez dans une heure.' });
@@ -140,6 +143,12 @@ async function joinCouples(conn, joinerId, hostId) {
     await conn.query('UPDATE invitations SET used_at = NOW() WHERE user_id IN (?, ?) AND used_at IS NULL', [host.id, joiner.id]);
 }
 
+/** Étape « code reçu par email » : pas encore de session */
+async function askCode(res, userId, kind, email, status = 202) {
+    const challenge = await twofa.createChallenge(userId, kind, email);
+    res.status(status).json({ step: 'code', challenge, email: twofa.maskEmail(email), kind });
+}
+
 function notifyLinked(a, b) {
     realtime.emitTo(a, 'partner-linked', {});
     realtime.emitTo(b, 'partner-linked', {});
@@ -151,7 +160,7 @@ function notifyLinked(a, b) {
 router.get('/config', async (req, res) => {
     try {
         const { mode, firstUser } = await registrationMode();
-        res.json({ registration: mode, firstUser, passwordResetByEmail: mailer.enabled() });
+        res.json({ registration: mode, firstUser, passwordResetByEmail: mailer.enabled(), twoFactor: twofa.enabled() });
     } catch (e) {
         res.status(500).json({ error: 'Erreur serveur.' });
     }
@@ -234,6 +243,15 @@ router.post('/register', registerLimiter, async (req, res) => {
 
         await connection.commit();
         if (invite) notifyLinked(invite.user_id, r.insertId);
+        // Adresse à confirmer par un code avant d'ouvrir le compte
+        if (twofa.enabled()) {
+            try {
+                return await askCode(res, r.insertId, 'signup', email);
+            } catch (e) {
+                console.error('Envoi du code d\'inscription :', e.message);
+                return res.status(502).json({ error: 'Compte créé, mais l\'email de confirmation n\'a pas pu partir. Connectez-vous pour recevoir un nouveau code.' });
+            }
+        }
         await sendSession(req, res, r.insertId, 201, 'Compte créé avec succès !');
     } catch (error) {
         await connection.rollback().catch(() => {});
@@ -253,12 +271,16 @@ router.post('/login', loginIpLimiter, loginLimiter, async (req, res) => {
         const { password } = req.body;
         if (!email || !password) return res.status(400).json({ error: 'Email et mot de passe requis.' });
 
-        const [users] = await promisePool.query('SELECT id, password_hash FROM users WHERE email = ?', [email]);
+        const [users] = await promisePool.query('SELECT id, email, password_hash, email_verified_at FROM users WHERE email = ?', [email]);
         const pass = String(password).slice(0, PASSWORD_MAX);
         const isValid = await bcrypt.compare(pass, users[0]?.password_hash || DUMMY_HASH) && users.length > 0;
         if (!isValid) return res.status(401).json({ error: 'Email ou mot de passe incorrect.' });
 
         loginLimiter.reset(req);
+        // Double authentification : code par email, sauf sur un appareil déjà vérifié
+        if (twofa.enabled() && !(users[0].email_verified_at && await twofa.isTrusted(req, users[0].id))) {
+            return await askCode(res, users[0].id, users[0].email_verified_at ? 'login' : 'signup', users[0].email);
+        }
         await sendSession(req, res, users[0].id, 200, 'Connexion réussie !');
     } catch (error) {
         console.error('Erreur lors de la connexion:', error);
@@ -271,10 +293,37 @@ router.post('/logout', (req, res) => {
     res.json({ message: 'Déconnexion réussie.' });
 });
 
+// Code reçu par email (inscription ou connexion) → ouverture de la session
+router.post('/verify', codeLimiter, async (req, res) => {
+    try {
+        const result = await twofa.verify(req.body.challenge, req.body.code, ['signup', 'login']);
+        if (result.error) return res.status(400).json({ error: result.error, expired: !!result.expired });
+        const { user_id: userId } = result.challenge;
+        await promisePool.query('UPDATE users SET email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?', [userId]);
+        if (req.body.trust !== false) await twofa.trustDevice(req, res, userId);
+        await sendSession(req, res, userId, 200, 'Bienvenue !');
+    } catch (error) {
+        console.error('Erreur vérification du code:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
+router.post('/resend', resendLimiter, async (req, res) => {
+    try {
+        const r = await twofa.resend(req.body.challenge);
+        if (r.error) return res.status(400).json({ error: r.error });
+        res.json({ message: 'Nouveau code envoyé.' });
+    } catch (error) {
+        console.error('Erreur renvoi du code:', error);
+        res.status(502).json({ error: 'L\'email n\'a pas pu partir. Réessayez dans un instant.' });
+    }
+});
+
 // Déconnecter TOUS les appareils (révoque toutes les sessions)
 router.post('/logout-all', authenticateToken, async (req, res) => {
     await promisePool.query('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [req.user.id]);
     await promisePool.query('DELETE FROM push_subscriptions WHERE user_id = ?', [req.user.id]);
+    await twofa.forgetDevices(req.user.id);
     realtime.emitTo(req.user.id, 'session-revoked', {});
     clearAuthCookie(res);
     res.json({ message: 'Tous vos appareils ont été déconnectés.' });
@@ -453,9 +502,11 @@ router.put('/profile', authenticateToken, async (req, res) => {
             return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
         }
 
+        // Nouvelle adresse : appliquée seulement une fois confirmée par le code qu'elle reçoit
+        const emailPending = twofa.enabled() && email !== req.user.email;
         await connection.query(
             'UPDATE users SET username = ?, email = ?, birthday = ?, bio = ? WHERE id = ?',
-            [username.substring(0, 100), email, cleanDate(birthday), bio ? String(bio).substring(0, 2000) : null, req.user.id]
+            [username.substring(0, 100), emailPending ? req.user.email : email, cleanDate(birthday), bio ? String(bio).substring(0, 2000) : null, req.user.id]
         );
         if (req.user.coupleId) {
             if (Object.prototype.hasOwnProperty.call(req.body, 'coupleStartDate')) {
@@ -468,6 +519,10 @@ router.put('/profile', authenticateToken, async (req, res) => {
         }
         await connection.commit();
         realtime.changed(req.user, 'profile');
+        if (emailPending) {
+            const challenge = await twofa.createChallenge(req.user.id, 'email', email, email);
+            return res.status(202).json({ step: 'email-code', challenge, email: twofa.maskEmail(email), message: 'Profil enregistré. Confirmez votre nouvelle adresse avec le code reçu.' });
+        }
         await sendSession(req, res, req.user.id, 200, 'Profil mis à jour avec succès.');
     } catch (error) {
         await connection.rollback().catch(() => {});
@@ -475,6 +530,23 @@ router.put('/profile', authenticateToken, async (req, res) => {
         res.status(500).json({ error: 'Erreur serveur.' });
     } finally {
         connection.release();
+    }
+});
+
+// Confirmer la nouvelle adresse email avec le code qu'elle a reçu
+router.post('/verify-email', authenticateToken, codeLimiter, async (req, res) => {
+    try {
+        const result = await twofa.verify(req.body.challenge, req.body.code, ['email']);
+        if (result.error) return res.status(400).json({ error: result.error, expired: !!result.expired });
+        const { user_id: userId, payload: email } = result.challenge;
+        if (userId !== req.user.id) return res.status(400).json({ error: 'Ce code ne correspond pas à votre compte.' });
+        const [taken] = await promisePool.query('SELECT id FROM users WHERE email = ? AND id <> ?', [email, userId]);
+        if (taken.length) return res.status(409).json({ error: 'Cet email est déjà utilisé.' });
+        await promisePool.query('UPDATE users SET email = ?, email_verified_at = NOW() WHERE id = ?', [email, userId]);
+        await sendSession(req, res, userId, 200, 'Adresse email confirmée.');
+    } catch (error) {
+        console.error('Erreur confirmation email:', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
     }
 });
 
@@ -547,6 +619,7 @@ router.post('/change-password', authenticateToken, async (req, res) => {
         }
         const newHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS);
         await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [newHash, req.user.id]);
+        await twofa.forgetDevices(req.user.id);
         realtime.emitTo(req.user.id, 'session-revoked', { except: true });
         await sendSession(req, res, req.user.id, 200, 'Mot de passe changé. Vos autres appareils ont été déconnectés.');
     } catch (error) {
@@ -598,7 +671,8 @@ router.post('/reset', forgotLimiter, async (req, res) => {
         );
         if (!rows.length) return res.status(400).json({ error: 'Lien invalide ou expiré. Refaites une demande.' });
         const hash = await bcrypt.hash(password, SALT_ROUNDS);
-        await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [hash, rows[0].user_id]);
+        await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1, email_verified_at = COALESCE(email_verified_at, NOW()) WHERE id = ?', [hash, rows[0].user_id]);
+        await twofa.forgetDevices(rows[0].user_id);
         await promisePool.query('UPDATE password_resets SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL', [rows[0].user_id]);
         await sendSession(req, res, rows[0].user_id, 200, 'Mot de passe modifié.');
     } catch (error) {
@@ -630,6 +704,8 @@ router.post('/delete-account', authenticateToken, deleteLimiter, async (req, res
         await conn.query('DELETE FROM link_requests WHERE from_user_id = ? OR to_user_id = ?', [req.user.id, req.user.id]);
         await conn.query('DELETE FROM invitations WHERE user_id = ?', [req.user.id]);
         await conn.query('DELETE FROM password_resets WHERE user_id = ?', [req.user.id]);
+        await conn.query('DELETE FROM trusted_devices WHERE user_id = ?', [req.user.id]);
+        await conn.query('DELETE FROM auth_challenges WHERE user_id = ?', [req.user.id]);
 
         if (partnerId) {
             const scrambled = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 4);
@@ -670,6 +746,7 @@ router.post('/delete-account', authenticateToken, deleteLimiter, async (req, res
         realtime.emitTo(req.user.id, 'session-revoked', {});
         if (partnerId) realtime.emitTo(partnerId, 'partner-unlinked', {});
         clearAuthCookie(res);
+        res.clearCookie(twofa.TRUST_COOKIE, { path: '/api/auth' });
         res.json({ message: 'Votre compte a été supprimé.' });
     } catch (error) {
         await conn.rollback().catch(() => {});

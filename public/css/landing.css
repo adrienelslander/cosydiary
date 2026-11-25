@@ -117,3 +117,20 @@
     .lp-section { padding: 2.5rem 1.25rem; }
 }
 @media (prefers-reduced-motion: reduce) { .lp-card { transition: none; } }
+
+/* Pages légales */
+.lp-links a[aria-current="page"] { color: var(--accent); }
+.legal { max-width: 760px; margin: 0 auto; padding: 1.5rem 1.25rem 3rem; }
+.legal-date { color: var(--ink-3); font-size: .88rem; margin: 0 0 1.6rem; }
+.legal-lead { font-size: 1.08rem; line-height: 1.65; color: var(--ink-2); margin: 0 0 1.5rem; }
+.legal section { padding: 1.1rem 0; border-top: 1px solid var(--line); }
+.legal h2 { font-size: 1.15rem; font-weight: 800; margin: 0 0 .6rem; }
+.legal p, .legal li { line-height: 1.65; color: var(--ink-2); }
+.legal p { margin: 0 0 .7rem; }
+.legal ul { margin: 0 0 .7rem; padding-left: 1.2rem; display: grid; gap: .4rem; }
+.legal strong { color: var(--ink); }
+.legal a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.legal code { font-size: .9em; padding: .05rem .35rem; border-radius: 5px; background: var(--card-2); }
+.lp-foot-links { display: flex; flex-wrap: wrap; gap: 1rem; }
+.lp-foot-links a { color: var(--ink-3); text-decoration: underline; text-underline-offset: 3px; }
+.lp-foot-links a:hover { color: var(--accent); }

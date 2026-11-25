@@ -85,8 +85,24 @@
                             <button type="button" class="pw-toggle" data-pw-toggle aria-label="Afficher le mot de passe"><svg class="ic ic-sm" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
                         </div>
                     </div>
+                    <p class="legal-consent">En créant votre compte, vous acceptez les <a href="/conditions.html" target="_blank">conditions d'utilisation</a> et la <a href="/confidentialite.html" target="_blank">politique de confidentialité</a>. Réservé aux personnes de 15 ans et plus.</p>
                     <p class="form-error" role="alert"></p>
                     <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Créer mon compte</button>
+                </form>
+                <form id="codeForm" class="hidden code-step" novalidate>
+                    <h2 class="code-title">Vérifiez votre email</h2>
+                    <p class="muted" id="codeText">Nous venons de vous envoyer un code à 6 chiffres.</p>
+                    <div class="field">
+                        <label for="code">Code reçu par email</label>
+                        <input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required>
+                    </div>
+                    <label class="check-row"><input type="checkbox" id="trustDevice" checked>
+                        <span><strong>Se souvenir de cet appareil</strong><br><span class="muted">Pas de code ici pendant 30 jours. À décocher sur un appareil partagé.</span></span></label>
+                    <p class="form-error" role="alert"></p>
+                    <p class="code-info" role="status"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Valider</button>
+                    <p class="alt code-links"><button type="button" class="link-btn" id="codeResend">Renvoyer le code</button><span aria-hidden="true">·</span><button type="button" class="link-btn" id="codeBack">Revenir</button></p>
+                    <p class="code-help muted">Rien reçu ? Regardez dans les courriers indésirables.</p>
                 </form>
                 <p class="alt">Déjà un compte ? <a href="/login.html">Se connecter</a></p>
             </div>

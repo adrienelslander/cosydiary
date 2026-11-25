@@ -57,6 +57,11 @@
         try {
             const data = await post(url, body);
             if (onDone) return onDone(data, button, label);
+            if (data.step === 'code') {
+                button.disabled = false;
+                button.textContent = label;
+                return showCodeStep(form, data);
+            }
             remember(data.user);
             button.textContent = 'Bienvenue';
             location.href = destination(data.user);
@@ -65,6 +70,53 @@
             button.disabled = false;
             button.textContent = label;
         }
+    }
+
+    // ---------- Code reçu par email (inscription, nouvel appareil) ----------
+    let codeChallenge = null;
+    let codeFrom = null;
+    function showCodeStep(form, data) {
+        const codeForm = $('#codeForm');
+        if (!codeForm) return;
+        codeChallenge = data.challenge;
+        codeFrom = form;
+        form.classList.add('hidden');
+        document.querySelectorAll('.auth-card > .alt, .auth-card > .auth-note').forEach(el => el.classList.add('code-hidden'));
+        $('#codeText').textContent = data.kind === 'login'
+            ? `Nouvel appareil : pour votre sécurité, saisissez le code envoyé à ${data.email}.`
+            : `Pour confirmer votre adresse, saisissez le code envoyé à ${data.email}.`;
+        codeForm.querySelector('.form-error').textContent = '';
+        codeForm.querySelector('.code-info').textContent = '';
+        $('#code').value = '';
+        codeForm.classList.remove('hidden');
+        setTimeout(() => $('#code').focus(), 50);
+    }
+    const codeForm = $('#codeForm');
+    if (codeForm) {
+        const send = () => submit(codeForm, '/api/auth/verify', {
+            challenge: codeChallenge, code: $('#code').value, trust: $('#trustDevice').checked
+        }, codeForm.querySelector('button[type=submit]'));
+        codeForm.addEventListener('submit', (e) => { e.preventDefault(); send(); });
+        $('#code').addEventListener('input', () => {
+            const v = $('#code').value.replace(/\D/g, '').slice(0, 6);
+            $('#code').value = v;
+            if (v.length === 6) send();
+        });
+        $('#codeResend').addEventListener('click', async () => {
+            const info = codeForm.querySelector('.code-info');
+            codeForm.querySelector('.form-error').textContent = '';
+            try {
+                const d = await post('/api/auth/resend', { challenge: codeChallenge });
+                info.textContent = d.message;
+            } catch (e) {
+                codeForm.querySelector('.form-error').textContent = e.message;
+            }
+        });
+        $('#codeBack').addEventListener('click', () => {
+            codeForm.classList.add('hidden');
+            document.querySelectorAll('.code-hidden').forEach(el => el.classList.remove('code-hidden'));
+            codeFrom?.classList.remove('hidden');
+        });
     }
 
     // ---------- Accueil : inscription visible seulement si elle est ouverte ----------

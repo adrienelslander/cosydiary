@@ -343,6 +343,11 @@ async function start() {
     if (isProduction && !process.env.PUBLIC_URL) {
         console.warn('⚠️  PUBLIC_URL n\'est pas défini : les e-mails de mot de passe oublié sont désactivés (adresse du site requise).');
     }
+    const twofa = require('./lib/twofactor');
+    if (isProduction && !twofa.enabled()) {
+        console.warn('⚠️  Envoi d\'e-mails non configuré (SMTP_HOST) : vérification de l\'email et double authentification désactivées.');
+    }
+    setInterval(() => twofa.purge().catch(e => console.warn('2FA :', e.message)), 6 * 3600 * 1000).unref();
     await push.init();
     reminders.start();
     backup.start();

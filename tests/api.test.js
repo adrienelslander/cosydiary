@@ -297,3 +297,86 @@ test('suppression du compte : mot de passe exigé ; en couple, l\'autre garde le
     assert.strictEqual(me.partnerId, null, 'Adrien est délié');
     assert.strictEqual((await adrien('/api/activities')).data.length, before, 'le journal reste à Adrien');
 });
+
+// ---------- Vérification de l'email et double authentification (second serveur, e-mails écrits dans un dossier) ----------
+test('2FA : code par email à l\'inscription et sur un nouvel appareil, appareil retenu 30 jours', async (t) => {
+    if (!available) return t.skip();
+    const PORT2 = PORT + 1;
+    const BASE2 = `http://127.0.0.1:${PORT2}`;
+    const OUTBOX = fs.mkdtempSync(path.join(os.tmpdir(), 'cosy-mails-'));
+    const srv = spawn(process.execPath, ['server.js'], {
+        cwd: path.join(__dirname, '..'),
+        env: {
+            ...process.env, PORT: String(PORT2), NODE_ENV: 'test', TZ: 'Europe/Paris',
+            DB_HOST: DB.host, DB_PORT: String(DB.port), DB_USER: DB.user, DB_PASSWORD: DB.password, DB_NAME: DB.database,
+            JWT_SECRET: 'secret-de-test-tres-long-et-aleatoire', UPLOAD_DIR: UPLOADS, BACKUP_DISABLED: 'true',
+            REGISTRATION: 'open', MAIL_OUTBOX: OUTBOX, SMTP_HOST: ''
+        },
+        stdio: 'ignore'
+    });
+    t.after(() => { srv.kill(); fs.rmSync(OUTBOX, { recursive: true, force: true }); });
+    for (let i = 0; i < 60; i++) {
+        try { if ((await fetch(`${BASE2}/api/health`)).ok) break; } catch (e) { /* démarrage */ }
+        await new Promise(r => setTimeout(r, 250));
+    }
+    // Client avec tous ses cookies (session + appareil de confiance)
+    const browser = () => {
+        const jar = new Map();
+        return async (p, { method = 'GET', body } = {}) => {
+            const headers = { origin: BASE2, cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; ') };
+            if (body !== undefined) headers['content-type'] = 'application/json';
+            const res = await fetch(BASE2 + p, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+            for (const c of res.headers.getSetCookie()) {
+                const [kv] = c.split(';');
+                const i = kv.indexOf('=');
+                const v = kv.slice(i + 1);
+                if (v) jar.set(kv.slice(0, i), v); else jar.delete(kv.slice(0, i));
+            }
+            return { status: res.status, data: await res.json().catch(() => null), has: (k) => jar.has(k) };
+        };
+    };
+    const lastCode = () => {
+        const files = fs.readdirSync(OUTBOX).sort();
+        return JSON.parse(fs.readFileSync(path.join(OUTBOX, files[files.length - 1]), 'utf8')).text.match(/\b\d{6}\b/)[0];
+    };
+
+    const b = browser();
+    const reg = await b('/api/auth/register', { method: 'POST', body: { email: 'deux@test.fr', username: 'Deux', password: 'motdepasse3', confirmPassword: 'motdepasse3' } });
+    assert.strictEqual(reg.status, 202, 'inscription : un code est demandé');
+    assert.strictEqual(reg.data.step, 'code');
+    assert.strictEqual((await b('/api/auth/me')).status, 401, 'pas de session avant le code');
+    const wrong = await b('/api/auth/verify', { method: 'POST', body: { challenge: reg.data.challenge, code: '000000' } });
+    assert.strictEqual(wrong.status, 400);
+    const ok = await b('/api/auth/verify', { method: 'POST', body: { challenge: reg.data.challenge, code: lastCode(), trust: true } });
+    assert.strictEqual(ok.status, 200);
+    assert.strictEqual((await b('/api/auth/me')).status, 200, 'session ouverte');
+    assert.strictEqual((await b('/api/auth/verify', { method: 'POST', body: { challenge: reg.data.challenge, code: lastCode() } })).status, 400, 'code à usage unique');
+
+    // Même appareil (retenu) : le mot de passe suffit
+    await b('/api/auth/logout', { method: 'POST' });
+    assert.strictEqual((await b('/api/auth/login', { method: 'POST', body: { email: 'deux@test.fr', password: 'motdepasse3' } })).status, 200);
+
+    // Nouvel appareil : code exigé
+    const other = browser();
+    const login = await other('/api/auth/login', { method: 'POST', body: { email: 'deux@test.fr', password: 'motdepasse3' } });
+    assert.strictEqual(login.status, 202);
+    assert.strictEqual(login.data.kind, 'login');
+    assert.strictEqual((await other('/api/auth/me')).status, 401);
+    for (let i = 0; i < 5; i++) await other('/api/auth/verify', { method: 'POST', body: { challenge: login.data.challenge, code: '123456' } });
+    assert.strictEqual((await other('/api/auth/verify', { method: 'POST', body: { challenge: login.data.challenge, code: lastCode() } })).status, 400, 'bloqué après 5 essais');
+    const again = await other('/api/auth/login', { method: 'POST', body: { email: 'deux@test.fr', password: 'motdepasse3' } });
+    assert.strictEqual((await other('/api/auth/verify', { method: 'POST', body: { challenge: again.data.challenge, code: lastCode(), trust: false } })).status, 200);
+
+    // Changer d'email : la nouvelle adresse est confirmée par un code
+    const change = await b('/api/auth/profile', { method: 'PUT', body: { username: 'Deux', email: 'nouvelle@test.fr', currentPassword: 'motdepasse3' } });
+    assert.strictEqual(change.status, 202);
+    assert.strictEqual((await b('/api/auth/me')).data.user.email, 'deux@test.fr', 'pas encore changée');
+    const conf = await b('/api/auth/verify-email', { method: 'POST', body: { challenge: change.data.challenge, code: lastCode() } });
+    assert.strictEqual(conf.status, 200);
+    assert.strictEqual(conf.data.user.email, 'nouvelle@test.fr');
+
+    // Changer de mot de passe oublie les appareils de confiance
+    await b('/api/auth/change-password', { method: 'POST', body: { currentPassword: 'motdepasse3', newPassword: 'motdepasse4' } });
+    await b('/api/auth/logout', { method: 'POST' });
+    assert.strictEqual((await b('/api/auth/login', { method: 'POST', body: { email: 'nouvelle@test.fr', password: 'motdepasse4' } })).status, 202);
+});

@@ -14,7 +14,7 @@ const { promisePool } = require('../config/db');
 const { copyCoupleData, COUPLE_TABLES } = require('../lib/couple');
 
 // Version du schéma (enregistrée dans app_settings) — augmentée à chaque évolution
-const SCHEMA_VERSION = 13;
+const SCHEMA_VERSION = 14;
 
 const TABLE_OPTS = 'ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci';
 
@@ -301,6 +301,36 @@ async function createTables(conn, log) {
                 FOREIGN KEY (from_id) REFERENCES messages(id) ON DELETE CASCADE,
                 FOREIGN KEY (to_id) REFERENCES messages(id) ON DELETE CASCADE
             ) ${TABLE_OPTS}`,
+        // Codes envoyés par email (vérification de l'adresse, connexion sur un nouvel appareil)
+        auth_challenges: `
+            CREATE TABLE auth_challenges (
+                id CHAR(32) PRIMARY KEY,
+                user_id INT NOT NULL,
+                kind VARCHAR(10) NOT NULL,
+                email VARCHAR(255) NOT NULL,
+                payload VARCHAR(255) DEFAULT NULL,
+                code_hash CHAR(64) NOT NULL,
+                attempts TINYINT UNSIGNED NOT NULL DEFAULT 0,
+                sends TINYINT UNSIGNED NOT NULL DEFAULT 1,
+                expires_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                used_at TIMESTAMP NULL DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_challenges_user (user_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
+        // Appareils retenus 30 jours après une connexion avec code
+        trusted_devices: `
+            CREATE TABLE trusted_devices (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                user_id INT NOT NULL,
+                token_hash CHAR(64) NOT NULL UNIQUE,
+                user_agent VARCHAR(255) DEFAULT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                last_used_at TIMESTAMP NULL DEFAULT NULL,
+                expires_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY idx_trusted_user (user_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+            ) ${TABLE_OPTS}`,
         notification_log: `
             CREATE TABLE notification_log (
                 \`key\` VARCHAR(191) PRIMARY KEY,
@@ -339,6 +369,7 @@ async function addMissingColumns(conn, log) {
     await addColumn(conn, 'messages', 'attachment', 'VARCHAR(255) DEFAULT NULL', log);
     await addColumn(conn, 'messages', 'duration', 'SMALLINT UNSIGNED DEFAULT NULL', log);
     await addColumn(conn, 'messages', 'attachment_size', 'INT UNSIGNED DEFAULT NULL', log);
+    await addColumn(conn, 'users', 'email_verified_at', 'TIMESTAMP NULL DEFAULT NULL', log);
     // Réponse à un message précis
     await addColumn(conn, 'messages', 'reply_to', 'INT DEFAULT NULL', log);
     // Préférences de notifications : souvenirs du jour, question du jour

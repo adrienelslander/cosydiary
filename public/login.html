@@ -68,6 +68,21 @@
                     <p class="form-error" role="alert"></p>
                     <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Se connecter</button>
                 </form>
+                <form id="codeForm" class="hidden code-step" novalidate>
+                    <h2 class="code-title">Vérifiez votre email</h2>
+                    <p class="muted" id="codeText">Nous venons de vous envoyer un code à 6 chiffres.</p>
+                    <div class="field">
+                        <label for="code">Code reçu par email</label>
+                        <input class="input code-input" id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" required>
+                    </div>
+                    <label class="check-row"><input type="checkbox" id="trustDevice" checked>
+                        <span><strong>Se souvenir de cet appareil</strong><br><span class="muted">Pas de code ici pendant 30 jours. À décocher sur un appareil partagé.</span></span></label>
+                    <p class="form-error" role="alert"></p>
+                    <p class="code-info" role="status"></p>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block" style="margin-top:.5rem">Valider</button>
+                    <p class="alt code-links"><button type="button" class="link-btn" id="codeResend">Renvoyer le code</button><span aria-hidden="true">·</span><button type="button" class="link-btn" id="codeBack">Revenir</button></p>
+                    <p class="code-help muted">Rien reçu ? Regardez dans les courriers indésirables.</p>
+                </form>
                 <p class="alt" style="margin-top:1rem"><a href="/forgot.html">Mot de passe oublié ?</a></p>
                 <p class="alt" id="registerAlt">Pas encore de compte ? <a href="/register.html">Créer notre journal</a></p>
                 <p class="alt hidden" id="inviteAlt">Invité par votre moitié ? <a href="/register.html">Créer mon compte</a></p>

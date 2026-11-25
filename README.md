@@ -100,14 +100,41 @@ REGISTRATION=invite                     # invite (défaut) | open | closed
 # SMTP_FROM="Cosy Diary <no-reply@exemple.fr>"
 ```
 
+### Envoi d'e-mails (vérification de l'adresse, double authentification, mot de passe oublié)
+
+Dès que l'envoi d'e-mails est configuré, chaque inscription est confirmée par un code à 6 chiffres envoyé par email, et chaque connexion sur un nouvel appareil demande aussi ce code (appareil retenu 30 jours si on le souhaite). Sans configuration, ces vérifications sont en pause (message au démarrage). `TWO_FACTOR=off` les coupe volontairement.
+
+Option simple et gratuite : **Brevo** (300 e-mails/jour). Créez un compte, ajoutez et vérifiez l'adresse d'envoi, puis dans *SMTP & API* créez une clé SMTP :
+
+```env
+SMTP_HOST=smtp-relay.brevo.com
+SMTP_PORT=587
+SMTP_USER=identifiant-smtp-brevo
+SMTP_PASS=cle-smtp-brevo
+SMTP_FROM="Cosy Diary <votre-adresse-verifiee@exemple.fr>"
+```
+
+Avec un compte **Gmail** (validation en deux étapes activée sur le compte Google, puis *Mots de passe des applications*) :
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=465
+SMTP_SECURE=true
+SMTP_USER=vous@gmail.com
+SMTP_PASS=mot-de-passe-d-application-16-lettres
+SMTP_FROM="Cosy Diary <vous@gmail.com>"
+```
+
+Après un redémarrage, essayez « Mot de passe oublié » avec votre adresse pour vérifier que les e-mails arrivent (et pas dans les indésirables).
+
 ### Ouverture au public : à vérifier
 
 - `REGISTRATION=open` pour que chacun puisse créer son journal (sinon : sur invitation).
 - `PUBLIC_URL` défini (sinon le « mot de passe oublié » est désactivé en production).
 - HTTPS obligatoire (cookies de session réservés au HTTPS en production).
-- SMTP configuré pour le « mot de passe oublié ».
+- SMTP configuré : vérification de l'email, double authentification et « mot de passe oublié » en dépendent.
 - `STORAGE_QUOTA_MB` adapté à la taille du disque.
-- Pages légales (mentions légales, confidentialité, conditions) à publier avant l'ouverture.
+- Pages légales en ligne : `/mentions-legales.html`, `/confidentialite.html`, `/conditions.html` (à relire avant l'ouverture).
 
 ## 📦 Déploiement
 

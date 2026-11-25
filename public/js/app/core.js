@@ -578,6 +578,7 @@ function bindGlobalEvents() {
     $('#passwordForm').addEventListener('submit', changePassword);
     $('#unlinkForm').addEventListener('submit', confirmUnlink);
     $('#deleteAccountForm').addEventListener('submit', confirmDeleteAccount);
+    $('#emailCodeForm').addEventListener('submit', confirmEmailCode);
     $('#pfEmail').addEventListener('input', () => {
         $('#pfEmailPwField').classList.toggle('hidden', $('#pfEmail').value.trim().toLowerCase() === (state.user?.email || ''));
     });
