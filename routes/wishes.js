@@ -4,7 +4,7 @@
  */
 const express = require('express');
 const router = express.Router();
-const { promisePool } = require('../config/db');
+const { promisePool, localDate } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
 
@@ -81,7 +81,7 @@ router.put('/:id', async (req, res) => {
         let doneAt = wish.done_at;
         if (req.body.done !== undefined) {
             done = Boolean(req.body.done);
-            doneAt = done ? (DATE_RE.test(req.body.doneAt || '') ? req.body.doneAt : new Date().toISOString().slice(0, 10)) : null;
+            doneAt = done ? (DATE_RE.test(req.body.doneAt || '') ? req.body.doneAt : localDate(new Date())) : null;
         }
         await promisePool.query(
             'UPDATE wishes SET title = ?, notes = ?, category = ?, done = ?, done_at = ? WHERE id = ?',
@@ -101,7 +101,7 @@ router.post('/:id/complete', async (req, res) => {
     try {
         const wish = await findOwned(req, res);
         if (!wish) return;
-        const date = DATE_RE.test(req.body.date || '') ? req.body.date : new Date().toISOString().slice(0, 10);
+        const date = DATE_RE.test(req.body.date || '') ? req.body.date : localDate(new Date());
 
         await conn.beginTransaction();
         let activityId = wish.activity_id;

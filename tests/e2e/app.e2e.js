@@ -121,7 +121,9 @@ test.after(async () => {
 test('souvenir : ajout depuis le journal', async (t) => {
     if (skip) return t.skip(skip);
     await adrien.goto(`${BASE}/app#journal`);
+    await adrien.waitForFunction(() => Array.isArray(state.activities));
     await adrien.evaluate(() => openActivityModal());
+    await adrien.waitForSelector('#activityModal.open #acTitle', { state: 'visible' });
     await adrien.fill('#acTitle', 'Pique-nique de test');
     await adrien.fill('#acPlace', 'Annecy');
     await adrien.click('#acSave');

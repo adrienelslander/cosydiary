@@ -620,8 +620,10 @@ router.post('/change-password', authenticateToken, async (req, res) => {
         const newHash = await bcrypt.hash(String(newPassword), SALT_ROUNDS);
         await promisePool.query('UPDATE users SET password_hash = ?, token_version = token_version + 1 WHERE id = ?', [newHash, req.user.id]);
         await twofa.forgetDevices(req.user.id);
-        realtime.emitTo(req.user.id, 'session-revoked', { except: true });
         await sendSession(req, res, req.user.id, 200, 'Mot de passe changé. Vos autres appareils ont été déconnectés.');
+        // Les autres appareils sont prévenus ; pas celui-ci (il a déjà sa nouvelle session)
+        const io = req.app.get('io');
+        if (io) (req.user.socketId ? io.to(realtime.room(req.user.id)).except(req.user.socketId) : io.to(realtime.room(req.user.id))).emit('session-revoked', {});
     } catch (error) {
         console.error('Erreur lors du changement de mot de passe:', error);
         res.status(500).json({ error: 'Erreur serveur.' });

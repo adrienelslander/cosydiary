@@ -5,7 +5,7 @@
 const express = require('express');
 const path = require('path');
 const router = express.Router();
-const { promisePool } = require('../config/db');
+const { promisePool, localDate } = require('../config/db');
 const { authenticateToken } = require('../middleware/auth');
 const realtime = require('../lib/realtime');
 const tmdb = require('../lib/tmdb');
@@ -176,7 +176,7 @@ router.post('/:id/watched', async (req, res) => {
         const f = await ownedFilm(req, res);
         if (!f) return;
         const watched = req.body.watched !== false;
-        const date = DATE_RE.test(req.body.date || '') ? req.body.date : new Date().toISOString().slice(0, 10);
+        const date = DATE_RE.test(req.body.date || '') ? req.body.date : localDate(new Date());
         await promisePool.query('UPDATE films SET watched = ?, watched_at = ? WHERE id = ?', [watched ? 1 : 0, watched ? date : null, f.id]);
         realtime.changed(req.user, 'films', watched && !f.watched ? {
             pushPayload: { title: req.user.username, body: `a vu « ${f.title} » : donnez votre note !`, url: '/app#films', tag: 'films' }

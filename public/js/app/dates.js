@@ -15,14 +15,17 @@ function allEvents() {
     const list = [];
     const t = today();
 
-    if (u.coupleStartDate) {
-        const next = nextOccurrence(u.coupleStartDate);
-        const years = next.getFullYear() - parseDate(u.coupleStartDate).getFullYear();
-        list.push({ auto: true, past: false, icon: 'heart', title: years > 0 ? `Nos ${plural(years, 'an')} ensemble` : 'Le début de notre histoire', date: u.coupleStartDate, next });
+    // Dates du serveur : toujours ramenées au jour (« AAAA-MM-JJ »), quel que soit leur format
+    const start = dateOnly(u.coupleStartDate);
+    const birth = dateOnly(u.birthday);
+    if (start) {
+        const next = nextOccurrence(start);
+        const years = next.getFullYear() - parseDate(start).getFullYear();
+        list.push({ auto: true, past: false, icon: 'heart', title: years > 0 ? `Nos ${plural(years, 'an')} ensemble` : 'Le début de notre histoire', date: start, next });
     }
-    if (u.birthday) {
-        const next = nextOccurrence(u.birthday);
-        list.push({ auto: true, past: false, icon: 'cake', title: `Anniversaire de ${u.username}`, date: u.birthday, next, age: next.getFullYear() - parseDate(u.birthday).getFullYear() });
+    if (birth) {
+        const next = nextOccurrence(birth);
+        list.push({ auto: true, past: false, icon: 'cake', title: `Anniversaire de ${u.username}`, date: birth, next, age: next.getFullYear() - parseDate(birth).getFullYear() });
     }
     if (u.partner?.birthday) {
         const next = nextOccurrence(dateOnly(u.partner.birthday));
