@@ -56,7 +56,7 @@ function renderFilms() {
                 <button class="film-seen-btn" type="button" data-action="film-watched" data-id="${f.id}" aria-label="« ${esc(f.title)} » : vu ! Le cocher et le noter">${icon('check', 'ic-sm')}<span>Vu</span></button>
             </div>
             <div class="film-card-body">
-                <h3 title="${esc(f.title)}">${esc(f.title)}</h3>
+                <h3><button type="button" class="film-open" data-action="film-open" data-id="${f.id}" title="${esc(f.title)}" aria-label="Fiche du film « ${esc(f.title)} »">${esc(f.title)}</button></h3>
                 <p>${[f.year, f.author_name && `proposé par ${esc(f.author_name)}`].filter(Boolean).join(' · ')}</p>
             </div>
             ${filmMenu(f)}
@@ -69,7 +69,7 @@ function renderFilms() {
                 ${avg ? `<span class="film-avg on-poster" title="Moyenne de vos notes">${icon('star-fill', 'ic-sm')}${avg.toLocaleString('fr-FR', { maximumFractionDigits: 1 })}</span>` : ''}
             </div>
             <div class="film-card-body">
-                <h3 title="${esc(f.title)}">${esc(f.title)}</h3>
+                <h3><button type="button" class="film-open" data-action="film-open" data-id="${f.id}" title="${esc(f.title)}" aria-label="Fiche du film « ${esc(f.title)} »">${esc(f.title)}</button></h3>
                 <p>${[f.year, f.watched_at && `vu le ${fmtDate(dateOnly(f.watched_at), { day: 'numeric', month: 'short', year: 'numeric' })}`].filter(Boolean).join(' · ')}</p>
                 <div class="film-ratings">${f.ratings.map(r => `
                     <div class="film-rating"><span class="who">${esc(r.userId === me ? 'Vous' : r.name)}</span>${filmStars(r.rating)}${r.comment ? `<p>${esc(r.comment)}</p>` : ''}</div>`).join('')}
@@ -272,12 +272,75 @@ async function saveFilmRating(withRating) {
     } catch (err) { $('#frError').textContent = err.message; }
 }
 
+/* ---------- Fiche d'un film ---------- */
+const fmtRuntime = (min) => (min ? (min >= 60 ? `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, '0')}` : `${min} min`) : null);
+
+async function openFilmSheet(id) {
+    const f = (state.films || []).find(x => x.id === id);
+    if (!f) return;
+    $('#filmSheet').dataset.id = id;
+    $('#fsTitle').textContent = f.title;
+    renderFilmSheet(f, null);
+    openModal('filmSheet');
+    try {
+        const d = await api(`/api/films/${id}/details`);
+        if (Number($('#filmSheet').dataset.id) === id) renderFilmSheet(f, d);
+    } catch (e) { if (Number($('#filmSheet').dataset.id) === id) renderFilmSheet(f, {}); }
+}
+
+function renderFilmSheet(f, d) {
+    const me = state.user.id;
+    const det = d?.details || {};
+    const overview = d?.overview || f.overview;
+    const meta = [f.year, fmtRuntime(det.runtime), d?.genres || f.genres].filter(Boolean).join(' · ');
+    const line = (label, value) => (value ? `<p class="fs-line"><span class="fs-label">${label}</span>${esc(value)}</p>` : '');
+    const added = f.created_at ? fmtDate(dateOnly(f.created_at), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+    const status = f.watched
+        ? `${icon('check', 'ic-sm')}Vu${f.watched_at ? ` le ${fmtDate(dateOnly(f.watched_at), { day: 'numeric', month: 'long', year: 'numeric' })}` : ''}`
+        : `${icon('clock', 'ic-sm')}À voir`;
+    const ratings = (f.ratings || []).map(r => `
+        <div class="fs-rating">
+            <div class="fs-rating-head"><span class="who">${esc(r.userId === me ? 'Vous' : r.name)}</span>${filmStars(r.rating)}</div>
+            ${r.comment ? `<p>${esc(r.comment)}</p>` : '<p class="muted">Pas de commentaire.</p>'}
+        </div>`).join('');
+    $('#fsBody').innerHTML = `
+        <div class="fs-head">
+            ${filmPoster(f, 'fs-poster')}
+            <div class="fs-info">
+                ${det.originalTitle ? `<p class="fs-orig">${esc(det.originalTitle)}</p>` : ''}
+                ${meta ? `<p class="fs-meta">${esc(String(meta))}</p>` : ''}
+                ${line('Réalisation', (det.directors || []).join(', '))}
+                ${line('Avec', (det.cast || []).join(', '))}
+                ${det.voteAverage ? `<p class="fs-line"><span class="fs-label">Public</span>${det.voteAverage.toLocaleString('fr-FR')}/10 sur TMDB</p>` : ''}
+                <p class="fs-status ${f.watched ? 'seen' : ''}">${status}</p>
+                ${f.author_name ? `<p class="fs-added">Proposé par ${esc(f.author_name)}${added ? ` le ${added}` : ''}</p>` : ''}
+            </div>
+        </div>
+        ${det.tagline ? `<p class="fs-tagline">${esc(det.tagline)}</p>` : ''}
+        <h3 class="fs-h">Synopsis</h3>
+        <p class="fs-overview">${overview ? esc(overview) : d ? '<span class="muted">Pas de résumé disponible pour ce film.</span>' : '<span class="muted">Chargement…</span>'}</p>
+        ${f.watched ? `<h3 class="fs-h">Vos avis</h3>${ratings || '<p class="muted">Pas encore noté.</p>'}` : ''}`;
+    const mine = (f.ratings || []).some(r => r.userId === me);
+    $('#fsActions').innerHTML = `
+        <button type="button" class="icon-btn danger-text fs-delete" data-action="film-delete" data-id="${f.id}" aria-label="Mettre à la corbeille" title="Mettre à la corbeille">${icon('trash', 'ic-sm')}</button>
+        ${f.watched ? `<button type="button" class="btn btn-secondary btn-sm" data-action="film-unwatch" data-id="${f.id}">${icon('left', 'ic-sm')}À voir</button>` : ''}
+        ${!f.watched ? `<button type="button" class="btn btn-primary btn-sm" data-action="film-watched" data-id="${f.id}">${icon('check', 'ic-sm')}Vu ! Le noter</button>`
+            : `<button type="button" class="btn btn-primary btn-sm" data-action="film-rate" data-id="${f.id}">${icon(mine ? 'edit' : 'wish', 'ic-sm')}${mine ? 'Modifier ma note' : 'Donner ma note'}</button>`}`;
+}
+
 document.addEventListener('click', async (e) => {
+    // Toucher une carte (hors boutons et menu) ouvre sa fiche
+    if (!e.target.closest('[data-action], .menu-wrap, button, a')) {
+        const card = e.target.closest('#filmList .film-card[data-film]');
+        if (card) { openFilmSheet(Number(card.dataset.film)); return; }
+    }
     const b = e.target.closest('[data-action^="film-"]');
     if (!b) return;
     const id = Number(b.dataset.id);
     const act = b.dataset.action;
-    if (act === 'film-watched') openFilmRate(id, 'watch');
+    if (b.closest('#filmSheet') && act !== 'film-open') closeModal('filmSheet');
+    if (act === 'film-open') openFilmSheet(id);
+    else if (act === 'film-watched') openFilmRate(id, 'watch');
     else if (act === 'film-rate') openFilmRate(id, 'rate');
     else if (act === 'film-unwatch') {
         try { await api(`/api/films/${id}/watched`, { method: 'POST', body: { watched: false } }); await ensureFilms(true); renderFilms(); } catch (err) { toast(err.message, 'error'); }

@@ -802,6 +802,17 @@
     </div>
 
     <!-- ============ FILM VU / NOTE ============ -->
+    <div class="modal-backdrop" id="filmSheet" role="dialog" aria-modal="true" aria-labelledby="fsTitle">
+        <div class="modal film-sheet">
+            <div class="modal-head">
+                <h2 id="fsTitle">Film</h2>
+                <button type="button" class="icon-btn" data-close aria-label="Fermer"><svg class="ic"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="modal-body" id="fsBody"></div>
+            <div class="modal-foot" id="fsActions"></div>
+        </div>
+    </div>
+
     <div class="modal-backdrop" id="filmRateModal" role="dialog" aria-modal="true" aria-labelledby="filmRateTitle">
         <form class="modal modal-sm" id="filmRateForm" novalidate>
             <div class="modal-head">

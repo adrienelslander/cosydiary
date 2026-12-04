@@ -170,6 +170,27 @@ router.post('/', async (req, res) => {
     }
 });
 
+/** Fiche d'un film : infos enregistrées + détails TMDB (durée, réalisation, distribution) si disponibles */
+router.get('/:id/details', async (req, res) => {
+    try {
+        const f = await ownedFilm(req, res);
+        if (!f) return;
+        let more = null;
+        if (f.tmdb_id && tmdb.enabled()) {
+            more = await tmdb.fullDetails(f.tmdb_id).catch((e) => { console.warn('TMDB (fiche) :', e.message); return null; });
+            // Résumé ou genres manquants (film ajouté avant la clé TMDB) : complétés une fois pour toutes
+            if (more && ((!f.overview && more.overview) || (!f.genres && more.genres))) {
+                await promisePool.query('UPDATE films SET overview = COALESCE(overview, ?), genres = COALESCE(genres, ?) WHERE id = ?', [more.overview, more.genres, f.id]);
+            }
+        }
+        const overview = more?.overview && (!f.overview || more.overview.length > f.overview.length) ? more.overview : f.overview;
+        res.json({ details: more, overview: overview || null, genres: f.genres || more?.genres || null });
+    } catch (error) {
+        console.error('Films :', error);
+        res.status(500).json({ error: 'Erreur serveur.' });
+    }
+});
+
 /** Marquer vu (avec la date) ou remettre « à voir » */
 router.post('/:id/watched', async (req, res) => {
     try {
