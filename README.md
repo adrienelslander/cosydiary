@@ -45,7 +45,7 @@ Node.js · Express · MariaDB · Socket.IO · Web Push · Leaflet · HTML / CSS 
 ## Lancer le projet
 
 ```bash
-git clone https://github.com/PlatiniumStar/cosydiary.git
+git clone https://github.com/adrienelslander/cosydiary.git
 cd cosydiary
 cp .env.example .env   # renseigner la base MariaDB
 npm install
@@ -56,4 +56,4 @@ La documentation complète (configuration, e-mails, sauvegardes, déploiement, A
 
 ---
 
-<p align="center">Conçu et développé par <a href="https://github.com/PlatiniumStar">Adrien Elslander</a></p>
+<p align="center">Conçu et développé par <a href="https://github.com/adrienelslander">Adrien Elslander</a></p>
