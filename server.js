@@ -103,7 +103,7 @@ app.use('/uploads', protectedUploads);
 // Pages HTML et service worker : version de package.json injectée automatiquement
 const PAGE_ALIASES = { '/app': 'index.html', '/login': 'login.html', '/register': 'register.html', '/welcome': 'welcome.html', '/couple': 'couple.html', '/profile': 'profile.html', '/reset': 'reset.html', '/forgot': 'forgot.html' };
 // Adresse publique du site (liens absolus des aperçus de partage)
-const PUBLIC_ORIGIN = (process.env.PUBLIC_URL || 'https://cosydiary.space').replace(/\/$/, '');
+const PUBLIC_ORIGIN = (process.env.PUBLIC_URL || 'https://cosydiary.rexcorp.site').replace(/\/$/, '');
 const rendered = new Map();
 function renderVersioned(file) {
     if (isProduction && rendered.has(file)) return rendered.get(file);

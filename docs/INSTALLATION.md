@@ -72,7 +72,7 @@ DB_NAME=CosyDiary
 # Serveur
 PORT=45000
 NODE_ENV=production
-PUBLIC_URL=https://cosydiary.space      # OBLIGATOIRE en production : liens des e-mails et invitations
+PUBLIC_URL=https://cosydiary.rexcorp.site      # OBLIGATOIRE en production : liens des e-mails et invitations
 TZ=Europe/Paris                         # fuseau des dates, rappels et sauvegardes
 
 # Sécurité (si JWT_SECRET est absent, un secret aléatoire est généré et gardé en base)
